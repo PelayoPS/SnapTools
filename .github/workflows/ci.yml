@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore SnapTools.slnx
+
+      - name: Tests
+        run: |
+          dotnet test --project tests/SnapTools.Core.Tests -c Release
+          dotnet test --project tests/SnapTools.Effects.Tests -c Release
+
+      - name: Publish (Native AOT, win-x64)
+        run: dotnet publish src/SnapTools.App/SnapTools.App.csproj -c Release -r win-x64 -o artifacts/publish/win-x64
+
+      - name: Comprobar tamaño del ejecutable
+        shell: pwsh
+        run: |
+          $exe = Get-Item artifacts/publish/win-x64/SnapTools.exe
+          $mb = [math]::Round($exe.Length / 1MB, 2)
+          "SnapTools.exe: $mb MB" >> $env:GITHUB_STEP_SUMMARY
+          if ($mb -gt 15) { throw "SnapTools.exe supera 15 MB ($mb MB)" }
+
+      - name: Empaquetar ZIP portable
+        shell: pwsh
+        run: |
+          Remove-Item artifacts/publish/win-x64/*.pdb
+          New-Item artifacts/publish/win-x64/portable.flag -ItemType File | Out-Null
+          Compress-Archive artifacts/publish/win-x64/* artifacts/SnapTools-portable-win-x64.zip
+          $mb = [math]::Round((Get-Item artifacts/SnapTools-portable-win-x64.zip).Length / 1MB, 1)
+          "ZIP portable: $mb MB" >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnapTools-portable-win-x64
+          path: artifacts/SnapTools-portable-win-x64.zip

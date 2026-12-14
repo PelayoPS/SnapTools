@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Servicios: atajos, bandeja, exportación, portapapeles, ajustes, historial, OCR. -->
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTfm)</TargetFramework>
+    <TargetPlatformMinVersion>$(WindowsMinVersion)</TargetPlatformMinVersion>
+    <RootNamespace>SnapTools.Services</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SnapTools.Core\SnapTools.Core.csproj" />
+    <ProjectReference Include="..\SnapTools.Interop\SnapTools.Interop.csproj" />
+    <ProjectReference Include="..\SnapTools.Capture\SnapTools.Capture.csproj" />
+  </ItemGroup>
+</Project>

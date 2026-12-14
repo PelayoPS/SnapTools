@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Declaraciones Win32 ([LibraryImport], compatibles con Native AOT) y ventana nativa base. -->
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTfm)</TargetFramework>
+    <TargetPlatformMinVersion>$(WindowsMinVersion)</TargetPlatformMinVersion>
+    <RootNamespace>SnapTools.Interop</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SnapTools.Core\SnapTools.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,23 @@
+# Build
+bin/
+obj/
+artifacts/
+publish/
+*.user
+*.suo
+.vs/
+.vscode/
+*.binlog
+
+# Tests
+TestResults/
+*.received.*
+
+# Packaging
+AppPackages/
+*.msix
+*.appx
+
+# Logs / local data
+*.log
+portable.flag

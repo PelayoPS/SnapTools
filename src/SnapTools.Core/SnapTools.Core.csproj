@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Núcleo sin dependencias de UI ni de Windows: documento, objetos, comandos, geometría. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SnapTools.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SnapTools.Core.Tests" />
+  </ItemGroup>
+</Project>

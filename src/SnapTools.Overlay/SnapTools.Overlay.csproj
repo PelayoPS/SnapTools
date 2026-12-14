@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Overlay de selección: ventanas Win32 por monitor pintadas con GDI (sin XAML, ADR-001/002). -->
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTfm)</TargetFramework>
+    <TargetPlatformMinVersion>$(WindowsMinVersion)</TargetPlatformMinVersion>
+    <RootNamespace>SnapTools.Overlay</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SnapTools.Core\SnapTools.Core.csproj" />
+    <ProjectReference Include="..\SnapTools.Interop\SnapTools.Interop.csproj" />
+    <ProjectReference Include="..\SnapTools.Capture\SnapTools.Capture.csproj" />
+  </ItemGroup>
+</Project>

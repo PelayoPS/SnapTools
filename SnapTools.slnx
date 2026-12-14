@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SnapTools.App/SnapTools.App.csproj" />
+    <Project Path="src/SnapTools.Capture/SnapTools.Capture.csproj" />
+    <Project Path="src/SnapTools.Core/SnapTools.Core.csproj" />
+    <Project Path="src/SnapTools.Editor/SnapTools.Editor.csproj" />
+    <Project Path="src/SnapTools.Effects/SnapTools.Effects.csproj" />
+    <Project Path="src/SnapTools.Interop/SnapTools.Interop.csproj" />
+    <Project Path="src/SnapTools.Overlay/SnapTools.Overlay.csproj" />
+    <Project Path="src/SnapTools.Services/SnapTools.Services.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SnapTools.Core.Tests/SnapTools.Core.Tests.csproj" />
+    <Project Path="tests/SnapTools.Effects.Tests/SnapTools.Effects.Tests.csproj">
+      <Platform Project="x64" />
+    </Project>
+  </Folder>
+</Solution>

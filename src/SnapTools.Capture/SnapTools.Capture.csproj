@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Captura de pantalla, monitores y ventanas (BitBlt, PrintWindow; WGC y DXGI en fase 4). -->
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTfm)</TargetFramework>
+    <TargetPlatformMinVersion>$(WindowsMinVersion)</TargetPlatformMinVersion>
+    <RootNamespace>SnapTools.Capture</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SnapTools.Core\SnapTools.Core.csproj" />
+    <ProjectReference Include="..\SnapTools.Interop\SnapTools.Interop.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,115 @@
+using SnapTools.Core.Diagnostics;
+using SnapTools.Core.Geometry;
+using SnapTools.Core.Imaging;
+using SnapTools.Interop;
+
+namespace SnapTools.Capture;
+
+/// <summary>Imagen congelada de un monitor.</summary>
+public sealed class MonitorCapture(MonitorInfo monitor, DibBitmap bitmap) : IDisposable
+{
+    public MonitorInfo Monitor { get; } = monitor;
+    public DibBitmap Bitmap { get; } = bitmap;
+    public void Dispose() => Bitmap.Dispose();
+}
+
+/// <summary>
+/// Estado congelado del escritorio en el instante del atajo: imagen de cada monitor y
+/// lista de ventanas en orden Z. El overlay trabaja siempre sobre este snapshot.
+/// </summary>
+public sealed class ScreenSnapshot : IDisposable
+{
+    public IReadOnlyList<MonitorCapture> Monitors { get; }
+    public IReadOnlyList<WindowInfo> Windows { get; }
+    public PixelRect VirtualBounds { get; }
+    public DateTime Timestamp { get; } = DateTime.Now;
+
+    public ScreenSnapshot(IReadOnlyList<MonitorCapture> monitors, IReadOnlyList<WindowInfo> windows)
+    {
+        Monitors = monitors;
+        Windows = windows;
+        VirtualBounds = Capture.Monitors.VirtualScreen(monitors.Select(m => m.Monitor).ToList());
+    }
+
+    /// <summary>
+    /// Extrae una región en coordenadas del escritorio virtual, aunque cruce varios monitores.
+    /// Las zonas sin monitor (disposiciones irregulares) quedan transparentes.
+    /// </summary>
+    public unsafe PixelBuffer Extract(PixelRect virtualRegion)
+    {
+        var region = virtualRegion.Intersect(VirtualBounds);
+        if (region.IsEmpty) throw new ArgumentException("La región está fuera de los monitores.", nameof(virtualRegion));
+
+        var source = Monitors.FirstOrDefault(m => m.Monitor.Bounds.Contains(region));
+        if (source is not null)
+        {
+            var local = region.Offset(-source.Monitor.Bounds.X, -source.Monitor.Bounds.Y);
+            var single = source.Bitmap.ToPixelBuffer(local);
+            return new PixelBuffer(single.Width, single.Height, single.Data) { SourceDpi = source.Monitor.Dpi };
+        }
+
+        var result = new PixelBuffer(region.Width, region.Height) { SourceDpi = Monitors[0].Monitor.Dpi };
+        fixed (byte* dst = result.Data)
+        {
+            foreach (var m in Monitors)
+            {
+                var part = m.Monitor.Bounds.Intersect(region);
+                if (part.IsEmpty) continue;
+                int rowBytes = part.Width * 4;
+                for (int y = 0; y < part.Height; y++)
+                {
+                    int srcX = part.X - m.Monitor.Bounds.X, srcY = part.Y - m.Monitor.Bounds.Y + y;
+                    int dstX = part.X - region.X, dstY = part.Y - region.Y + y;
+                    Buffer.MemoryCopy(m.Bitmap.Bits + (srcY * m.Bitmap.Width + srcX) * 4,
+                        dst + (dstY * region.Width + dstX) * 4, rowBytes, rowBytes);
+                }
+            }
+        }
+        return result;
+    }
+
+    public void Dispose()
+    {
+        foreach (var m in Monitors) m.Dispose();
+    }
+}
+
+public static class ScreenCapturer
+{
+    /// <summary>
+    /// Captura todos los monitores con BitBlt (ADR-004). <paramref name="captureBlt"/> incluye
+    /// ventanas por capas antiguas pero puede ser más lento: se mide en el spike.
+    /// </summary>
+    public static ScreenSnapshot CaptureAll(bool captureBlt = false, bool includeWindows = true)
+    {
+        var timer = PerfTimer.Start();
+        var monitors = Capture.Monitors.GetAll();
+        var windows = includeWindows ? WindowEnumerator.Snapshot() : [];
+        double tWindows = timer.ElapsedMs;
+
+        var captures = new List<MonitorCapture>(monitors.Count);
+        var screenDc = User32.GetDC(0);
+        try
+        {
+            foreach (var m in monitors)
+            {
+                var dib = DibBitmap.Create(m.Bounds.Width, m.Bounds.Height);
+                using (var mem = new MemoryDC(dib.HBitmap, screenDc))
+                {
+                    Gdi32.BitBlt(mem.Hdc, 0, 0, m.Bounds.Width, m.Bounds.Height, screenDc, m.Bounds.X, m.Bounds.Y,
+                        GDI.SRCCOPY | (captureBlt ? GDI.CAPTUREBLT : 0));
+                }
+                captures.Add(new MonitorCapture(m, dib));
+            }
+            Gdi32.GdiFlush();
+        }
+        finally
+        {
+            User32.ReleaseDC(0, screenDc);
+        }
+
+        foreach (var c in captures) c.Bitmap.MakeOpaque();
+        Log.Debug($"CaptureAll: {monitors.Count} monitores, ventanas {tWindows:F1} ms, total {timer.ElapsedMs:F1} ms");
+        return new ScreenSnapshot(captures, windows);
+    }
+}
