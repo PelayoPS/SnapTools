@@ -17,6 +17,9 @@ internal static class StyleFactory
         _ => (ArrowHead.None, ArrowHead.Filled),
     };
 
+    public static RedactionObject Redaction(int id, RectF rect, ToolStyleSettings s) =>
+        new(id, rect, s.Redaction, s.RedactionStrength, ArgbColor.Parse(s.Color, ArgbColor.Black));
+
     public static TextStyle Text(ToolStyleSettings s) => new(
         s.FontFamily,
         s.FontSize,
@@ -43,6 +46,8 @@ internal static class StyleFactory
                 FillColor = ArgbColor.Parse(s.FillColor, s.Color()),
             },
         TextObject t when tool is ToolKind.Text or ToolKind.Select => t with { Style = Text(s) },
+        RedactionObject r when tool is ToolKind.Redact or ToolKind.Select =>
+            r with { Kind = s.Redaction, Strength = s.RedactionStrength, Color = ArgbColor.Parse(s.Color, ArgbColor.Black) },
         _ => null,
     };
 
@@ -67,6 +72,7 @@ internal static class StyleFactory
         ShapeObject { Kind: ShapeKind.Ellipse } => ToolKind.Ellipse,
         ShapeObject => ToolKind.Rectangle,
         TextObject => ToolKind.Text,
+        RedactionObject => ToolKind.Redact,
         _ => ToolKind.Select,
     };
 
@@ -102,6 +108,11 @@ internal static class StyleFactory
                 if (t.Style.Background is { } bg) s.TextBackgroundColor = bg.ToString();
                 s.TextOutline = t.Style.Outline is not null;
                 if (t.Style.Outline is { } o) s.TextOutlineColor = o.ToString();
+                break;
+            case RedactionObject r:
+                s.Redaction = r.Kind;
+                s.RedactionStrength = r.Strength;
+                s.Color = r.Color.ToString();
                 break;
         }
         return s;

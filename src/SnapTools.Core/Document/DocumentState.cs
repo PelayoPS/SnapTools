@@ -6,11 +6,15 @@ namespace SnapTools.Core.Document;
 
 /// <summary>
 /// Estado editable del documento: objetos en orden Z (el último está encima) y recorte no
-/// destructivo (EDT-01). Inmutable: cada operación devuelve un estado nuevo.
+/// destructivo (EDT-01) y presentación (borde, esquinas, sombra). Inmutable: cada operación
+/// devuelve un estado nuevo.
 /// </summary>
-public sealed record DocumentState(ImmutableList<Annotation> Objects, PixelRect? Crop)
+public sealed record DocumentState(ImmutableList<Annotation> Objects, PixelRect? Crop, Presentation Presentation)
 {
-    public static readonly DocumentState Empty = new(ImmutableList<Annotation>.Empty, null);
+    public static readonly DocumentState Empty = new(ImmutableList<Annotation>.Empty, null, Presentation.None);
+
+    /// <summary>True si algún objeto es una censura (exige el renderizado por capas).</summary>
+    public bool HasRedactions => Objects.Any(o => o is RedactionObject);
 
     public Annotation? Find(int id) => Objects.Find(o => o.Id == id);
 
@@ -37,6 +41,8 @@ public sealed record DocumentState(ImmutableList<Annotation> Objects, PixelRect?
         ids.Count == 0 ? this : this with { Objects = Objects.RemoveAll(o => ids.Contains(o.Id)) };
 
     public DocumentState WithCrop(PixelRect? crop) => this with { Crop = crop };
+
+    public DocumentState WithPresentation(Presentation presentation) => this with { Presentation = presentation.Normalize() };
 
     /// <summary>Objeto superior bajo el punto, o null.</summary>
     public Annotation? HitTest(Vector2 p, float tolerance)

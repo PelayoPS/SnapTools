@@ -127,3 +127,39 @@ public sealed record TextObject(int Id, Vector2 Position, string Text, TextStyle
 
     public override long EstimatedBytes => 128 + Text.Length * 2L;
 }
+
+/// <summary>Tipo de censura (CEN-01…03).</summary>
+public enum RedactionKind { Pixelate, Blur, Solid }
+
+/// <summary>
+/// Censura de un área (CEN-01…04). Actúa sobre <b>todo lo pintado debajo</b> de ella en orden Z
+/// (§5.3 del plan) y al exportar los píxeles originales de la zona se sustituyen: el resultado no
+/// conserva la información de partida. <see cref="Strength"/> es el tamaño de bloque del pixelado
+/// o el radio del desenfoque, en píxeles de la imagen.
+/// </summary>
+public sealed record RedactionObject(int Id, RectF Rect, RedactionKind Kind, float Strength, ArgbColor Color) : Annotation(Id)
+{
+    public const float MinStrength = 2, MaxStrength = 100;
+
+    public override RectF Frame => Rect;
+
+    protected override float Padding => 0;
+
+    /// <summary>Zona afectada en píxeles enteros (se redondea hacia fuera para no dejar bordes sin censurar).</summary>
+    public Geometry.PixelRect PixelArea
+    {
+        get
+        {
+            int l = (int)MathF.Floor(Rect.Left), t = (int)MathF.Floor(Rect.Top);
+            int r = (int)MathF.Ceiling(Rect.Right), b = (int)MathF.Ceiling(Rect.Bottom);
+            return Geometry.PixelRect.FromEdges(l, t, r, b);
+        }
+    }
+
+    public override bool HitTest(Vector2 p, float tolerance) => Rect.Inflate(tolerance).Contains(p);
+
+    public override Annotation Offset(Vector2 delta) => this with { Rect = Rect.Offset(delta) };
+
+    public override Annotation Transform(RectF from, RectF to) =>
+        this with { Rect = RectF.FromPoints(from.MapTo(Rect.TopLeft, to), from.MapTo(Rect.BottomRight, to)) };
+}

@@ -8,7 +8,8 @@ namespace SnapTools.App;
 /// Punto de entrada (ADR-011). Un único ejecutable con dos papeles:
 /// <list type="bullet">
 /// <item>sin argumentos o con <c>--capture …</c>: proceso <b>residente</b> Win32 puro (bandeja, atajos, overlay);</item>
-/// <item><c>--editor --pipe NOMBRE</c>: proceso de <b>UI</b> con WinUI 3, que recibe la imagen por la pipe.</item>
+/// <item><c>--editor --pipe NOMBRE</c>: proceso de <b>UI</b> con WinUI 3, que recibe la imagen por la pipe;</item>
+/// <item><c>--settings</c>: proceso de UI con la ventana de configuración (una sola instancia).</item>
 /// </list>
 /// </summary>
 public static class Program
@@ -22,7 +23,7 @@ public static class Program
         StartTimestamp = Stopwatch.GetTimestamp();
         if (args is ["--spike-win32", ..]) return Spike.Win32MemorySpike.Run(args);
 
-        bool uiProcess = args.Length > 0 && (args[0] == "--editor" || args[0].StartsWith("--spike", StringComparison.Ordinal));
+        bool uiProcess = args.Length > 0 && (args[0] is "--editor" or "--settings" || args[0].StartsWith("--spike", StringComparison.Ordinal));
         if (!uiProcess) return Resident.ResidentApp.Run(args);
 
         WinRT.ComWrappersSupport.InitializeComWrappers();

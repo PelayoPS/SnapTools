@@ -23,6 +23,9 @@ public enum AfterCaptureAction
     CopyAndSave,
 }
 
+/// <summary>Formato de exportación (SAV-04).</summary>
+public enum ExportFormat { Png, Jpeg, WebP, Bmp }
+
 /// <summary>
 /// Ajustes persistidos en settings.json. Las propiedades nuevas deben tener un valor por
 /// defecto razonable: un archivo antiguo sin ellas se carga igual (migración implícita).
@@ -49,6 +52,20 @@ public sealed class AppSettings
     public string? SaveFolder { get; set; }
 
     public string FileNameTemplate { get; set; } = "SnapTools_{fecha}_{hora}";
+
+    /// <summary>Formato del guardado rápido y el predeterminado en "Guardar como…".</summary>
+    public ExportFormat SaveFormat { get; set; } = ExportFormat.Png;
+
+    /// <summary>Calidad JPG/WebP, 1-100. En WebP, 100 = sin pérdida.</summary>
+    public int JpegQuality { get; set; } = 90;
+
+    public int WebPQuality { get; set; } = 90;
+
+    /// <summary>Última carpeta usada en "Guardar como…" (SAV-02).</summary>
+    public string? LastSaveAsFolder { get; set; }
+
+    /// <summary>Guardar también una copia en la carpeta al capturar, sea cual sea la acción (SAV-06).</summary>
+    public bool AutoSave { get; set; }
 
     public int TimerSeconds { get; set; } = 3;
 
@@ -83,6 +100,8 @@ public sealed class AppSettings
             if (!Hotkeys.TryGetValue(action, out var list) || list is null) Hotkeys[action] = keys;
         }
         TimerSeconds = Math.Clamp(TimerSeconds, 1, 60);
+        JpegQuality = Math.Clamp(JpegQuality, 1, 100);
+        WebPQuality = Math.Clamp(WebPQuality, 1, 100);
         FileNameTemplate = string.IsNullOrWhiteSpace(FileNameTemplate) ? "SnapTools_{fecha}_{hora}" : FileNameTemplate;
         Language = Language is "es" or "en" ? Language : "system";
         Theme = Theme is "light" or "dark" ? Theme : "system";

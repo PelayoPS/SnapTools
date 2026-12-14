@@ -36,6 +36,7 @@ public sealed partial class EditorWindow : Window
         (ToolKind.Pen, "", () => Strings.ToolPen, VirtualKey.P),
         (ToolKind.Highlighter, "", () => Strings.ToolHighlighter, VirtualKey.H),
         (ToolKind.Text, "", () => Strings.ToolText, VirtualKey.T),
+        (ToolKind.Redact, "\uE72E", () => Strings.ToolRedact, VirtualKey.B),
         (ToolKind.Eraser, "", () => Strings.ToolEraser, VirtualKey.X),
         (ToolKind.Crop, "", () => Strings.ToolCrop, VirtualKey.C),
         (ToolKind.Eyedropper, "", () => Strings.ToolEyedropper, VirtualKey.I),
@@ -59,6 +60,9 @@ public sealed partial class EditorWindow : Window
     private Action<ArgbColor>? _eyedropperTarget;
     private bool _updatingCropFields;
     private NumberInput? _cropWidth, _cropHeight;
+    private readonly StackPanel _savedActions;
+    private readonly ToggleButton _frameButton;
+    private string? _lastSavedPath;
 
     public event Action? FirstDraw;
 
@@ -80,8 +84,9 @@ public sealed partial class EditorWindow : Window
 
         // --- Barra de herramientas
         var toolbar = new Grid { Padding = new Thickness(8, 6, 8, 2), ColumnSpacing = 8 };
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        // Las herramientas ocupan el espacio libre y se desplazan si no caben: Guardar/Copiar/Más siempre visibles.
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
@@ -105,7 +110,14 @@ public sealed partial class EditorWindow : Window
         tools.Children.Add(Separator());
         tools.Children.Add(_undo);
         tools.Children.Add(_redo);
-        toolbar.Children.Add(tools);
+        toolbar.Children.Add(new ScrollViewer
+        {
+            Content = tools,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalScrollMode = ScrollMode.Auto,
+            VerticalScrollMode = ScrollMode.Disabled,
+        });
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         right.Children.Add(IconButton("", Strings.ZoomOut, () => _canvas.ZoomStep(-1)));
@@ -115,6 +127,19 @@ public sealed partial class EditorWindow : Window
         right.Children.Add(_zoomLabel);
         right.Children.Add(IconButton("", Strings.ZoomIn, () => _canvas.ZoomStep(+1)));
         right.Children.Add(IconButton("", Strings.ZoomFit, () => _canvas.ZoomFit()));
+        right.Children.Add(Separator());
+
+        _frameButton = new ToggleButton { Content = Icon("\uE81E"), Padding = new Thickness(9, 7, 9, 7) };
+        Tip(_frameButton, Strings.Frame);
+        var frameFlyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        _frameButton.Click += (_, _) =>
+        {
+            _frameButton.IsChecked = !_document.State.Presentation.IsNone; // el estado lo marca el documento
+            frameFlyout.Content = BuildFramePanel();
+            frameFlyout.ShowAt(_frameButton);
+        };
+        right.Children.Add(_frameButton);
+        right.Children.Add(DragButton());
         right.Children.Add(Separator());
 
         var save = new Button { Content = Labeled("", Strings.Save) };
@@ -161,11 +186,17 @@ public sealed partial class EditorWindow : Window
         statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _status = new TextBlock { FontSize = 12, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis };
         _cursorText = new TextBlock { FontSize = 12, Opacity = 0.7, MinWidth = 90, TextAlignment = TextAlignment.Right };
         _sizeText = new TextBlock { FontSize = 12, Opacity = 0.7 };
-        Grid.SetColumn(_cursorText, 1);
-        Grid.SetColumn(_sizeText, 2);
+        _savedActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Visibility = Visibility.Collapsed };
+        _savedActions.Children.Add(SmallButton(Strings.ShowInFolder, () => { if (_lastSavedPath is { } p) _host.ShowInFolder(p); }));
+        _savedActions.Children.Add(SmallButton(Strings.OpenWith, () => { if (_lastSavedPath is { } p) _host.OpenWith(Hwnd, p); }));
+        Grid.SetColumn(_savedActions, 1);
+        statusBar.Children.Add(_savedActions);
+        Grid.SetColumn(_cursorText, 2);
+        Grid.SetColumn(_sizeText, 3);
         statusBar.Children.Add(_status);
         statusBar.Children.Add(_cursorText);
         statusBar.Children.Add(_sizeText);
@@ -207,6 +238,12 @@ public sealed partial class EditorWindow : Window
             Log.Info($"Editor: {_canvas.FrameStats}");
             SaveEditorSettings();
         };
+
+        if (editor.Presentation.ApplyByDefault)
+        {
+            _document.History.Apply(_document.State.WithPresentation(editor.Presentation.ToPresentation()), "Borde y sombra");
+            _document.History.EndMerge();
+        }
 
         var startTool = editor.LastTool;
         _canvas.SetTool(startTool == ToolKind.Select ? ToolKind.Arrow : startTool);
@@ -255,13 +292,86 @@ public sealed partial class EditorWindow : Window
         {
             var image = DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap);
             var path = await _host.QuickSaveAsync(image, _document.Info);
-            ShowStatus(Strings.SavedTo(path));
+            OnSaved(path);
         }
         catch (Exception ex)
         {
             Log.Error("Editor: fallo al guardar", ex);
             ShowStatus(Strings.SaveFailed(ex.Message));
         }
+    }
+
+    private async Task SaveAsAsync()
+    {
+        _canvas.FinishPendingEdit();
+        try
+        {
+            var image = DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap);
+            if (await _host.SaveAsAsync(Hwnd, image, _document.Info) is { } path) OnSaved(path);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Editor: fallo en Guardar como", ex);
+            ShowStatus(Strings.SaveFailed(ex.Message));
+        }
+    }
+
+    private void OnSaved(string path)
+    {
+        _lastSavedPath = path;
+        _savedActions.Visibility = Visibility.Visible;
+        ShowStatus(Strings.SavedTo(path));
+    }
+
+    private nint Hwnd => Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
+
+    /// <summary>Botón que se arrastra a otra app (SAV-08): suelta un PNG con el nombre de la plantilla.</summary>
+    /// <remarks>
+    /// Es un <see cref="Border"/> y no un <see cref="Button"/>: el botón captura el puntero al
+    /// pulsarlo y eso impide que WinUI inicie el arrastre.
+    /// </remarks>
+    private Border DragButton()
+    {
+        var idle = new SolidColorBrush(Windows.UI.Color.FromArgb(0x30, 0x80, 0x80, 0x80));
+        var hover = new SolidColorBrush(Windows.UI.Color.FromArgb(0x50, 0x80, 0x80, 0x80));
+        var button = new Border
+        {
+            Child = Icon("\uE7C3"),
+            Padding = new Thickness(10, 8, 10, 8),
+            CornerRadius = new CornerRadius(4),
+            Background = idle,
+            CanDrag = true,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        button.PointerEntered += (_, _) => button.Background = hover;
+        button.PointerExited += (_, _) => button.Background = idle;
+        Tip(button, Strings.DragImage);
+        button.DragStarting += async (_, e) =>
+        {
+            var deferral = e.GetDeferral();
+            try
+            {
+                _canvas.FinishPendingEdit();
+                var image = DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap);
+                var path = await _host.CreateDragFileAsync(image, _document.Info);
+                var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+                e.Data.RequestedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
+                // Lista explícita: con AOT, la colección "[file]" es un tipo sintetizado sin CCW para WinRT (ADR-014).
+                e.Data.SetStorageItems(new List<Windows.Storage.IStorageItem> { file });
+                e.Data.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(file));
+                Log.Info($"Editor: arrastre preparado ({image.Width}×{image.Height})");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Editor: fallo al preparar el arrastre", ex);
+                e.Cancel = true;
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        };
+        return button;
     }
 
     private void SaveEditorSettings()
@@ -280,6 +390,13 @@ public sealed partial class EditorWindow : Window
         if (FocusManager.GetFocusedElement(_root.XamlRoot) is TextBox) return; // escribiendo texto o un número
         bool ctrl = IsDown(VirtualKey.Control), shift = IsDown(VirtualKey.Shift), alt = IsDown(VirtualKey.Menu);
         var mods = new Modifiers(shift, ctrl, alt);
+        if (e.Key == VirtualKey.F12 && !ctrl && !alt)
+        {
+            // F12 = Guardar como (como en Office): Ctrl+Mayús+S suele ser el atajo global de captura.
+            _ = SaveAsAsync();
+            e.Handled = true;
+            return;
+        }
         e.Handled = ctrl ? HandleCtrlKey(e.Key, shift) : HandleKey(e.Key, mods);
     }
 
@@ -296,6 +413,9 @@ public sealed partial class EditorWindow : Window
                 return true;
             case VirtualKey.C:
                 Copy();
+                return true;
+            case VirtualKey.S when shift:
+                _ = SaveAsAsync();
                 return true;
             case VirtualKey.S:
                 _ = SaveAsync();
@@ -361,8 +481,9 @@ public sealed partial class EditorWindow : Window
         _undo.IsEnabled = _document.History.CanUndo;
         _redo.IsEnabled = _document.History.CanRedo;
         _zoomLabel.Content = $"{_canvas.View.Zoom * 100:0} %";
-        var output = _document.OutputBounds;
+        var output = _document.PresentedBounds;
         _sizeText.Text = $"{output.Width} × {output.Height} px";
+        _frameButton.IsChecked = !_document.State.Presentation.IsNone;
     }
 
     private void ShowStatus(string text)
@@ -379,6 +500,7 @@ public sealed partial class EditorWindow : Window
         {
             ToolKind.Crop => Strings.CropHint,
             ToolKind.Eyedropper => Strings.EyedropperHint,
+            ToolKind.Redact => Strings.RedactHint,
             _ when _canvas.Selection.Count > 0 => Strings.SelectionCount(_canvas.Selection.Count),
             _ => "",
         };
@@ -414,7 +536,7 @@ public sealed partial class EditorWindow : Window
     private Context? EditContext()
     {
         var tool = _canvas.CurrentTool;
-        if (tool is ToolKind.Pen or ToolKind.Highlighter or ToolKind.Arrow or ToolKind.Line or ToolKind.Rectangle or ToolKind.Ellipse or ToolKind.Text)
+        if (tool is ToolKind.Pen or ToolKind.Highlighter or ToolKind.Arrow or ToolKind.Line or ToolKind.Rectangle or ToolKind.Ellipse or ToolKind.Text or ToolKind.Redact)
         {
             return new Context(tool, _host.Settings.Editor.StyleFor(tool), tool);
         }
@@ -453,6 +575,11 @@ public sealed partial class EditorWindow : Window
 
         var s = ctx.Style;
         var kind = ctx.Kind;
+        if (kind == ToolKind.Redact)
+        {
+            BuildRedactProperties(ctx);
+            return;
+        }
         bool stroke = kind is not ToolKind.Text;
         bool hasDash = kind is ToolKind.Pen or ToolKind.Arrow or ToolKind.Line or ToolKind.Rectangle or ToolKind.Ellipse;
 
@@ -505,11 +632,79 @@ public sealed partial class EditorWindow : Window
                 st.TextOutline = true;
             }, "outlinecolor"), rebuild: true));
         }
-        if (_canvas.CurrentTool == ToolKind.Select && _canvas.Selection.Count > 0)
+        AddDeleteButton();
+    }
+
+    /// <summary>Censura (CEN-01…03): tipo, tamaño de bloque o intensidad, y color de la caja.</summary>
+    private void BuildRedactProperties(Context ctx)
+    {
+        var s = ctx.Style;
+        _properties.Children.Add(Combo([Strings.RedactPixelate, Strings.RedactBlur, Strings.RedactSolid], (int)s.Redaction, i =>
         {
-            _properties.Children.Add(Separator());
-            _properties.Children.Add(IconButton("", Strings.Delete, _canvas.DeleteSelection));
+            ChangeStyle(ctx, st => st.Redaction = (RedactionKind)i, "redaction");
+            DispatcherQueue.TryEnqueue(RebuildProperties);
+        }));
+        if (s.Redaction == RedactionKind.Solid)
+        {
+            _properties.Children.Add(ColorControl(Strings.Color, s.Color, c => ChangeStyle(ctx, st => st.Color = c, "color")));
         }
+        else
+        {
+            _properties.Children.Add(Label(s.Redaction == RedactionKind.Pixelate ? Strings.BlockSize : Strings.Strength));
+            _properties.Children.Add(Number(s.RedactionStrength, RedactionObject.MinStrength, RedactionObject.MaxStrength,
+                v => ChangeStyle(ctx, st => st.RedactionStrength = (float)v, "strength")).View);
+        }
+        AddDeleteButton();
+    }
+
+    private void AddDeleteButton()
+    {
+        if (_canvas.CurrentTool != ToolKind.Select || _canvas.Selection.Count == 0) return;
+        _properties.Children.Add(Separator());
+        _properties.Children.Add(IconButton("", Strings.Delete, _canvas.DeleteSelection));
+    }
+
+    /// <summary>Panel de borde, esquinas y sombra (BRD-01…03). Los valores se recuerdan en los ajustes.</summary>
+    private StackPanel BuildFramePanel()
+    {
+        var ps = _host.Settings.Editor.Presentation;
+        var panel = new StackPanel { Spacing = 10, MinWidth = 300 };
+
+        void Apply()
+        {
+            var next = _document.State.WithPresentation(ps.Border || ps.Corners || ps.Shadow ? ps.ToPresentation() : Presentation.None);
+            _canvas.Commit(next, "Borde y sombra", "presentation");
+            _canvas.ZoomFit();
+        }
+
+        StackPanel Row(params UIElement[] items)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            foreach (var item in items) row.Children.Add(item);
+            return row;
+        }
+
+        // Sin presentación activa, el panel muestra los últimos valores con las casillas desmarcadas.
+        if (_document.State.Presentation.IsNone) ps.Border = ps.Corners = ps.Shadow = false;
+        panel.Children.Add(new TextBlock { Text = Strings.Frame, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+
+        panel.Children.Add(Row(
+            Check(Strings.Border, ps.Border, v => { ps.Border = v; Apply(); }),
+            Number(ps.BorderWidth, 1, 200, v => { ps.BorderWidth = (float)v; ps.Border = true; Apply(); }).View,
+            ColorControl(Strings.Border, ps.BorderColor, c => { ps.BorderColor = c; ps.Border = true; Apply(); })));
+        panel.Children.Add(Row(
+            Check(Strings.Corners, ps.Corners, v => { ps.Corners = v; Apply(); }),
+            Number(ps.CornerRadius, 1, 500, v => { ps.CornerRadius = (float)v; ps.Corners = true; Apply(); }).View));
+        panel.Children.Add(Row(
+            Check(Strings.Shadow, ps.Shadow, v => { ps.Shadow = v; Apply(); }),
+            ColorControl(Strings.Shadow, ps.ShadowColor, c => { ps.ShadowColor = c; ps.Shadow = true; Apply(); })));
+        panel.Children.Add(Row(
+            Label(Strings.ShadowBlur),
+            Number(ps.ShadowBlur, 0, 200, v => { ps.ShadowBlur = (float)v; ps.Shadow = true; Apply(); }).View,
+            Label(Strings.ShadowOffset),
+            Number(ps.ShadowOffsetY, -200, 200, v => { ps.ShadowOffsetY = (float)v; ps.Shadow = true; Apply(); }).View));
+        panel.Children.Add(Check(Strings.ApplyToNewCaptures, ps.ApplyByDefault, v => ps.ApplyByDefault = v));
+        return panel;
     }
 
     private void BuildCropProperties()
@@ -617,6 +812,10 @@ public sealed partial class EditorWindow : Window
         var more = new Button { Content = Icon(""), Padding = new Thickness(9, 7, 9, 7) };
         Tip(more, Strings.More);
         var menu = new MenuFlyout();
+        var saveAs = new MenuFlyoutItem { Text = Strings.SaveAsTip, Icon = new FontIcon { Glyph = "\uE792" } };
+        saveAs.Click += async (_, _) => await SaveAsAsync();
+        menu.Items.Add(saveAs);
+        menu.Items.Add(new MenuFlyoutSeparator());
         var theme = new MenuFlyoutSubItem { Text = Strings.Theme };
         foreach (var (value, text) in new[] { ("system", Strings.ThemeSystem), ("light", Strings.ThemeLight), ("dark", Strings.ThemeDark) })
         {
@@ -694,6 +893,13 @@ public sealed partial class EditorWindow : Window
             onClick();
             _canvas.FocusCanvas();
         };
+        return button;
+    }
+
+    private Button SmallButton(string text, Action onClick)
+    {
+        var button = new Button { Content = text, FontSize = 12, Padding = new Thickness(8, 2, 8, 3) };
+        button.Click += (_, _) => onClick();
         return button;
     }
 

@@ -5,8 +5,10 @@ using SnapTools.Core.Imaging;
 namespace SnapTools.Services.Export;
 
 /// <summary>
-/// Nombre de archivo a partir de una plantilla. Fase 1: {fecha}, {hora}, {app}, {titulo_ventana},
-/// {ancho}, {alto}. La fase 3 completa SAV-05 con {contador}.
+/// Nombre de archivo a partir de una plantilla (SAV-05): {fecha}, {hora}, {app}, {titulo_ventana},
+/// {ancho}, {alto} y {contador}. Los caracteres no válidos se sustituyen por "_" y las colisiones
+/// se resuelven en <see cref="UniquePath"/>: {contador} toma el primer número libre (001, 002…);
+/// sin él se añade " (2)", " (3)"…
 /// </summary>
 public static class FileNamer
 {
@@ -20,12 +22,24 @@ public static class FileNamer
             .Replace("{ancho}", width.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
             .Replace("{alto}", height.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
         name = Sanitize(name);
-        return string.IsNullOrWhiteSpace(name) ? $"SnapTools_{info.Timestamp:yyyy-MM-dd_HH-mm-ss}" : name;
+        return string.IsNullOrWhiteSpace(name.Replace(CounterToken, "", StringComparison.OrdinalIgnoreCase))
+            ? $"SnapTools_{info.Timestamp:yyyy-MM-dd_HH-mm-ss}"
+            : name;
     }
 
-    /// <summary>Ruta libre en la carpeta: añade " (2)", " (3)"… si ya existe.</summary>
+    public const string CounterToken = "{contador}";
+
+    /// <summary>Ruta libre en la carpeta.</summary>
     public static string UniquePath(string folder, string baseName, string extension)
     {
+        if (baseName.Contains(CounterToken, StringComparison.OrdinalIgnoreCase))
+        {
+            for (int n = 1; ; n++)
+            {
+                var candidate = Path.Combine(folder, baseName.Replace(CounterToken, n.ToString("000", CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase) + extension);
+                if (!File.Exists(candidate)) return candidate;
+            }
+        }
         var path = Path.Combine(folder, baseName + extension);
         for (int i = 2; File.Exists(path); i++) path = Path.Combine(folder, $"{baseName} ({i}){extension}");
         return path;

@@ -82,7 +82,7 @@ internal static class SpikeRunner
             {
                 var t = PerfTimer.Start();
                 var img = WindowCapturer.CaptureWithPrintWindow(target.Handle);
-                await ImageEncoder.SaveAsync(img, pngPath, ImageFormat.Png);
+                await ImageEncoder.SaveAsync(img, pngPath, ExportFormat.Png);
                 times.Add(t.ElapsedMs);
             }
             report.AppendLine($"- Ventana de {target.Bounds.Width}×{target.Bounds.Height}: {Stats(times)}");
@@ -171,4 +171,8 @@ internal sealed class SpikeEditorHost : IEditorHost
     public void SaveSettings() { }
     public bool CopyImage(PixelBuffer image) => true;
     public Task<string> QuickSaveAsync(PixelBuffer image, CaptureInfo info) => Task.FromResult("");
+    public Task<string?> SaveAsAsync(nint owner, PixelBuffer image, CaptureInfo info) => Task.FromResult<string?>(null);
+    public Task<string> CreateDragFileAsync(PixelBuffer image, CaptureInfo info) => Task.FromResult("");
+    public void ShowInFolder(string path) { }
+    public void OpenWith(nint owner, string path) { }
 }

@@ -18,4 +18,14 @@ public interface IEditorHost
 
     /// <summary>Guarda en la carpeta de capturas y devuelve la ruta.</summary>
     Task<string> QuickSaveAsync(PixelBuffer image, CaptureInfo info);
+
+    /// <summary>Diálogo "Guardar como…" (SAV-01) y guardado; null si se cancela.</summary>
+    Task<string?> SaveAsAsync(nint owner, PixelBuffer image, CaptureInfo info);
+
+    /// <summary>PNG temporal con el nombre de la plantilla, para arrastrar y soltar (SAV-08).</summary>
+    Task<string> CreateDragFileAsync(PixelBuffer image, CaptureInfo info);
+
+    void ShowInFolder(string path);
+
+    void OpenWith(nint owner, string path);
 }

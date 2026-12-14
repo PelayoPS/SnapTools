@@ -112,6 +112,9 @@ public static unsafe partial class User32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetForegroundWindow(nint hwnd);
 
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint FindWindowW(string? className, string windowName);
+
     [LibraryImport(Dll)]
     public static partial nint SetFocus(nint hwnd);
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using SnapTools.Core.Settings;
 
 namespace SnapTools.Core.Localization;
 
@@ -78,6 +79,7 @@ public static class Strings
     public static string ToolEraser => T("Eraser (X)", "Borrador (X)");
     public static string ToolCrop => T("Crop (C)", "Recortar (C)");
     public static string ToolEyedropper => T("Eyedropper (I)", "Cuentagotas (I)");
+    public static string ToolRedact => T("Redact: pixelate, blur or box (B)", "Censurar: pixelar, desenfocar o tapar (B)");
 
     // Editor: acciones
     public static string Undo => T("Undo (Ctrl+Z)", "Deshacer (Ctrl+Z)");
@@ -89,7 +91,7 @@ public static class Strings
     public static string Copy => T("Copy", "Copiar");
     public static string CopyTip => T("Copy image (Ctrl+C)", "Copiar imagen (Ctrl+C)");
     public static string Save => T("Save", "Guardar");
-    public static string SaveTip => T("Save PNG to the captures folder (Ctrl+S)", "Guardar PNG en la carpeta de capturas (Ctrl+S)");
+    public static string SaveTip => T("Save to the captures folder (Ctrl+S)", "Guardar en la carpeta de capturas (Ctrl+S)");
     public static string More => T("More options", "Más opciones");
     public static string Delete => T("Delete (Del)", "Eliminar (Supr)");
     public static string Theme => T("Theme", "Tema");
@@ -133,4 +135,73 @@ public static class Strings
     public static string SavedTo(string path) => T($"Saved: {path}", $"Guardado: {path}");
     public static string SaveFailed(string error) => T($"Could not save: {error}", $"No se pudo guardar: {error}");
     public static string ColorPicked(string hex) => T($"Color {hex}", $"Color {hex}");
+
+    // Fase 3: censura, presentación y exportación
+    public static string RedactPixelate => T("Pixelate", "Pixelar");
+    public static string RedactBlur => T("Blur", "Desenfocar");
+    public static string RedactSolid => T("Solid box", "Caja sólida");
+    public static string BlockSize => T("Block", "Bloque");
+    public static string Strength => T("Strength", "Intensidad");
+    public static string RedactHint => T("Drag over the area to hide · The original pixels are replaced on export",
+        "Arrastra sobre la zona que quieres ocultar · Al exportar se sustituyen los píxeles originales");
+    public static string Frame => T("Border and shadow", "Borde y sombra");
+    public static string Border => T("Border", "Borde");
+    public static string Corners => T("Rounded corners", "Esquinas redondeadas");
+    public static string Radius => T("Radius", "Radio");
+    public static string Shadow => T("Shadow", "Sombra");
+    public static string ShadowBlur => T("Blur", "Difuminado");
+    public static string ShadowOffset => T("Offset", "Desplazamiento");
+    public static string ApplyToNewCaptures => T("Apply to every new capture", "Aplicar a cada captura nueva");
+    public static string SaveAs => T("Save as…", "Guardar como…");
+    public static string SaveAsTip => T("Save as… (F12)", "Guardar como… (F12)");
+    public static string ShowInFolder => T("Show in folder", "Mostrar en la carpeta");
+    public static string OpenWith => T("Open with…", "Abrir con…");
+    public static string DragImage => T("Drag the image to another app", "Arrastra la imagen a otra aplicación");
+    public static string FormatPng => T("PNG image", "Imagen PNG");
+    public static string FormatJpeg => T("JPEG image", "Imagen JPEG");
+    public static string FormatWebP => T("WebP image", "Imagen WebP");
+    public static string FormatBmp => T("Bitmap image", "Imagen de mapa de bits");
+    public static string Settings => T("Settings…", "Configuración…");
+
+    // Ventana de configuración (T3.9)
+    public static string SettingsTitle => T("SnapTools settings", "Configuración de SnapTools");
+    public static string SectionGeneral => T("General", "General");
+    public static string SectionHotkeys => T("Hotkeys", "Atajos");
+    public static string SectionCapture => T("Capture", "Captura");
+    public static string SectionSaving => T("Saving", "Guardado");
+    public static string SectionEditor => T("Editor", "Editor");
+    public static string Language => T("Language", "Idioma");
+    public static string LanguageSystem => T("System", "Sistema");
+    public static string ShowNotificationsOption => T("Show notifications after copying or saving", "Mostrar notificaciones al copiar o guardar");
+    public static string RecordHotkey => T("Press the key combination… (Esc cancels, Backspace clears)", "Pulsa la combinación… (Esc cancela, Retroceso borra)");
+    public static string NoHotkey => T("(none)", "(ninguno)");
+    public static string AddHotkey => T("Add", "Añadir");
+    public static string ResetDefaults => T("Restore defaults", "Restaurar valores por defecto");
+    public static string HotkeyInUse(string action) => T($"Already used by \"{action}\"", $"Ya lo usa «{action}»");
+    public static string HotkeyName(HotkeyAction a) => a switch
+    {
+        HotkeyAction.CaptureRegion => CaptureRegion,
+        HotkeyAction.CaptureWindow => CaptureWindow,
+        HotkeyAction.CaptureScreen => CaptureScreen,
+        HotkeyAction.CaptureAllScreens => CaptureAllScreens,
+        HotkeyAction.CaptureWithTimer => T("Capture with timer", "Captura con temporizador"),
+        HotkeyAction.RepeatLastRegion => T("Repeat last region", "Repetir última región"),
+        HotkeyAction.Ocr => T("Extract text (OCR)", "Extraer texto (OCR)"),
+        HotkeyAction.OpenHistory => T("Open history", "Abrir historial"),
+        _ => a.ToString(),
+    };
+    public static string TimerSecondsOption => T("Timer (seconds)", "Temporizador (segundos)");
+    public static string MagnifierOption => T("Show magnifier while selecting", "Mostrar lupa al seleccionar");
+    public static string ConfirmOnMouseUpOption => T("Confirm the region when releasing the mouse", "Confirmar la región al soltar el ratón");
+    public static string SaveFolder => T("Captures folder", "Carpeta de capturas");
+    public static string Browse => T("Browse…", "Examinar…");
+    public static string FileNameTemplate => T("File name", "Nombre de archivo");
+    public static string TemplateTokens => T("Tokens: {fecha} {hora} {app} {titulo_ventana} {ancho} {alto} {contador}", "Variables: {fecha} {hora} {app} {titulo_ventana} {ancho} {alto} {contador}");
+    public static string Preview(string text) => T($"Preview: {text}", $"Vista previa: {text}");
+    public static string Format => T("Format", "Formato");
+    public static string JpegQualityOption => T("JPEG quality", "Calidad JPEG");
+    public static string WebPQualityOption => T("WebP quality (100 = lossless)", "Calidad WebP (100 = sin pérdida)");
+    public static string AutoSaveOption => T("Also save a copy of every capture automatically", "Guardar también una copia de cada captura automáticamente");
+    public static string ResetToolStyles => T("Reset tool styles", "Restablecer estilos de las herramientas");
+    public static string SettingsSavedHint => T("Changes apply immediately.", "Los cambios se aplican al momento.");
 }

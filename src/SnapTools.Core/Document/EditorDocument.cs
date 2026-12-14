@@ -28,6 +28,9 @@ public sealed class EditorDocument
     /// <summary>Zona que se exporta: el recorte si lo hay, si no la imagen entera.</summary>
     public PixelRect OutputBounds => State.Crop ?? ImageBounds;
 
+    /// <summary>Zona final con la presentación (borde y sombra crecen hacia fuera del recorte).</summary>
+    public PixelRect PresentedBounds => State.Presentation.OuterBounds(OutputBounds);
+
     public int NewId() => _nextId++;
 
     /// <summary>Color de la imagen base en un punto (cuentagotas, UI-03).</summary>

@@ -163,6 +163,19 @@ internal sealed class CaptureController(
                 await SaveAsync(image, info, notify: true);
                 break;
         }
+
+        // Guardado automático (SAV-06): una copia en la carpeta aunque la acción no sea guardar.
+        if (settings.Current.AutoSave && action is AfterCaptureAction.OpenEditor or AfterCaptureAction.CopyToClipboard)
+        {
+            try
+            {
+                await SaveAsync(image, info, notify: false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Guardado automático fallido", ex);
+            }
+        }
     }
 
     private void Copy(PixelBuffer image, bool notify)

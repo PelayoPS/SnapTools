@@ -41,6 +41,7 @@ internal sealed partial class EditorCanvas : Grid
     private readonly HashSet<int> _selection = [];
     private readonly Dictionary<InputSystemCursorShape, InputSystemCursor> _cursors = [];
     private CanvasBitmap? _base;
+    private RedactionCompositor? _compositor;
     private EditorTool _tool;
     private ToolKind _previousTool = ToolKind.Select;
     private bool _spaceDown, _panning, _toolDown, _firstLayout = true, _firstDraw;
@@ -62,7 +63,7 @@ internal sealed partial class EditorCanvas : Grid
 
         _tools[ToolKind.Select] = new SelectTool(this);
         foreach (var k in new[] { ToolKind.Pen, ToolKind.Highlighter }) _tools[k] = new PenTool(this, k);
-        foreach (var k in new[] { ToolKind.Arrow, ToolKind.Line, ToolKind.Rectangle, ToolKind.Ellipse }) _tools[k] = new ShapeTool(this, k);
+        foreach (var k in new[] { ToolKind.Arrow, ToolKind.Line, ToolKind.Rectangle, ToolKind.Ellipse, ToolKind.Redact }) _tools[k] = new ShapeTool(this, k);
         _tools[ToolKind.Text] = new TextTool(this);
         _tools[ToolKind.Eraser] = new EraserTool(this);
         _tools[ToolKind.Crop] = new CropTool(this);
@@ -85,6 +86,7 @@ internal sealed partial class EditorCanvas : Grid
         Unloaded += (_, _) =>
         {
             _canvas.RemoveFromVisualTree();
+            _compositor?.Dispose();
             _base?.Dispose();
         };
 
@@ -274,12 +276,15 @@ internal sealed partial class EditorCanvas : Grid
 
     // ---------------------------------------------------------------- Vista (UI-05)
 
-    /// <summary>Zona visible del documento: la imagen entera al recortar, si no la zona exportada.</summary>
+    /// <summary>
+    /// Zona visible del documento: la imagen entera al recortar; si no, la zona exportada con su
+    /// borde y sombra (lo que se ve es exactamente lo que se exporta).
+    /// </summary>
     public RectF ContentRect
     {
         get
         {
-            var r = _tool.ShowsFullImage ? Document.ImageBounds : Document.OutputBounds;
+            var r = _tool.ShowsFullImage ? Document.ImageBounds : Document.PresentedBounds;
             return new RectF(r.X, r.Y, r.Width, r.Height);
         }
     }
@@ -452,7 +457,9 @@ internal sealed partial class EditorCanvas : Grid
     private void OnCreateResources(CanvasControl sender, CanvasCreateResourcesEventArgs args)
     {
         _base?.Dispose();
+        _compositor?.Dispose();
         _base = RenderDevice.ToCanvasBitmap(sender, Document.BaseImage);
+        _compositor = new RedactionCompositor(sender);
     }
 
     // Estadísticas de fotogramas (NFR-02: 60 fps al dibujar). Se registran al cerrar el editor.
@@ -489,14 +496,19 @@ internal sealed partial class EditorCanvas : Grid
     private void DrawFrame(CanvasDrawEventArgs args, CanvasBitmap baseImage)
     {
         var ds = args.DrawingSession;
-        var content = ContentRect;
-        var contentRect = new Rect(content.X, content.Y, content.Width, content.Height);
+        var fullImage = _tool.ShowsFullImage;
+        var visible = ContentRect;
+        var content = fullImage ? Document.ImageBounds : Document.OutputBounds;
+        var presentation = fullImage ? Presentation.None : Document.State.Presentation;
 
         ds.Transform = View.Matrix;
-        // Marco sutil alrededor de la imagen para distinguirla del fondo de la ventana.
-        float px = View.ToDocumentLength(1);
-        ds.DrawRectangle(new Rect(content.X - px, content.Y - px, content.Width + 2 * px, content.Height + 2 * px),
-            Color.FromArgb(60, 128, 128, 128), px);
+        if (presentation.IsNone)
+        {
+            // Marco sutil alrededor de la imagen para distinguirla del fondo de la ventana.
+            float px = View.ToDocumentLength(1);
+            ds.DrawRectangle(new Rect(visible.X - px, visible.Y - px, visible.Width + 2 * px, visible.Height + 2 * px),
+                Color.FromArgb(60, 128, 128, 128), px);
+        }
 
         var interpolation = View.Zoom switch
         {
@@ -505,14 +517,13 @@ internal sealed partial class EditorCanvas : Grid
             > 1 => CanvasImageInterpolation.Linear,
             _ => CanvasImageInterpolation.HighQualityCubic,
         };
-        IEnumerable<Annotation> objects = Document.State.Objects;
-        if (Hidden.Count > 0) objects = objects.Where(o => !Hidden.Contains(o.Id));
-        if (_tool.Preview is { } preview) objects = objects.Append(preview);
+        IEnumerable<Annotation> visibleObjects = Document.State.Objects;
+        if (Hidden.Count > 0) visibleObjects = visibleObjects.Where(o => !Hidden.Contains(o.Id));
+        if (_tool.Preview is { } preview) visibleObjects = visibleObjects.Append(preview);
+        var objects = visibleObjects as IReadOnlyList<Annotation> ?? visibleObjects.ToList();
 
-        using (ds.CreateLayer(1f, contentRect))
-        {
-            DocumentRenderer.DrawScene(ds, baseImage, objects, interpolation);
-        }
+        DocumentRenderer.DrawPresentation(ds, _canvas, content, presentation,
+            inner => DocumentRenderer.DrawScene(inner, baseImage, objects, interpolation, _compositor));
         _tool.DrawDocument(ds);
 
         ds.Transform = Matrix3x2.Identity;

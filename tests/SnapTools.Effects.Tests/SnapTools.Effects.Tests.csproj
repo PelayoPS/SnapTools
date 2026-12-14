@@ -18,5 +18,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\SnapTools.Effects\SnapTools.Effects.csproj" />
+    <ProjectReference Include="..\..\src\SnapTools.Services\SnapTools.Services.csproj" />
   </ItemGroup>
 </Project>

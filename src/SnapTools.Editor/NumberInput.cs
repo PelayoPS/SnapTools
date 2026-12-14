@@ -10,7 +10,7 @@ namespace SnapTools.Editor;
 /// Campo numérico compacto: [−] [valor] [+], rueda del ratón y Enter. Sustituye a NumberBox,
 /// que termina el proceso con Native AOT (excepción 0xC000027B al aplicar su plantilla).
 /// </summary>
-internal sealed class NumberInput
+public sealed class NumberInput
 {
     private readonly TextBox _text;
     private readonly double _min, _max;

@@ -4,10 +4,21 @@
     <TargetFramework>$(WindowsTfm)</TargetFramework>
     <TargetPlatformMinVersion>$(WindowsMinVersion)</TargetPlatformMinVersion>
     <RootNamespace>SnapTools.Services</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- libwebp (ADR-008): se copia junto al ejecutable y a la salida de los tests. -->
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\third_party\libwebp\COPYING" Link="licenses\libwebp-COPYING.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\third_party\libwebp\bin\libwebp.dll" Link="libwebp.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SnapTools.Core\SnapTools.Core.csproj" />
     <ProjectReference Include="..\SnapTools.Interop\SnapTools.Interop.csproj" />
     <ProjectReference Include="..\SnapTools.Capture\SnapTools.Capture.csproj" />
   </ItemGroup>
+  <!-- libwebp.dll no se versiona (es un artefacto): se enlaza desde la biblioteca oficial si falta. -->
+  <Target Name="BuildLibWebP" BeforeTargets="BeforeBuild" Condition="!Exists('$(MSBuildThisFileDirectory)..\..\third_party\libwebp\bin\libwebp.dll')">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\..\third_party\libwebp\build-dll.ps1&quot;" />
+  </Target>
 </Project>

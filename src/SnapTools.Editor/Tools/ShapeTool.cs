@@ -5,7 +5,9 @@ using Windows.System;
 
 namespace SnapTools.Editor.Tools;
 
-/// <summary>Flecha, línea, rectángulo y elipse (T2.6): se dibujan arrastrando de esquina a esquina.</summary>
+/// <summary>
+/// Flecha, línea, rectángulo, elipse (T2.6) y censura (T3.2): se dibujan arrastrando de esquina a esquina.
+/// </summary>
 internal sealed class ShapeTool(EditorCanvas canvas, ToolKind kind) : EditorTool(canvas, kind)
 {
     private Vector2 _start;
@@ -60,6 +62,7 @@ internal sealed class ShapeTool(EditorCanvas canvas, ToolKind kind) : EditorTool
         ToolKind.Arrow => "Flecha",
         ToolKind.Line => "Línea",
         ToolKind.Rectangle => "Rectángulo",
+        ToolKind.Redact => "Censura",
         _ => "Elipse",
     };
 
@@ -86,6 +89,8 @@ internal sealed class ShapeTool(EditorCanvas canvas, ToolKind kind) : EditorTool
                 return new LineObject(-1, a, b, stroke);
             case ToolKind.Ellipse:
                 return new ShapeObject(-1, ShapeKind.Ellipse, RectF.FromPoints(a, b), stroke, Style.Fill, fill);
+            case ToolKind.Redact:
+                return StyleFactory.Redaction(-1, RectF.FromPoints(a, b), Style);
             default:
                 return new ShapeObject(-1, ShapeKind.Rectangle, RectF.FromPoints(a, b), stroke, Style.Fill, fill);
         }

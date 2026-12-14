@@ -1,0 +1,8 @@
+LIBRARY libwebp
+EXPORTS
+    WebPGetEncoderVersion
+    WebPEncodeBGRA
+    WebPEncodeLosslessBGRA
+    WebPFree
+    WebPGetInfo
+    WebPDecodeBGRA

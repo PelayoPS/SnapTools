@@ -229,6 +229,7 @@ internal sealed class ResidentApp : IDisposable
                 new(Strings.AfterCopyAndSave, () => SetAfterCapture(AfterCaptureAction.CopyAndSave), Checked: s.AfterCapture == AfterCaptureAction.CopyAndSave),
             ]),
             new(Strings.OpenCaptureFolder, OpenCaptureFolder),
+            new(Strings.Settings, OpenSettingsWindow),
             new(Strings.OpenSettingsFile, () => Shell32.ShellExecuteW(0, "open", "notepad.exe", $"\"{AppPaths.SettingsFile}\"", null, SW.SHOWNORMAL)),
             new(Strings.UsePrintScreen, PrintScreenKey.OpenWindowsSetting),
             TrayMenuItem.Separator,
@@ -241,6 +242,21 @@ internal sealed class ResidentApp : IDisposable
     {
         var keys = _settings.Current.Hotkeys.GetValueOrDefault(action);
         return keys is { Count: > 0 } && Hotkey.TryParse(keys[0], out var hk) ? $"{text}\t{hk}" : text;
+    }
+
+    private static void OpenSettingsWindow()
+    {
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo(AppPaths.ExecutablePath) { UseShellExecute = false };
+            psi.ArgumentList.Add("--settings");
+            using var process = System.Diagnostics.Process.Start(psi);
+            if (process is not null) User32.AllowSetForegroundWindow((uint)process.Id);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("No se pudo abrir la configuración", ex);
+        }
     }
 
     private void OpenCaptureFolder()

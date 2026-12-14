@@ -53,6 +53,12 @@ public partial class App : Application
             return;
         }
 
+        if (_args[0] == "--settings")
+        {
+            OpenSettings();
+            return;
+        }
+
         try
         {
             await RunEditorAsync();
@@ -62,6 +68,41 @@ public partial class App : Application
             Log.Error("Error en el proceso del editor", ex);
             Exit();
         }
+    }
+
+    private static Mutex? s_settingsMutex;
+
+    /// <summary>Ventana de configuración; si ya hay una abierta, se trae al frente y se sale.</summary>
+    private void OpenSettings()
+    {
+        s_settingsMutex = new Mutex(initiallyOwned: true, @"Local\SnapTools.Settings", out bool created);
+        if (!created)
+        {
+            Strings.SetLanguage(new SettingsService(AppPaths.SettingsFile, _ => { }).Load().Language);
+            if (User32.FindWindowW(null, Strings.SettingsTitle) is var existing and not 0)
+            {
+                User32.ShowWindow(existing, 9 /* SW_RESTORE */);
+                User32.SetForegroundWindow(existing);
+            }
+            Exit();
+            return;
+        }
+
+        var service = new SettingsService(AppPaths.SettingsFile, action => DispatcherQueue.GetForCurrentThread().TryEnqueue(() => action()));
+        service.Load();
+        Strings.SetLanguage(service.Current.Language);
+        var window = new SettingsWindow(service);
+        window.Closed += (_, _) =>
+        {
+            service.Dispose();
+            s_settingsMutex.ReleaseMutex();
+            Exit();
+        };
+        var monitor = Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
+        window.Place(new RectInt32(monitor.WorkArea.X, monitor.WorkArea.Y, monitor.WorkArea.Width, monitor.WorkArea.Height), monitor.Scale);
+        window.Activate();
+        User32.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+        Log.Info($"Configuración abierta en {PerfTimer.FromTimestamp(Program.StartTimestamp).ElapsedMs:F0} ms");
     }
 
     private async Task RunEditorAsync()

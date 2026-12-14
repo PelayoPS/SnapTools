@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Settings;
 using SnapTools.Services.Storage;
@@ -6,22 +5,21 @@ using SnapTools.Services.Storage;
 namespace SnapTools.Services.Export;
 
 /// <summary>
-/// Guardado rápido en PNG en la carpeta de capturas con la plantilla de nombre (SAV-05 básico).
-/// Escritura atómica: archivo temporal + rename, para no dejar PNG a medias.
+/// Guardado rápido en la carpeta de capturas con la plantilla de nombre y el formato elegido
+/// (SAV-02, SAV-04, SAV-05). Escritura atómica: archivo temporal + rename.
 /// </summary>
 public static class QuickSave
 {
     public static string Folder(AppSettings settings) =>
         string.IsNullOrWhiteSpace(settings.SaveFolder) ? AppPaths.DefaultSaveFolder : settings.SaveFolder;
 
-    public static Task<string> SaveAsync(PixelBuffer image, CaptureInfo info, AppSettings settings) => Task.Run(() =>
+    public static async Task<string> SaveAsync(PixelBuffer image, CaptureInfo info, AppSettings settings)
     {
         var folder = Folder(settings);
         Directory.CreateDirectory(folder);
-        var path = FileNamer.UniquePath(folder, FileNamer.Build(settings.FileNameTemplate, info, image.Width, image.Height), ".png");
-        var temp = path + ".tmp";
-        using (var file = File.Create(temp)) PngWriter.Encode(image, file, CompressionLevel.Optimal);
-        File.Move(temp, path);
+        var format = settings.SaveFormat;
+        var path = FileNamer.UniquePath(folder, FileNamer.Build(settings.FileNameTemplate, info, image.Width, image.Height), ImageEncoder.Extension(format));
+        await ImageEncoder.SaveAsync(image, path, format, ImageEncoder.QualityFor(format, settings)).ConfigureAwait(false);
         return path;
-    });
+    }
 }
