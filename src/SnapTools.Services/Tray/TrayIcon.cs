@@ -4,7 +4,8 @@ using SnapTools.Interop;
 namespace SnapTools.Services.Tray;
 
 /// <summary>Entrada del menú contextual de la bandeja. Text null = separador.</summary>
-public sealed record TrayMenuItem(string? Text, Action? OnClick = null, bool Enabled = true, bool Checked = false)
+public sealed record TrayMenuItem(string? Text, Action? OnClick = null, bool Enabled = true, bool Checked = false,
+    IReadOnlyList<TrayMenuItem>? Children = null)
 {
     public static TrayMenuItem Separator { get; } = new(Text: null);
 }
@@ -21,6 +22,12 @@ public sealed unsafe class TrayIcon : NativeWindow
     private const uint WM_CONTEXTMENU = 0x007B;
     private const uint NIN_SELECT = WM.USER;
     private const uint NIN_KEYSELECT = WM.USER + 1;
+    private const uint NIN_BALLOONUSERCLICK = WM.USER + 5;
+    private const uint NIIF_INFO = 0x1;
+    private const uint NIIF_WARNING = 0x2;
+    private const uint NIIF_NOSOUND = 0x10;
+
+    private Action? _balloonClick;
 
     private readonly uint _taskbarCreated;
     private nint _icon;
@@ -50,6 +57,19 @@ public sealed unsafe class TrayIcon : NativeWindow
     {
         _icon = icon;
         if (_added) Notify(NIM.MODIFY);
+    }
+
+    /// <summary>Notificación del área de notificación (Windows la muestra como toast).</summary>
+    public void ShowBalloon(string title, string text, bool warning = false, Action? onClick = null)
+    {
+        if (!_added) return;
+        _balloonClick = onClick;
+        var data = CreateData();
+        data.uFlags |= NIF.INFO;
+        data.dwInfoFlags = (warning ? NIIF_WARNING : NIIF_INFO) | NIIF_NOSOUND;
+        title.AsSpan(0, Math.Min(title.Length, 63)).CopyTo(new Span<char>(data.szInfoTitle, 64));
+        text.AsSpan(0, Math.Min(text.Length, 255)).CopyTo(new Span<char>(data.szInfo, 256));
+        Shell32.Shell_NotifyIconW(NIM.MODIFY, &data);
     }
 
     private void Add()
@@ -103,6 +123,11 @@ public sealed unsafe class TrayIcon : NativeWindow
                 case WM_CONTEXTMENU:
                     ShowMenu(LoWord(wParam), HiWord(wParam));
                     break;
+                case NIN_BALLOONUSERCLICK:
+                    var click = _balloonClick;
+                    _balloonClick = null;
+                    click?.Invoke();
+                    break;
             }
             handled = true;
             return 0;
@@ -120,31 +145,43 @@ public sealed unsafe class TrayIcon : NativeWindow
         var items = MenuProvider?.Invoke();
         if (items is null || items.Count == 0) return;
 
-        var menu = User32.CreatePopupMenu();
+        var commands = new List<TrayMenuItem>();
+        var menu = BuildMenu(items, commands);
         try
         {
-            for (int i = 0; i < items.Count; i++)
-            {
-                var item = items[i];
-                if (item.Text is null)
-                {
-                    User32.AppendMenuW(menu, MF.SEPARATOR, 0, null);
-                    continue;
-                }
-                uint flags = MF.STRING | (item.Enabled ? 0 : MF.GRAYED) | (item.Checked ? MF.CHECKED : 0);
-                User32.AppendMenuW(menu, flags, (nuint)(i + 1), item.Text);
-            }
-
             // Necesario para que el menú se cierre al hacer clic fuera (documentado en TrackPopupMenu).
             User32.SetForegroundWindow(Handle);
             int cmd = User32.TrackPopupMenuEx(menu, TPM.RIGHTBUTTON | TPM.RETURNCMD | TPM.BOTTOMALIGN, x, y, Handle, 0);
             User32.PostMessageW(Handle, 0, 0, 0);
-            if (cmd > 0) items[cmd - 1].OnClick?.Invoke();
+            if (cmd > 0) commands[cmd - 1].OnClick?.Invoke();
         }
         finally
         {
-            User32.DestroyMenu(menu);
+            User32.DestroyMenu(menu); // destruye también los submenús
         }
+    }
+
+    private static nint BuildMenu(IReadOnlyList<TrayMenuItem> items, List<TrayMenuItem> commands)
+    {
+        var menu = User32.CreatePopupMenu();
+        foreach (var item in items)
+        {
+            if (item.Text is null)
+            {
+                User32.AppendMenuW(menu, MF.SEPARATOR, 0, null);
+                continue;
+            }
+            uint flags = MF.STRING | (item.Enabled ? 0 : MF.GRAYED) | (item.Checked ? MF.CHECKED : 0);
+            if (item.Children is { Count: > 0 })
+            {
+                var sub = BuildMenu(item.Children, commands);
+                User32.AppendMenuW(menu, flags | MF.POPUP, (nuint)sub, item.Text);
+                continue;
+            }
+            commands.Add(item);
+            User32.AppendMenuW(menu, flags, (nuint)commands.Count, item.Text);
+        }
+        return menu;
     }
 
     public override void Dispose()

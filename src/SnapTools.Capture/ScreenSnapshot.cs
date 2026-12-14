@@ -31,6 +31,29 @@ public sealed class ScreenSnapshot : IDisposable
         VirtualBounds = Capture.Monitors.VirtualScreen(monitors.Select(m => m.Monitor).ToList());
     }
 
+    /// <summary>Ventana visible más alta bajo el punto, ignorando el fondo de escritorio.</summary>
+    public WindowInfo? WindowAt(PixelPoint p)
+    {
+        foreach (var w in Windows)
+        {
+            if (w.IsMinimized || !w.Bounds.Contains(p)) continue;
+            return WindowEnumerator.IsDesktopBackground(w) ? null : w;
+        }
+        return null;
+    }
+
+    public MonitorCapture MonitorAt(PixelPoint p) =>
+        Monitors.FirstOrDefault(m => m.Monitor.Bounds.Contains(p)) ?? Monitors[0];
+
+    /// <summary>Lee el color de un píxel del escritorio congelado (BGRA).</summary>
+    public unsafe uint PixelAt(PixelPoint p)
+    {
+        var m = MonitorAt(p);
+        int x = Math.Clamp(p.X - m.Monitor.Bounds.X, 0, m.Bitmap.Width - 1);
+        int y = Math.Clamp(p.Y - m.Monitor.Bounds.Y, 0, m.Bitmap.Height - 1);
+        return m.Bitmap.Pixels[y * m.Bitmap.Width + x];
+    }
+
     /// <summary>
     /// Extrae una región en coordenadas del escritorio virtual, aunque cruce varios monitores.
     /// Las zonas sin monitor (disposiciones irregulares) quedan transparentes.

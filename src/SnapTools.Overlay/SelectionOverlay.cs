@@ -1,58 +1,419 @@
 using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
+using SnapTools.Core.Geometry;
+using SnapTools.Core.Localization;
+using SnapTools.Interop;
 
 namespace SnapTools.Overlay;
 
 /// <summary>
-/// Controlador del overlay: crea una ventana por monitor sobre un <see cref="ScreenSnapshot"/>
-/// y mide el tiempo desde el atajo hasta que todos los monitores han pintado su primer frame.
+/// Controlador del overlay de selección. Mantiene el estado en coordenadas del escritorio
+/// virtual y crea una <see cref="OverlayMonitorWindow"/> por monitor que solo se encarga de pintar.
 /// </summary>
 public sealed class SelectionOverlay : IDisposable
 {
-    private readonly List<FrozenMonitorWindow> _windows = [];
-    private PerfTimer _sinceHotkey;
+    private enum DragKind { None, Pending, Create, Move, Resize }
+
+    internal enum Handle { None, TopLeft, Top, TopRight, Right, BottomRight, Bottom, BottomLeft, Left, Inside }
+
+    private const int DragThreshold = 3;
+    internal const int MagnifierCells = 15;
+
+    private readonly List<OverlayMonitorWindow> _windows = [];
+    private List<PixelRect> _lastVisual = [];
+    private ScreenSnapshot? _snapshot;
+    private PerfTimer _sinceTrigger;
     private int _pendingFirstPaint;
 
-    /// <summary>Se invoca con los milisegundos desde el atajo hasta el primer frame completo.</summary>
+    private DragKind _drag;
+    private Handle _resizeHandle;
+    private PixelPoint _dragStart;
+    private PixelRect _dragStartRect;
+
+    public event Action<OverlayResult>? Completed;
     public event Action<double>? FirstFrameShown;
 
-    public event Action? Closed;
+    /// <summary>Tecla C sin Ctrl: color (BGRA) del píxel bajo el cursor (OVL-03).</summary>
+    public event Action<uint>? ColorPicked;
 
     public bool IsOpen => _windows.Count > 0;
 
-    public void Show(ScreenSnapshot snapshot, PerfTimer sinceHotkey)
+    internal OverlayOptions Options { get; private set; } = new();
+    internal OverlayMode Mode { get; private set; }
+    internal PixelRect Selection { get; private set; }
+    internal bool HasSelection { get; private set; }
+    internal PixelPoint Cursor { get; private set; }
+    internal WindowInfo? HoverWindow { get; private set; }
+    internal PixelRect HoverRect { get; private set; }
+    internal bool IsCreating => _drag == DragKind.Create;
+    internal ScreenSnapshot Snapshot => _snapshot ?? throw new InvalidOperationException("Overlay cerrado");
+
+    public void Show(ScreenSnapshot snapshot, OverlayOptions options, PerfTimer sinceTrigger)
     {
         if (IsOpen) return;
-        _sinceHotkey = sinceHotkey;
-        var cursor = Monitors.CursorPosition();
+        _snapshot = snapshot;
+        _sinceTrigger = sinceTrigger;
+        Options = options;
+        Mode = options.InitialMode;
+        HasSelection = false;
+        Selection = PixelRect.Empty;
+        _drag = DragKind.None;
+        Cursor = Monitors.CursorPosition();
+        UpdateHover();
+
         _pendingFirstPaint = snapshot.Monitors.Count;
-        foreach (var m in snapshot.Monitors)
+        foreach (var m in snapshot.Monitors) _windows.Add(new OverlayMonitorWindow(this, m, OnFirstPaint));
+
+        // Primero el monitor del cursor (activo, recibe el teclado); después el resto sin activar.
+        foreach (var w in _windows.OrderByDescending(w => w.Bounds.Contains(Cursor)))
         {
-            _windows.Add(new FrozenMonitorWindow(m, OnFirstPaint, Close));
+            w.ShowAndPaint(activate: w.Bounds.Contains(Cursor));
         }
-        // Primero el monitor del cursor (activo, recibe teclado); luego el resto sin activar.
-        foreach (var w in _windows.OrderByDescending(w => w.Monitor.Bounds.Contains(cursor)))
+        _lastVisual = VisualRects();
+    }
+
+    private void OnFirstPaint()
+    {
+        if (--_pendingFirstPaint != 0) return;
+        var ms = _sinceTrigger.ElapsedMs;
+        Log.Info($"Overlay: primer frame en todos los monitores en {ms:F1} ms");
+        FirstFrameShown?.Invoke(ms);
+    }
+
+    // ---------------------------------------------------------------- Ratón
+
+    internal void OnMouseMove()
+    {
+        if (!IsOpen) return;
+        var p = Monitors.CursorPosition();
+        if (p == Cursor && _drag == DragKind.None) return;
+        Cursor = p;
+        var vb = Snapshot.VirtualBounds;
+
+        switch (_drag)
         {
-            w.ShowAndPaint(activate: w.Monitor.Bounds.Contains(cursor));
+            case DragKind.Pending when Math.Abs(p.X - _dragStart.X) >= DragThreshold || Math.Abs(p.Y - _dragStart.Y) >= DragThreshold:
+                _drag = DragKind.Create;
+                HasSelection = true;
+                goto case DragKind.Create;
+            case DragKind.Create:
+                Selection = PixelRect.FromEdges(
+                    Math.Min(_dragStart.X, p.X), Math.Min(_dragStart.Y, p.Y),
+                    Math.Max(_dragStart.X, p.X) + 1, Math.Max(_dragStart.Y, p.Y) + 1).Intersect(vb);
+                break;
+            case DragKind.Move:
+                Selection = ClampInside(_dragStartRect.Offset(p.X - _dragStart.X, p.Y - _dragStart.Y), vb);
+                break;
+            case DragKind.Resize:
+                Selection = Resize(_dragStartRect, _resizeHandle, p.X - _dragStart.X, p.Y - _dragStart.Y).Intersect(vb);
+                break;
+        }
+        UpdateHover();
+        Refresh();
+    }
+
+    internal void OnMouseDown(OverlayMonitorWindow window)
+    {
+        User32.SetCapture(window.Handle);
+        Cursor = Monitors.CursorPosition();
+        _dragStart = Cursor;
+        if (Mode == OverlayMode.Window) return;
+
+        var hit = HasSelection ? HitTest(Cursor) : Handle.None;
+        _dragStartRect = Selection;
+        if (hit == Handle.Inside)
+        {
+            _drag = DragKind.Move;
+        }
+        else if (hit != Handle.None)
+        {
+            _drag = DragKind.Resize;
+            _resizeHandle = hit;
+        }
+        else
+        {
+            _drag = DragKind.Pending;
         }
     }
 
-    private void OnFirstPaint(FrozenMonitorWindow _)
+    internal void OnMouseUp()
     {
-        if (--_pendingFirstPaint == 0)
+        var drag = _drag;
+        _drag = DragKind.None;
+        User32.ReleaseCapture();
+
+        if (Mode == OverlayMode.Window)
         {
-            var ms = _sinceHotkey.ElapsedMs;
-            Log.Info($"Overlay: primer frame en todos los monitores en {ms:F1} ms");
-            FirstFrameShown?.Invoke(ms);
+            if (!HoverRect.IsEmpty) Finish(OverlayAction.Confirm);
+            return;
         }
+
+        if (drag == DragKind.Pending)
+        {
+            // Clic sin arrastrar: selecciona la ventana (o el monitor) bajo el cursor.
+            if (HoverRect.IsEmpty) return;
+            Selection = HoverRect;
+            HasSelection = true;
+            UpdateHover();
+            Refresh();
+        }
+        if (drag is DragKind.Pending or DragKind.Create && HasSelection && Options.ConfirmOnMouseUp)
+        {
+            Finish(OverlayAction.Confirm);
+            return;
+        }
+        Refresh();
+    }
+
+    internal void OnDoubleClick()
+    {
+        if (HasSelection && Selection.Contains(Cursor)) Finish(OverlayAction.Confirm);
+        else if (Mode == OverlayMode.Window && !HoverRect.IsEmpty) Finish(OverlayAction.Confirm);
+    }
+
+    internal void OnRightUp()
+    {
+        if (HasSelection && _drag == DragKind.None)
+        {
+            HasSelection = false;
+            Selection = PixelRect.Empty;
+            UpdateHover();
+            Refresh();
+            return;
+        }
+        Finish(OverlayAction.Cancel);
+    }
+
+    internal void OnCaptureLost()
+    {
+        if (_drag is DragKind.Create or DragKind.Move or DragKind.Resize or DragKind.Pending)
+        {
+            _drag = DragKind.None;
+            Refresh();
+        }
+    }
+
+    // ---------------------------------------------------------------- Teclado (OVL-04, OVL-06)
+
+    internal void OnKeyDown(int vk)
+    {
+        bool ctrl = User32.GetKeyState(VK.CONTROL) < 0;
+        bool shift = User32.GetKeyState(VK.SHIFT) < 0;
+        int step = shift ? 10 : 1;
+
+        switch (vk)
+        {
+            case VK.ESCAPE:
+                Finish(OverlayAction.Cancel);
+                return;
+            case VK.RETURN:
+                if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Confirm);
+                return;
+            case VK.SPACE:
+                Mode = Mode == OverlayMode.Region ? OverlayMode.Window : OverlayMode.Region;
+                if (Mode == OverlayMode.Window)
+                {
+                    HasSelection = false;
+                    Selection = PixelRect.Empty;
+                }
+                UpdateHover();
+                Refresh();
+                return;
+            case 'C' when ctrl:
+                if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Copy);
+                return;
+            case 'C':
+                ColorPicked?.Invoke(Snapshot.PixelAt(Cursor));
+                return;
+            case VK.LEFT or VK.RIGHT or VK.UP or VK.DOWN:
+                int dx = vk == VK.LEFT ? -step : vk == VK.RIGHT ? step : 0;
+                int dy = vk == VK.UP ? -step : vk == VK.DOWN ? step : 0;
+                if (HasSelection && Mode == OverlayMode.Region)
+                {
+                    var vb = Snapshot.VirtualBounds;
+                    Selection = ctrl
+                        ? PixelRect.FromEdges(Selection.Left, Selection.Top,
+                            Math.Max(Selection.Left + 1, Selection.Right + dx), Math.Max(Selection.Top + 1, Selection.Bottom + dy)).Intersect(vb)
+                        : ClampInside(Selection.Offset(dx, dy), vb);
+                    Refresh();
+                }
+                else
+                {
+                    // Sin selección, las flechas mueven el cursor con precisión de píxel.
+                    User32.SetCursorPos(Cursor.X + dx, Cursor.Y + dy);
+                }
+                return;
+        }
+    }
+
+    // ---------------------------------------------------------------- Geometría
+
+    internal Handle HitTest(PixelPoint p)
+    {
+        if (!HasSelection) return Handle.None;
+        double scale = ScaleAt(p);
+        int tol = (int)Math.Ceiling(HandleSize(scale) / 2.0 + 3 * scale);
+        var s = Selection;
+
+        bool nearL = Math.Abs(p.X - s.Left) <= tol, nearR = Math.Abs(p.X - (s.Right - 1)) <= tol;
+        bool nearT = Math.Abs(p.Y - s.Top) <= tol, nearB = Math.Abs(p.Y - (s.Bottom - 1)) <= tol;
+        bool inX = p.X >= s.Left - tol && p.X <= s.Right - 1 + tol;
+        bool inY = p.Y >= s.Top - tol && p.Y <= s.Bottom - 1 + tol;
+
+        if (nearT && nearL) return Handle.TopLeft;
+        if (nearT && nearR) return Handle.TopRight;
+        if (nearB && nearL) return Handle.BottomLeft;
+        if (nearB && nearR) return Handle.BottomRight;
+        if (nearT && inX) return Handle.Top;
+        if (nearB && inX) return Handle.Bottom;
+        if (nearL && inY) return Handle.Left;
+        if (nearR && inY) return Handle.Right;
+        return s.Contains(p) ? Handle.Inside : Handle.None;
+    }
+
+    internal int CursorFor(PixelPoint p)
+    {
+        if (Mode == OverlayMode.Window) return IDC.HAND;
+        return (_drag == DragKind.Resize ? _resizeHandle : HitTest(p)) switch
+        {
+            Handle.TopLeft or Handle.BottomRight => IDC.SIZENWSE,
+            Handle.TopRight or Handle.BottomLeft => IDC.SIZENESW,
+            Handle.Left or Handle.Right => IDC.SIZEWE,
+            Handle.Top or Handle.Bottom => IDC.SIZENS,
+            Handle.Inside => IDC.SIZEALL,
+            _ => IDC.CROSS,
+        };
+    }
+
+    private static PixelRect Resize(PixelRect r, Handle h, int dx, int dy)
+    {
+        int l = r.Left, t = r.Top, rr = r.Right, b = r.Bottom;
+        if (h is Handle.TopLeft or Handle.Left or Handle.BottomLeft) l += dx;
+        if (h is Handle.TopRight or Handle.Right or Handle.BottomRight) rr += dx;
+        if (h is Handle.TopLeft or Handle.Top or Handle.TopRight) t += dy;
+        if (h is Handle.BottomLeft or Handle.Bottom or Handle.BottomRight) b += dy;
+        var result = PixelRect.FromEdges(Math.Min(l, rr), Math.Min(t, b), Math.Max(l, rr), Math.Max(t, b));
+        return result with { Width = Math.Max(1, result.Width), Height = Math.Max(1, result.Height) };
+    }
+
+    private static PixelRect ClampInside(PixelRect r, PixelRect bounds)
+    {
+        int x = Math.Clamp(r.X, bounds.Left, Math.Max(bounds.Left, bounds.Right - r.Width));
+        int y = Math.Clamp(r.Y, bounds.Top, Math.Max(bounds.Top, bounds.Bottom - r.Height));
+        return new PixelRect(x, y, Math.Min(r.Width, bounds.Width), Math.Min(r.Height, bounds.Height));
+    }
+
+    private void UpdateHover()
+    {
+        if (HasSelection && Mode == OverlayMode.Region)
+        {
+            HoverWindow = null;
+            HoverRect = PixelRect.Empty;
+            return;
+        }
+        HoverWindow = Snapshot.WindowAt(Cursor);
+        HoverRect = HoverWindow is not null
+            ? HoverWindow.Bounds.Intersect(Snapshot.VirtualBounds)
+            : Snapshot.MonitorAt(Cursor).Monitor.Bounds;
+    }
+
+    internal double ScaleAt(PixelPoint p) => Snapshot.MonitorAt(p).Monitor.Scale;
+
+    internal static int HandleSize(double scale) => (int)Math.Round(7 * scale) | 1;
+
+    // ---------------------------------------------------------------- Elementos visuales (coordenadas virtuales)
+
+    internal PixelRect LabelRect()
+    {
+        if (!HasSelection) return PixelRect.Empty;
+        var monitor = Snapshot.MonitorAt(Selection.TopLeft).Monitor;
+        double s = monitor.Scale;
+        int w = (int)(120 * s), h = (int)(26 * s), gap = (int)(8 * s);
+        int y = Selection.Top - h - gap;
+        if (y < monitor.Bounds.Top) y = Selection.Top + gap; // sin sitio arriba: dentro de la selección
+        int x = Math.Clamp(Selection.Left, monitor.Bounds.Left, monitor.Bounds.Right - w);
+        return new PixelRect(x, y, w, h);
+    }
+
+    internal int MagnifierCellSize() => (int)Math.Round(8 * ScaleAt(Cursor));
+
+    internal PixelRect MagnifierRect()
+    {
+        if (!Options.ShowMagnifier || _drag == DragKind.Move) return PixelRect.Empty;
+        var monitor = Snapshot.MonitorAt(Cursor).Monitor;
+        double s = monitor.Scale;
+        int box = MagnifierCells * MagnifierCellSize();
+        int infoH = (int)(26 * s);
+        int w = box, h = box + infoH, off = (int)(24 * s);
+        int x = Cursor.X + off, y = Cursor.Y + off;
+        if (x + w > monitor.Bounds.Right) x = Cursor.X - off - w;
+        if (y + h > monitor.Bounds.Bottom) y = Cursor.Y - off - h;
+        return new PixelRect(x, y, w, h);
+    }
+
+    internal string HintText() =>
+        Mode == OverlayMode.Window ? Strings.HintWindow : HasSelection ? Strings.HintSelected : Strings.HintRegion;
+
+    internal PixelRect HintRect()
+    {
+        if (_drag is DragKind.Create or DragKind.Move or DragKind.Resize) return PixelRect.Empty;
+        var monitor = Snapshot.MonitorAt(Cursor).Monitor;
+        double s = monitor.Scale;
+        int w = Math.Min(monitor.Bounds.Width - (int)(40 * s), (int)(980 * s));
+        int h = (int)(34 * s);
+        return new PixelRect(monitor.Bounds.X + (monitor.Bounds.Width - w) / 2, monitor.Bounds.Y + (int)(20 * s), w, h);
+    }
+
+    private List<PixelRect> VisualRects()
+    {
+        var rects = new List<PixelRect>(5);
+        if (HasSelection)
+        {
+            int pad = HandleSize(ScaleAt(Selection.TopLeft)) + 4;
+            rects.Add(Selection.Inflate(pad));
+            rects.Add(LabelRect());
+        }
+        if (!HoverRect.IsEmpty) rects.Add(HoverRect.Inflate((int)Math.Ceiling(3 * ScaleAt(Cursor))));
+        rects.Add(MagnifierRect());
+        rects.Add(HintRect());
+        return rects;
+    }
+
+    /// <summary>Invalida solo la unión de lo que se pintó antes y lo que hay que pintar ahora.</summary>
+    private void Refresh()
+    {
+        if (!IsOpen) return;
+        var now = VisualRects();
+        foreach (var w in _windows)
+        {
+            var dirty = PixelRect.Empty;
+            foreach (var r in _lastVisual.Concat(now))
+            {
+                if (!r.IsEmpty) dirty = dirty.Union(r.Intersect(w.Bounds));
+            }
+            if (!dirty.IsEmpty) w.Invalidate(RECT.From(dirty.Offset(-w.Bounds.X, -w.Bounds.Y)));
+        }
+        _lastVisual = now;
+    }
+
+    // ---------------------------------------------------------------- Cierre
+
+    private void Finish(OverlayAction action)
+    {
+        var region = HasSelection ? Selection : HoverRect;
+        var window = !HasSelection ? HoverWindow : null;
+        if (action != OverlayAction.Cancel && region.IsEmpty) action = OverlayAction.Cancel;
+        Close();
+        Completed?.Invoke(new OverlayResult(action, region, window));
     }
 
     public void Close()
     {
         if (!IsOpen) return;
+        User32.ReleaseCapture();
         foreach (var w in _windows) w.Dispose();
         _windows.Clear();
-        Closed?.Invoke();
+        _snapshot = null;
     }
 
     public void Dispose() => Close();

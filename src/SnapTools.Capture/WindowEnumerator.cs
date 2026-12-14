@@ -14,8 +14,23 @@ public sealed record WindowInfo(nint Handle, string Title, string ClassName, uin
 /// </summary>
 public static unsafe class WindowEnumerator
 {
-    private const int WS_EX_TOOLWINDOW = 0x00000080;
-    private const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
+    private const long WS_EX_TRANSPARENT_LAYERED = 0x00000020 | 0x00080000;
+
+    /// <summary>Clases del fondo de escritorio: al pasar por encima se usa el monitor completo.</summary>
+    public static bool IsDesktopBackground(WindowInfo w) => w.ClassName is "Progman" or "WorkerW";
+
+    public static string? GetProcessName(uint processId)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById((int)processId);
+            return p.ProcessName;
+        }
+        catch (Exception)
+        {
+            return null; // proceso terminado o protegido
+        }
+    }
 
     public static IReadOnlyList<WindowInfo> Snapshot(bool includeMinimized = false)
     {
@@ -40,6 +55,10 @@ public static unsafe class WindowEnumerator
             if (IsCloaked(hwnd)) continue;
             bool minimized = User32.IsIconic(hwnd);
             if (minimized && !includeMinimized) continue;
+
+            // Ventanas "atravesables" (superposiciones de GPU, efectos): no son un objetivo de captura.
+            long exStyle = User32.GetWindowLongPtrW(hwnd, GWL.EXSTYLE);
+            if ((exStyle & WS_EX_TRANSPARENT_LAYERED) == WS_EX_TRANSPARENT_LAYERED) continue;
 
             var bounds = GetVisibleBounds(hwnd);
             if (!minimized && (bounds.Width < 2 || bounds.Height < 2)) continue;

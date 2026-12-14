@@ -36,7 +36,7 @@ internal static class Win32MemorySpike
                 var overlay = new SelectionOverlay();
                 var t = PerfTimer.Start();
                 var snap = ScreenCapturer.CaptureAll();
-                overlay.Show(snap, t);
+                overlay.Show(snap, new OverlayOptions(), t);
                 lines.Add($"Overlay en {t.ElapsedMs:F1} ms");
                 overlay.Close();
                 snap.Dispose();

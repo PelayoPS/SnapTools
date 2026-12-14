@@ -1,40 +1,36 @@
 using Microsoft.UI.Xaml;
-using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
+using SnapTools.Core.Imaging;
+using SnapTools.Editor;
 using SnapTools.Interop;
-using SnapTools.Overlay;
-using SnapTools.Services.Hotkeys;
-using SnapTools.Services.Tray;
+using SnapTools.Services.Ipc;
+using SnapTools.Services.Storage;
 
 namespace SnapTools.App;
 
+/// <summary>
+/// Proceso de UI (WinUI 3). Solo existe mientras hay una ventana abierta: al cerrarla el proceso
+/// termina y libera toda su memoria (ADR-011).
+/// </summary>
 public partial class App : Application
 {
-    private const int HotkeyRegion = 1;
-
     private readonly string[] _args;
-    private HotkeyService? _hotkeys;
-    private TrayIcon? _tray;
-    private SelectionOverlay? _overlay;
 
     public App(string[] args)
     {
         _args = args;
         InitializeComponent();
-        UnhandledException += (_, e) => Log.Error("Excepción no controlada", e.Exception);
+        UnhandledException += (_, e) => Log.Error("Excepción no controlada en el proceso de UI", e.Exception);
     }
 
-    public static string DataDirectory { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SnapTools");
+    public static string DataDirectory => AppPaths.LocalDirectory;
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        Log.Initialize(Path.Combine(DataDirectory, "logs"));
-        // La app no termina al cerrar la última ventana: vive en la bandeja.
+        Log.Initialize(AppPaths.LogDirectory);
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
-        Log.Info($"Arranque: WinUI listo en {PerfTimer.FromTimestamp(Program.StartTimestamp).ElapsedMs:F0} ms");
 
-        if (_args.Length > 0 && _args[0].StartsWith("--spike", StringComparison.Ordinal))
+        if (_args[0].StartsWith("--spike", StringComparison.Ordinal))
         {
             Log.MinimumLevel = LogLevel.Debug;
             try
@@ -49,52 +45,52 @@ public partial class App : Application
             return;
         }
 
-        StartResident();
-    }
-
-    private void StartResident()
-    {
-        _overlay = new SelectionOverlay();
-        _hotkeys = new HotkeyService();
-        _hotkeys.HotkeyPressed += OnHotkey;
-        _hotkeys.Register(HotkeyRegion, MOD.CONTROL | MOD.SHIFT, (uint)'S');
-
-        _tray = new TrayIcon(User32.LoadIconW(0, 32512 /* IDI_APPLICATION */), "SnapTools")
+        try
         {
-            MenuProvider = () =>
-            [
-                new TrayMenuItem("Capturar región\tCtrl+Shift+S", () => StartCapture(PerfTimer.Start())),
-                TrayMenuItem.Separator,
-                new TrayMenuItem("Salir", Shutdown),
-            ],
-        };
-        _tray.Activated += () => StartCapture(PerfTimer.Start());
-    }
-
-    private void OnHotkey(int id, long timestamp)
-    {
-        if (id == HotkeyRegion) StartCapture(PerfTimer.FromTimestamp(timestamp));
-    }
-
-    private void StartCapture(PerfTimer sinceTrigger)
-    {
-        if (_overlay is null || _overlay.IsOpen) return;
-        var snapshot = ScreenCapturer.CaptureAll();
-        _overlay.Closed += Cleanup;
-        _overlay.Show(snapshot, sinceTrigger);
-
-        void Cleanup()
+            await RunEditorAsync();
+        }
+        catch (Exception ex)
         {
-            _overlay.Closed -= Cleanup;
-            snapshot.Dispose();
+            Log.Error("Error en el proceso del editor", ex);
+            Exit();
         }
     }
 
-    private void Shutdown()
+    private async Task RunEditorAsync()
     {
-        _overlay?.Dispose();
-        _hotkeys?.Dispose();
-        _tray?.Dispose();
-        Exit();
+        var pipe = GetArg("--pipe");
+        if (pipe is null)
+        {
+            Log.Warn("Proceso de UI sin --pipe: nada que abrir.");
+            Exit();
+            return;
+        }
+
+        var ready = PerfTimer.FromTimestamp(Program.StartTimestamp).ElapsedMs;
+        Log.Info($"Proceso de UI listo en {ready:F0} ms; esperando la imagen.");
+        var received = await ImageChannel.ReceiveAsync(pipe, TimeSpan.FromMinutes(30));
+        if (received is not { } r)
+        {
+            Exit(); // captura cancelada o residente cerrado
+            return;
+        }
+        OpenWindow(r.Image, r.Info);
+    }
+
+    private void OpenWindow(PixelBuffer image, CaptureInfo info)
+    {
+        var timer = PerfTimer.Start();
+        // Fase 1: visor provisional. El editor completo llega en la fase 2.
+        var window = new SpikeCanvasWindow(image) { Title = $"SnapTools · {image.Width} × {image.Height}" };
+        window.FirstDraw += () => Log.Info($"Editor: imagen visible {timer.ElapsedMs:F0} ms después de recibirla");
+        window.Closed += (_, _) => Exit();
+        window.Activate();
+        User32.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+    }
+
+    private string? GetArg(string name)
+    {
+        int i = Array.IndexOf(_args, name);
+        return i >= 0 && i + 1 < _args.Length ? _args[i + 1] : null;
     }
 }

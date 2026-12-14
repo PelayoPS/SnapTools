@@ -99,7 +99,7 @@ internal static class SpikeRunner
                 overlay.FirstFrameShown += Handler;
                 var t = PerfTimer.Start();
                 var snap = ScreenCapturer.CaptureAll();
-                overlay.Show(snap, t);
+                overlay.Show(snap, new OverlayOptions(), t);
                 times.Add(await tcs.Task);
                 overlay.FirstFrameShown -= Handler;
                 await Task.Delay(250);

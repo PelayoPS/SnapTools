@@ -1,0 +1,108 @@
+using System.Text;
+
+namespace SnapTools.Core.Input;
+
+/// <summary>Modificadores; los valores coinciden con MOD_* de RegisterHotKey.</summary>
+[Flags]
+public enum KeyModifiers
+{
+    None = 0,
+    Alt = 0x1,
+    Control = 0x2,
+    Shift = 0x4,
+    Win = 0x8,
+}
+
+/// <summary>
+/// Combinación de teclas global, p. ej. "Ctrl+Shift+S" o "PrintScreen".
+/// <see cref="Key"/> es un código de tecla virtual (VK_*) de Windows.
+/// </summary>
+public readonly record struct Hotkey(KeyModifiers Modifiers, int Key)
+{
+    private static readonly Dictionary<int, string> s_names = BuildNames();
+    private static readonly Dictionary<string, int> s_keys = BuildKeys();
+
+    public bool IsValid => Key != 0;
+
+    public static Hotkey Parse(string text) =>
+        TryParse(text, out var hk) ? hk : throw new FormatException($"Atajo no válido: '{text}'");
+
+    public static bool TryParse(string? text, out Hotkey hotkey)
+    {
+        hotkey = default;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+
+        var mods = KeyModifiers.None;
+        int key = 0;
+        foreach (var raw in text.Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            switch (raw.ToLowerInvariant())
+            {
+                case "ctrl" or "control" or "ctl":
+                    mods |= KeyModifiers.Control;
+                    continue;
+                case "shift" or "mayús" or "mayus":
+                    mods |= KeyModifiers.Shift;
+                    continue;
+                case "alt":
+                    mods |= KeyModifiers.Alt;
+                    continue;
+                case "win" or "windows" or "meta":
+                    mods |= KeyModifiers.Win;
+                    continue;
+            }
+
+            if (key != 0) return false; // dos teclas principales
+            if (!s_keys.TryGetValue(raw.ToLowerInvariant(), out key)) return false;
+        }
+
+        if (key == 0) return false;
+        hotkey = new Hotkey(mods, key);
+        return true;
+    }
+
+    public override string ToString()
+    {
+        var sb = new StringBuilder();
+        if (Modifiers.HasFlag(KeyModifiers.Control)) sb.Append("Ctrl+");
+        if (Modifiers.HasFlag(KeyModifiers.Alt)) sb.Append("Alt+");
+        if (Modifiers.HasFlag(KeyModifiers.Shift)) sb.Append("Shift+");
+        if (Modifiers.HasFlag(KeyModifiers.Win)) sb.Append("Win+");
+        sb.Append(s_names.TryGetValue(Key, out var name) ? name : $"0x{Key:X2}");
+        return sb.ToString();
+    }
+
+    private static Dictionary<int, string> BuildNames()
+    {
+        var d = new Dictionary<int, string>
+        {
+            [0x08] = "Backspace", [0x09] = "Tab", [0x0D] = "Enter", [0x13] = "Pause", [0x1B] = "Esc",
+            [0x20] = "Space", [0x21] = "PageUp", [0x22] = "PageDown", [0x23] = "End", [0x24] = "Home",
+            [0x25] = "Left", [0x26] = "Up", [0x27] = "Right", [0x28] = "Down",
+            [0x2C] = "PrintScreen", [0x2D] = "Insert", [0x2E] = "Delete",
+            [0xC0] = "`", [0xBD] = "-", [0xBB] = "=",
+        };
+        for (int c = 'A'; c <= 'Z'; c++) d[c] = ((char)c).ToString();
+        for (int c = '0'; c <= '9'; c++) d[c] = ((char)c).ToString();
+        for (int i = 0; i < 24; i++) d[0x70 + i] = $"F{i + 1}";
+        for (int i = 0; i < 10; i++) d[0x60 + i] = $"NumPad{i}";
+        return d;
+    }
+
+    private static Dictionary<string, int> BuildKeys()
+    {
+        var d = s_names.ToDictionary(kv => kv.Value.ToLowerInvariant(), kv => kv.Key);
+        d["printscreen"] = 0x2C;
+        d["prtsc"] = 0x2C;
+        d["prtscn"] = 0x2C;
+        d["print"] = 0x2C;
+        d["imprpant"] = 0x2C;
+        d["impr pant"] = 0x2C;
+        d["escape"] = 0x1B;
+        d["return"] = 0x0D;
+        d["del"] = 0x2E;
+        d["ins"] = 0x2D;
+        d["espacio"] = 0x20;
+        return d;
+    }
+}

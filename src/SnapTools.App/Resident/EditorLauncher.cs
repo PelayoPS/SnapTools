@@ -1,0 +1,64 @@
+using System.Diagnostics;
+using SnapTools.Core.Diagnostics;
+using SnapTools.Core.Imaging;
+using SnapTools.Interop;
+using SnapTools.Services.Ipc;
+using SnapTools.Services.Storage;
+
+namespace SnapTools.App.Resident;
+
+/// <summary>
+/// Lanzamiento especulativo del proceso de UI (ADR-011): se arranca mientras el usuario selecciona
+/// la región, para que al confirmar el editor ya esté caliente. Si se cancela, el proceso se cierra.
+/// </summary>
+internal sealed class EditorLauncher : IDisposable
+{
+    private sealed record Pending(ImageChannel.Server Server, Process Process);
+
+    private Pending? _pending;
+
+    public void Prepare()
+    {
+        if (_pending is { } p && !p.Process.HasExited) return;
+        _pending?.Server.Dispose();
+        _pending = null;
+
+        var pipeName = ImageChannel.NewPipeName();
+        var server = new ImageChannel.Server(pipeName);
+        var psi = new ProcessStartInfo(AppPaths.ExecutablePath) { UseShellExecute = false };
+        psi.ArgumentList.Add("--editor");
+        psi.ArgumentList.Add("--pipe");
+        psi.ArgumentList.Add(pipeName);
+        var process = Process.Start(psi) ?? throw new InvalidOperationException("No se pudo iniciar el proceso del editor.");
+        _pending = new Pending(server, process);
+        Log.Debug($"Proceso del editor preparado (pid {process.Id})");
+    }
+
+    public async Task OpenAsync(PixelBuffer image, CaptureInfo info)
+    {
+        Prepare();
+        var p = _pending!;
+        _pending = null;
+        // El residente tiene el foco (overlay): cede el derecho a ponerse en primer plano.
+        User32.AllowSetForegroundWindow((uint)p.Process.Id);
+        try
+        {
+            await p.Server.SendImageAsync(image, info, TimeSpan.FromSeconds(20));
+        }
+        finally
+        {
+            p.Server.Dispose();
+            p.Process.Dispose();
+        }
+    }
+
+    public void CancelPending()
+    {
+        if (_pending is not { } p) return;
+        _pending = null;
+        p.Server.Cancel();
+        p.Process.Dispose();
+    }
+
+    public void Dispose() => CancelPending();
+}

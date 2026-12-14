@@ -265,6 +265,13 @@ public static unsafe partial class User32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsClipboardFormatAvailable(uint format);
 
+    [LibraryImport(Dll)]
+    public static partial nint GetClipboardOwner();
+
+    [LibraryImport(Dll)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
+
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
     public static partial uint RegisterClipboardFormatW(string name);
 
@@ -300,6 +307,9 @@ public static unsafe partial class Gdi32
 
     [LibraryImport(Dll)]
     public static partial nint CreateCompatibleBitmap(nint hdc, int width, int height);
+
+    [LibraryImport(Dll)]
+    public static partial nint CreateBitmap(int width, int height, uint planes, uint bitCount, void* bits);
 
     [LibraryImport(Dll, SetLastError = true)]
     public static partial nint CreateDIBSection(nint hdc, BITMAPINFO* bmi, uint usage, void** bits, nint section, uint offset);
@@ -438,6 +448,32 @@ public static unsafe partial class Psapi
     [LibraryImport("psapi.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetProcessMemoryInfo(nint process, PROCESS_MEMORY_COUNTERS_EX* counters, uint size);
+}
+
+/// <summary>
+/// Menús contextuales oscuros cuando Windows está en modo oscuro. API no documentada de
+/// uxtheme (ordinales 135/136), usada por el Explorador; si falla no pasa nada.
+/// </summary>
+public static partial class DarkMode
+{
+    [LibraryImport("uxtheme.dll", EntryPoint = "#135")]
+    private static partial int SetPreferredAppMode(int mode);
+
+    [LibraryImport("uxtheme.dll", EntryPoint = "#136")]
+    private static partial void FlushMenuThemes();
+
+    public static void EnableForMenus()
+    {
+        try
+        {
+            SetPreferredAppMode(1); // AllowDark: sigue el tema del sistema
+            FlushMenuThemes();
+        }
+        catch (Exception)
+        {
+            // Versión de Windows sin la API: menús claros.
+        }
+    }
 }
 
 /// <summary>Utilidades sobre los colores GDI (COLORREF = 0x00BBGGRR).</summary>
