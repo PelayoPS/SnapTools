@@ -14,5 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SnapTools.Core\SnapTools.Core.csproj" />
+    <InternalsVisibleTo Include="SnapTools.Effects.Tests" />
   </ItemGroup>
 </Project>

@@ -3,7 +3,13 @@ using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Imaging;
 using SnapTools.Editor;
 using SnapTools.Interop;
+using Microsoft.UI.Dispatching;
+using SnapTools.Capture;
+using SnapTools.Core.Document;
+using SnapTools.Core.Localization;
 using SnapTools.Services.Ipc;
+using SnapTools.Services.Settings;
+using Windows.Graphics;
 using SnapTools.Services.Storage;
 
 namespace SnapTools.App;
@@ -21,6 +27,8 @@ public partial class App : Application
         _args = args;
         InitializeComponent();
         UnhandledException += (_, e) => Log.Error("Excepción no controlada en el proceso de UI", e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Excepción no controlada (dominio)", e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) => Log.Error("Excepción de tarea no observada", e.Exception);
     }
 
     public static string DataDirectory => AppPaths.LocalDirectory;
@@ -80,10 +88,19 @@ public partial class App : Application
     private void OpenWindow(PixelBuffer image, CaptureInfo info)
     {
         var timer = PerfTimer.Start();
-        // Fase 1: visor provisional. El editor completo llega en la fase 2.
-        var window = new SpikeCanvasWindow(image) { Title = $"SnapTools · {image.Width} × {image.Height}" };
+        var host = new EditorHost(new SettingsService(AppPaths.SettingsFile, action => DispatcherQueue.GetForCurrentThread().TryEnqueue(() => action())));
+        Strings.SetLanguage(host.Settings.Language);
+        var window = new EditorWindow(new EditorDocument(image, info), host);
         window.FirstDraw += () => Log.Info($"Editor: imagen visible {timer.ElapsedMs:F0} ms después de recibirla");
-        window.Closed += (_, _) => Exit();
+        window.Closed += (_, _) =>
+        {
+            host.Dispose();
+            Exit();
+        };
+
+        var monitor = Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
+        var area = monitor.WorkArea;
+        window.PlaceOnMonitor(new RectInt32(area.X, area.Y, area.Width, area.Height), monitor.Scale);
         window.Activate();
         User32.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
     }

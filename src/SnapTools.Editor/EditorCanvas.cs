@@ -1,0 +1,559 @@
+using System.Numerics;
+using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.UI;
+using Microsoft.Graphics.Canvas.UI.Xaml;
+using Microsoft.UI;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using SnapTools.Core.Document;
+using SnapTools.Core.Settings;
+using SnapTools.Editor.Tools;
+using SnapTools.Effects;
+using Windows.Foundation;
+using Windows.System;
+using Windows.UI;
+
+namespace SnapTools.Editor;
+
+internal enum Handle { None, TopLeft, Top, TopRight, Right, BottomRight, Bottom, BottomLeft, Left, Start, End }
+
+internal readonly record struct Modifiers(bool Shift, bool Ctrl, bool Alt)
+{
+    public static Modifiers From(VirtualKeyModifiers m) =>
+        new(m.HasFlag(VirtualKeyModifiers.Shift), m.HasFlag(VirtualKeyModifiers.Control), m.HasFlag(VirtualKeyModifiers.Menu));
+}
+
+/// <summary>
+/// Lienzo del editor: Win2D (<see cref="CanvasControl"/>) + una capa XAML encima para editar texto
+/// en el sitio. Gestiona zoom/desplazamiento (UI-05), selección (UI-02) y delega el ratón en la
+/// herramienta activa.
+/// </summary>
+internal sealed partial class EditorCanvas : Grid
+{
+    public static readonly Color Accent = Color.FromArgb(255, 0x00, 0x78, 0xD4);
+    private const float HandleSizeDips = 8;
+
+    private readonly CanvasControl _canvas;
+    private readonly Dictionary<ToolKind, EditorTool> _tools = [];
+    private readonly HashSet<int> _selection = [];
+    private readonly Dictionary<InputSystemCursorShape, InputSystemCursor> _cursors = [];
+    private CanvasBitmap? _base;
+    private EditorTool _tool;
+    private ToolKind _previousTool = ToolKind.Select;
+    private bool _spaceDown, _panning, _toolDown, _firstLayout = true, _firstDraw;
+    private Vector2 _panLast;
+    private uint _capturedPointer;
+
+    public EditorCanvas(EditorDocument document, Func<ToolKind, ToolStyleSettings> styleFor)
+    {
+        Document = document;
+        StyleFor = styleFor;
+        Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Colors.Transparent);
+
+        _canvas = new CanvasControl { ClearColor = Colors.Transparent, IsTabStop = true, UseSystemFocusVisuals = false };
+        _canvas.CreateResources += OnCreateResources;
+        _canvas.Draw += OnDraw;
+        Overlay = new Canvas { IsHitTestVisible = true };
+        Children.Add(_canvas);
+        Children.Add(Overlay);
+
+        _tools[ToolKind.Select] = new SelectTool(this);
+        foreach (var k in new[] { ToolKind.Pen, ToolKind.Highlighter }) _tools[k] = new PenTool(this, k);
+        foreach (var k in new[] { ToolKind.Arrow, ToolKind.Line, ToolKind.Rectangle, ToolKind.Ellipse }) _tools[k] = new ShapeTool(this, k);
+        _tools[ToolKind.Text] = new TextTool(this);
+        _tools[ToolKind.Eraser] = new EraserTool(this);
+        _tools[ToolKind.Crop] = new CropTool(this);
+        _tools[ToolKind.Eyedropper] = new EyedropperTool(this);
+        _tool = _tools[ToolKind.Select];
+
+        PointerPressed += OnPointerPressed;
+        PointerMoved += OnPointerMoved;
+        PointerReleased += OnPointerReleased;
+        PointerCaptureLost += (_, _) => EndPointer();
+        PointerWheelChanged += OnPointerWheelChanged;
+        PointerExited += (_, _) => CursorMoved?.Invoke(null);
+        DoubleTapped += (_, e) => _tool.OnDoubleClick(View.ToDocument(ToVector(e.GetPosition(this))));
+        SizeChanged += (_, _) => OnLayoutChanged();
+        Loaded += (_, _) =>
+        {
+            XamlRoot.Changed += (_, _) => OnLayoutChanged();
+            OnLayoutChanged();
+        };
+        Unloaded += (_, _) =>
+        {
+            _canvas.RemoveFromVisualTree();
+            _base?.Dispose();
+        };
+
+        Document.History.Changed += () =>
+        {
+            _selection.RemoveWhere(id => Document.State.Find(id) is null);
+            Invalidate();
+            DocumentChanged?.Invoke();
+        };
+    }
+
+    public EditorDocument Document { get; }
+
+    public Viewport View { get; } = new();
+
+    public Func<ToolKind, ToolStyleSettings> StyleFor { get; }
+
+    /// <summary>Capa XAML sobre el lienzo (cuadro de edición de texto).</summary>
+    public Canvas Overlay { get; }
+
+    public ICanvasResourceCreator Device => _canvas;
+
+    public CanvasBitmap? BaseBitmap => _base;
+
+    public ToolKind CurrentTool => _tool.Kind;
+
+    public EditorTool Tool => _tool;
+
+    /// <summary>Objetos que no se pintan (el texto que se está editando).</summary>
+    public HashSet<int> Hidden { get; } = [];
+
+    public event Action? ToolChanged;
+    public event Action? SelectionChanged;
+    public event Action? DocumentChanged;
+    public event Action? ViewChanged;
+    public event Action<Vector2?>? CursorMoved;
+    public event Action<ArgbColor>? ColorPicked;
+    public event Action? FirstDraw;
+
+    // ---------------------------------------------------------------- Herramientas
+
+    public void SetTool(ToolKind kind)
+    {
+        if (kind == _tool.Kind) return;
+        _tool.Deactivate();
+        if (_tool.Kind is not (ToolKind.Eyedropper or ToolKind.Crop)) _previousTool = _tool.Kind;
+        _tool = _tools[kind];
+        if (kind is not (ToolKind.Select or ToolKind.Eyedropper)) ClearSelection();
+        _tool.Activate();
+        if (View.FitMode) View.Fit(ContentRect);
+        Invalidate();
+        ToolChanged?.Invoke();
+    }
+
+    /// <summary>Vuelve a la herramienta anterior (tras el cuentagotas o el recorte).</summary>
+    public void RestorePreviousTool() => SetTool(_previousTool);
+
+    public T GetTool<T>(ToolKind kind) where T : EditorTool => (T)_tools[kind];
+
+    internal void RaiseColorPicked(ArgbColor color) => ColorPicked?.Invoke(color);
+
+    public void Commit(DocumentState next, string label, string? mergeKey = null) => Document.History.Apply(next, label, mergeKey);
+
+    /// <summary>Termina lo que esté a medias (texto en edición) antes de copiar, guardar o cerrar.</summary>
+    public void FinishPendingEdit()
+    {
+        if (_tool is TextTool text) text.CommitEdit();
+    }
+
+    /// <summary>Edita un texto existente (doble clic con la herramienta de selección).</summary>
+    public void EditText(TextObject text)
+    {
+        SetTool(ToolKind.Text);
+        GetTool<TextTool>(ToolKind.Text).BeginEdit(text.Position, text);
+    }
+
+    // ---------------------------------------------------------------- Selección
+
+    public IReadOnlyCollection<int> Selection => _selection;
+
+    public List<Annotation> SelectedObjects() => Document.State.Objects.Where(o => _selection.Contains(o.Id)).ToList();
+
+    public void Select(int id, bool add = false)
+    {
+        if (!add) _selection.Clear();
+        _selection.Add(id);
+        Invalidate();
+        SelectionChanged?.Invoke();
+    }
+
+    public void SelectMany(IEnumerable<int> ids, bool add)
+    {
+        if (!add) _selection.Clear();
+        foreach (var id in ids) _selection.Add(id);
+        Invalidate();
+        SelectionChanged?.Invoke();
+    }
+
+    public void ToggleSelection(int id)
+    {
+        if (!_selection.Remove(id)) _selection.Add(id);
+        Invalidate();
+        SelectionChanged?.Invoke();
+    }
+
+    public void ClearSelection()
+    {
+        if (_selection.Count == 0) return;
+        _selection.Clear();
+        Invalidate();
+        SelectionChanged?.Invoke();
+    }
+
+    public void SelectAll()
+    {
+        if (_tool.Kind != ToolKind.Select) SetTool(ToolKind.Select);
+        SelectMany(Document.State.Objects.Select(o => o.Id), add: false);
+    }
+
+    public void DeleteSelection()
+    {
+        if (_selection.Count == 0) return;
+        Commit(Document.State.Remove(_selection.ToArray()), "Eliminar");
+        ClearSelection();
+    }
+
+    public RectF SelectionFrame()
+    {
+        var frame = RectF.Empty;
+        bool first = true;
+        foreach (var o in SelectedObjects())
+        {
+            frame = first ? o.Frame : frame.Union(o.Frame);
+            first = false;
+        }
+        return frame;
+    }
+
+    /// <summary>Tiradores de la selección en coordenadas de imagen: extremos para una línea, 8 para el resto.</summary>
+    public List<(Handle Kind, Vector2 Point)> SelectionHandles()
+    {
+        var objects = SelectedObjects();
+        if (objects.Count == 0) return [];
+        if (objects is [LineObject line]) return [(Handle.Start, line.Start), (Handle.End, line.End)];
+        return FrameHandles(SelectionFrame());
+    }
+
+    public static List<(Handle Kind, Vector2 Point)> FrameHandles(RectF f)
+    {
+        float cx = f.X + f.Width / 2, cy = f.Y + f.Height / 2;
+        return
+        [
+            (Handle.TopLeft, new(f.Left, f.Top)), (Handle.Top, new(cx, f.Top)), (Handle.TopRight, new(f.Right, f.Top)),
+            (Handle.Right, new(f.Right, cy)), (Handle.BottomRight, new(f.Right, f.Bottom)), (Handle.Bottom, new(cx, f.Bottom)),
+            (Handle.BottomLeft, new(f.Left, f.Bottom)), (Handle.Left, new(f.Left, cy)),
+        ];
+    }
+
+    public static Handle HandleAt(IEnumerable<(Handle Kind, Vector2 Point)> handles, Vector2 p, float tolerance)
+    {
+        var best = Handle.None;
+        float bestDistance = tolerance;
+        foreach (var (kind, point) in handles)
+        {
+            float d = MathF.Max(MathF.Abs(point.X - p.X), MathF.Abs(point.Y - p.Y));
+            if (d <= bestDistance)
+            {
+                best = kind;
+                bestDistance = d;
+            }
+        }
+        return best;
+    }
+
+    public static InputSystemCursorShape CursorForHandle(Handle h) => h switch
+    {
+        Handle.TopLeft or Handle.BottomRight => InputSystemCursorShape.SizeNorthwestSoutheast,
+        Handle.TopRight or Handle.BottomLeft => InputSystemCursorShape.SizeNortheastSouthwest,
+        Handle.Left or Handle.Right => InputSystemCursorShape.SizeWestEast,
+        Handle.Top or Handle.Bottom => InputSystemCursorShape.SizeNorthSouth,
+        Handle.Start or Handle.End => InputSystemCursorShape.Cross,
+        _ => InputSystemCursorShape.Arrow,
+    };
+
+    /// <summary>Tolerancia de clic en píxeles de imagen, constante en pantalla.</summary>
+    public float Tolerance(float dips = 5) => View.ToDocumentLength(dips);
+
+    // ---------------------------------------------------------------- Vista (UI-05)
+
+    /// <summary>Zona visible del documento: la imagen entera al recortar, si no la zona exportada.</summary>
+    public RectF ContentRect
+    {
+        get
+        {
+            var r = _tool.ShowsFullImage ? Document.ImageBounds : Document.OutputBounds;
+            return new RectF(r.X, r.Y, r.Width, r.Height);
+        }
+    }
+
+    public void ZoomStep(int direction, Vector2? anchor = null)
+    {
+        View.ZoomStep(direction, anchor ?? View.Size / 2);
+        OnViewChanged();
+    }
+
+    public void ZoomFit()
+    {
+        View.Fit(ContentRect);
+        OnViewChanged();
+    }
+
+    public void ZoomActual()
+    {
+        View.ActualSize(ContentRect);
+        OnViewChanged();
+    }
+
+    private void OnViewChanged()
+    {
+        _tool.OnViewChanged();
+        Invalidate();
+        ViewChanged?.Invoke();
+    }
+
+    private void OnLayoutChanged()
+    {
+        if (XamlRoot is null || ActualWidth <= 0) return;
+        View.DpiScale = (float)XamlRoot.RasterizationScale;
+        View.Size = new Vector2((float)ActualWidth, (float)ActualHeight);
+        if (_firstLayout || View.FitMode)
+        {
+            _firstLayout = false;
+            View.Fit(ContentRect);
+        }
+        OnViewChanged();
+    }
+
+    public void SetSpaceDown(bool down)
+    {
+        _spaceDown = down;
+        if (!_panning) SetCursor(down ? InputSystemCursorShape.Hand : _tool.Cursor);
+    }
+
+    // ---------------------------------------------------------------- Ratón
+
+    public void SetCursor(InputSystemCursorShape shape)
+    {
+        if (!_cursors.TryGetValue(shape, out var cursor))
+        {
+            cursor = InputSystemCursor.Create(shape);
+            _cursors[shape] = cursor;
+        }
+        ProtectedCursor = cursor;
+    }
+
+    /// <summary>True si el origen del evento está dentro de un elemento superpuesto (p. ej. el TextBox de edición).</summary>
+    private bool IsFromOverlayChild(DependencyObject? source)
+    {
+        for (var node = source; node is not null && !ReferenceEquals(node, this); node = VisualTreeHelper.GetParent(node))
+        {
+            if (VisualTreeHelper.GetParent(node) is { } parent && ReferenceEquals(parent, Overlay)) return true;
+        }
+        return false;
+    }
+
+    private static Vector2 ToVector(Point p) => new((float)p.X, (float)p.Y);
+
+    private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (IsFromOverlayChild(e.OriginalSource as DependencyObject)) return; // clic en el cuadro de texto
+        var point = e.GetCurrentPoint(this);
+        var pos = ToVector(point.Position);
+        var props = point.Properties;
+        _canvas.Focus(FocusState.Pointer);
+
+        if (props.IsMiddleButtonPressed || (props.IsLeftButtonPressed && _spaceDown))
+        {
+            _panning = true;
+            _panLast = pos;
+            CapturePointer(e.Pointer);
+            _capturedPointer = e.Pointer.PointerId;
+            SetCursor(InputSystemCursorShape.SizeAll);
+            e.Handled = true;
+            return;
+        }
+        if (!props.IsLeftButtonPressed) return;
+
+        _toolDown = true;
+        _strokeStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        CapturePointer(e.Pointer);
+        _capturedPointer = e.Pointer.PointerId;
+        _tool.OnPressed(View.ToDocument(pos), Modifiers.From(e.KeyModifiers));
+        e.Handled = true;
+    }
+
+    private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        var pos = ToVector(e.GetCurrentPoint(this).Position);
+        var doc = View.ToDocument(pos);
+        CursorMoved?.Invoke(doc);
+        if (_panning)
+        {
+            View.PanBy(pos - _panLast);
+            _panLast = pos;
+            OnViewChanged();
+            return;
+        }
+        _tool.OnMoved(doc, Modifiers.From(e.KeyModifiers), _toolDown);
+    }
+
+    private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        var pos = ToVector(e.GetCurrentPoint(this).Position);
+        if (_toolDown && !_panning) _tool.OnReleased(View.ToDocument(pos), Modifiers.From(e.KeyModifiers));
+        EndPointer();
+        ReleasePointerCaptures();
+    }
+
+    private void EndPointer()
+    {
+        if (_panning)
+        {
+            _panning = false;
+            View.SnapPan();
+            SetCursor(_spaceDown ? InputSystemCursorShape.Hand : _tool.Cursor);
+            Invalidate();
+        }
+        if (_toolDown)
+        {
+            _toolDown = false;
+            _strokeMsTotal += System.Diagnostics.Stopwatch.GetElapsedTime(_strokeStart).TotalMilliseconds;
+            _tool.OnPointerEnded();
+        }
+    }
+
+    private void OnPointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(this);
+        int delta = point.Properties.MouseWheelDelta;
+        var mods = Modifiers.From(e.KeyModifiers);
+        if (mods.Ctrl)
+        {
+            ZoomStep(Math.Sign(delta), ToVector(point.Position));
+        }
+        else
+        {
+            float step = delta / 120f * 60f;
+            bool horizontal = point.Properties.IsHorizontalMouseWheel || mods.Shift;
+            View.PanBy(horizontal ? new Vector2(point.Properties.IsHorizontalMouseWheel ? -step : step, 0) : new Vector2(0, step));
+            View.SnapPan();
+            OnViewChanged();
+        }
+        e.Handled = true;
+    }
+
+    /// <summary>Teclas que dependen de la herramienta (Enter, Esc, flechas). Devuelve true si la consume.</summary>
+    public bool HandleKey(VirtualKey key, Modifiers mods) => _tool.OnKeyDown(key, mods);
+
+    public void FocusCanvas() => _canvas.Focus(FocusState.Programmatic);
+
+    // ---------------------------------------------------------------- Dibujo
+
+    public void Invalidate() => _canvas.Invalidate();
+
+    private void OnCreateResources(CanvasControl sender, CanvasCreateResourcesEventArgs args)
+    {
+        _base?.Dispose();
+        _base = RenderDevice.ToCanvasBitmap(sender, Document.BaseImage);
+    }
+
+    // Estadísticas de fotogramas (NFR-02: 60 fps al dibujar). Se registran al cerrar el editor.
+    private int _frames, _slowFrames, _strokeFrames;
+    private double _drawMsTotal, _drawMsMax, _strokeMsTotal;
+    private long _strokeStart;
+
+    /// <summary>Resumen de rendimiento del dibujo, para el registro.</summary>
+    public string FrameStats =>
+        _frames == 0 ? "sin fotogramas" :
+        $"{_frames} fotogramas, dibujo medio {_drawMsTotal / _frames:0.0} ms, máx {_drawMsMax:0.0} ms, " +
+        $"{_slowFrames} por encima de 16,7 ms" +
+        (_strokeMsTotal > 0 ? $"; durante trazos {_strokeFrames / (_strokeMsTotal / 1000):0} fps" : "");
+
+    private void OnDraw(CanvasControl sender, CanvasDrawEventArgs args)
+    {
+        if (_base is null) return;
+        long drawStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            DrawFrame(args, _base);
+        }
+        finally
+        {
+            double ms = System.Diagnostics.Stopwatch.GetElapsedTime(drawStart).TotalMilliseconds;
+            _frames++;
+            _drawMsTotal += ms;
+            _drawMsMax = Math.Max(_drawMsMax, ms);
+            if (ms > 1000.0 / 60) _slowFrames++;
+            if (_toolDown) _strokeFrames++;
+        }
+    }
+
+    private void DrawFrame(CanvasDrawEventArgs args, CanvasBitmap baseImage)
+    {
+        var ds = args.DrawingSession;
+        var content = ContentRect;
+        var contentRect = new Rect(content.X, content.Y, content.Width, content.Height);
+
+        ds.Transform = View.Matrix;
+        // Marco sutil alrededor de la imagen para distinguirla del fondo de la ventana.
+        float px = View.ToDocumentLength(1);
+        ds.DrawRectangle(new Rect(content.X - px, content.Y - px, content.Width + 2 * px, content.Height + 2 * px),
+            Color.FromArgb(60, 128, 128, 128), px);
+
+        var interpolation = View.Zoom switch
+        {
+            >= 2 => CanvasImageInterpolation.NearestNeighbor,
+            >= 0.999f and <= 1.001f => CanvasImageInterpolation.NearestNeighbor,
+            > 1 => CanvasImageInterpolation.Linear,
+            _ => CanvasImageInterpolation.HighQualityCubic,
+        };
+        IEnumerable<Annotation> objects = Document.State.Objects;
+        if (Hidden.Count > 0) objects = objects.Where(o => !Hidden.Contains(o.Id));
+        if (_tool.Preview is { } preview) objects = objects.Append(preview);
+
+        using (ds.CreateLayer(1f, contentRect))
+        {
+            DocumentRenderer.DrawScene(ds, baseImage, objects, interpolation);
+        }
+        _tool.DrawDocument(ds);
+
+        ds.Transform = Matrix3x2.Identity;
+        if (_tool.ShowsSelection) DrawSelection(ds);
+        _tool.DrawScreen(ds);
+
+        if (!_firstDraw)
+        {
+            _firstDraw = true;
+            FirstDraw?.Invoke();
+        }
+    }
+
+    private void DrawSelection(CanvasDrawingSession ds)
+    {
+        var objects = SelectedObjects();
+        if (objects.Count == 0) return;
+        using var dashed = new Microsoft.Graphics.Canvas.Geometry.CanvasStrokeStyle { DashStyle = Microsoft.Graphics.Canvas.Geometry.CanvasDashStyle.Dash };
+        foreach (var o in objects)
+        {
+            if (o is LineObject) continue;
+            DrawScreenRect(ds, o.Frame, Accent, 1, dashed);
+        }
+        if (objects.Count > 1) DrawScreenRect(ds, SelectionFrame(), Accent, 1, null);
+        foreach (var (_, point) in SelectionHandles()) DrawHandle(ds, View.ToScreen(point));
+    }
+
+    public void DrawScreenRect(CanvasDrawingSession ds, RectF docRect, Color color, float width, Microsoft.Graphics.Canvas.Geometry.CanvasStrokeStyle? style)
+    {
+        var a = View.ToScreen(docRect.TopLeft);
+        var b = View.ToScreen(docRect.BottomRight);
+        var r = new Rect(MathF.Round(a.X) + 0.5f, MathF.Round(a.Y) + 0.5f, MathF.Max(1, MathF.Round(b.X - a.X)), MathF.Max(1, MathF.Round(b.Y - a.Y)));
+        if (style is null) ds.DrawRectangle(r, color, width);
+        else ds.DrawRectangle(r, color, width, style);
+    }
+
+    public static void DrawHandle(CanvasDrawingSession ds, Vector2 center)
+    {
+        float h = HandleSizeDips / 2;
+        var r = new Rect(MathF.Round(center.X - h) + 0.5f, MathF.Round(center.Y - h) + 0.5f, HandleSizeDips, HandleSizeDips);
+        ds.FillRectangle(r, Colors.White);
+        ds.DrawRectangle(r, Accent, 1);
+    }
+}

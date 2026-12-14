@@ -3,7 +3,7 @@
 App nativa de Windows para capturar, anotar, censurar y guardar capturas de pantalla.
 Ligera, rápida, 100 % offline y residente en la bandeja del sistema.
 
-> Estado: en desarrollo (Fase 0 completada). Ver [plan-desarrollo.md](plan-desarrollo.md) y [docs/progress.md](docs/progress.md).
+> Estado: en desarrollo (Fases 0-2 completadas). Ver [plan-desarrollo.md](plan-desarrollo.md) y [docs/progress.md](docs/progress.md).
 
 ## Requisitos de desarrollo
 

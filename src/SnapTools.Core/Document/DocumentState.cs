@@ -1,0 +1,53 @@
+using System.Collections.Immutable;
+using System.Numerics;
+using SnapTools.Core.Geometry;
+
+namespace SnapTools.Core.Document;
+
+/// <summary>
+/// Estado editable del documento: objetos en orden Z (el último está encima) y recorte no
+/// destructivo (EDT-01). Inmutable: cada operación devuelve un estado nuevo.
+/// </summary>
+public sealed record DocumentState(ImmutableList<Annotation> Objects, PixelRect? Crop)
+{
+    public static readonly DocumentState Empty = new(ImmutableList<Annotation>.Empty, null);
+
+    public Annotation? Find(int id) => Objects.Find(o => o.Id == id);
+
+    public DocumentState Add(Annotation obj) => this with { Objects = Objects.Add(obj) };
+
+    public DocumentState Replace(Annotation obj)
+    {
+        int i = Objects.FindIndex(o => o.Id == obj.Id);
+        return i < 0 ? this : this with { Objects = Objects.SetItem(i, obj) };
+    }
+
+    public DocumentState ReplaceAll(IEnumerable<Annotation> updated)
+    {
+        var builder = Objects.ToBuilder();
+        foreach (var obj in updated)
+        {
+            int i = builder.FindIndex(o => o.Id == obj.Id);
+            if (i >= 0) builder[i] = obj;
+        }
+        return this with { Objects = builder.ToImmutable() };
+    }
+
+    public DocumentState Remove(IReadOnlyCollection<int> ids) =>
+        ids.Count == 0 ? this : this with { Objects = Objects.RemoveAll(o => ids.Contains(o.Id)) };
+
+    public DocumentState WithCrop(PixelRect? crop) => this with { Crop = crop };
+
+    /// <summary>Objeto superior bajo el punto, o null.</summary>
+    public Annotation? HitTest(Vector2 p, float tolerance)
+    {
+        for (int i = Objects.Count - 1; i >= 0; i--)
+        {
+            if (Objects[i].HitTest(p, tolerance)) return Objects[i];
+        }
+        return null;
+    }
+
+    /// <summary>Objetos cuyo marco toca el rectángulo (selección por arrastre).</summary>
+    public IEnumerable<Annotation> Intersecting(RectF area) => Objects.Where(o => o.Bounds.IntersectsWith(area));
+}

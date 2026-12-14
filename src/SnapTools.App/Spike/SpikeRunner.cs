@@ -1,3 +1,6 @@
+using SnapTools.Core.Imaging;
+using SnapTools.Core.Document;
+using SnapTools.Core.Settings;
 using System.Text;
 using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
@@ -120,7 +123,7 @@ internal static class SpikeRunner
             var img = snap.Extract(snap.Monitors[0].Monitor.Bounds);
             var tcs = new TaskCompletionSource<double>();
             var t = PerfTimer.Start();
-            var window = new SpikeCanvasWindow(img);
+            var window = new EditorWindow(new EditorDocument(img, new CaptureInfo(DateTime.Now, CaptureKind.Screen, null, null)), new SpikeEditorHost());
             window.FirstDraw += () => tcs.TrySetResult(t.ElapsedMs);
             window.Activate();
             var ms = await tcs.Task;
@@ -159,4 +162,13 @@ internal static class SpikeRunner
         int i = Array.IndexOf(args, name);
         return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
     }
+}
+
+/// <summary>Anfitrión mínimo para medir la apertura del editor en el spike.</summary>
+internal sealed class SpikeEditorHost : IEditorHost
+{
+    public AppSettings Settings { get; } = new();
+    public void SaveSettings() { }
+    public bool CopyImage(PixelBuffer image) => true;
+    public Task<string> QuickSaveAsync(PixelBuffer image, CaptureInfo info) => Task.FromResult("");
 }

@@ -36,6 +36,11 @@ public sealed class AppSettings
     /// <summary>"system", "es" o "en".</summary>
     public string Language { get; set; } = "system";
 
+    /// <summary>"system", "light" o "dark" (QOL-13).</summary>
+    public string Theme { get; set; } = "system";
+
+    public EditorSettings Editor { get; set; } = new();
+
     public Dictionary<HotkeyAction, List<string>> Hotkeys { get; set; } = DefaultHotkeys();
 
     public AfterCaptureAction AfterCapture { get; set; } = AfterCaptureAction.OpenEditor;
@@ -80,6 +85,8 @@ public sealed class AppSettings
         TimerSeconds = Math.Clamp(TimerSeconds, 1, 60);
         FileNameTemplate = string.IsNullOrWhiteSpace(FileNameTemplate) ? "SnapTools_{fecha}_{hora}" : FileNameTemplate;
         Language = Language is "es" or "en" ? Language : "system";
+        Theme = Theme is "light" or "dark" ? Theme : "system";
+        Editor = (Editor ?? new EditorSettings()).Normalize();
         SchemaVersion = CurrentSchemaVersion;
         return this;
     }

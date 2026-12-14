@@ -177,19 +177,9 @@ internal sealed class CaptureController(
 
     private async Task SaveAsync(PixelBuffer image, CaptureInfo info, bool notify)
     {
-        var s = settings.Current;
-        var folder = string.IsNullOrWhiteSpace(s.SaveFolder) ? AppPaths.DefaultSaveFolder : s.SaveFolder;
-        Directory.CreateDirectory(folder);
-        var path = FileNamer.UniquePath(folder, FileNamer.Build(s.FileNameTemplate, info, image.Width, image.Height), ".png");
-        // PngWriter propio: el residente no carga WinRT para codificar (ADR-011, memoria mínima).
-        await Task.Run(() =>
-        {
-            var temp = path + ".tmp";
-            using (var file = File.Create(temp)) PngWriter.Encode(image, file, System.IO.Compression.CompressionLevel.Optimal);
-            File.Move(temp, path);
-        });
+        var path = await QuickSave.SaveAsync(image, info, settings.Current);
         Log.Info($"Captura guardada ({image.Width}×{image.Height})");
-        if (notify && s.ShowNotifications)
+        if (notify && settings.Current.ShowNotifications)
         {
             tray.ShowBalloon(Strings.SavedTitle, path, onClick: () =>
                 Shell32.ShellExecuteW(0, "open", "explorer.exe", $"/select,\"{path}\"", null, SW.SHOWNORMAL));
