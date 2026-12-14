@@ -816,18 +816,27 @@ public sealed partial class EditorWindow : Window
         saveAs.Click += async (_, _) => await SaveAsAsync();
         menu.Items.Add(saveAs);
         menu.Items.Add(new MenuFlyoutSeparator());
-        var theme = new MenuFlyoutSubItem { Text = Strings.Theme };
+        // Tema: elementos normales con una marca. Con AOT, abrir un MenuFlyoutSubItem con
+        // RadioMenuFlyoutItem termina el proceso (0xC000027B, ADR-014).
+        var themeItems = new List<(string Value, MenuFlyoutItem Item)>();
         foreach (var (value, text) in new[] { ("system", Strings.ThemeSystem), ("light", Strings.ThemeLight), ("dark", Strings.ThemeDark) })
         {
-            var item = new RadioMenuFlyoutItem { Text = text, GroupName = "theme", IsChecked = _host.Settings.Theme == value };
+            var item = new MenuFlyoutItem { Text = $"{Strings.Theme}: {text}" };
             item.Click += (_, _) =>
             {
                 _host.Settings.Theme = value;
                 ApplyTheme(value);
             };
-            theme.Items.Add(item);
+            themeItems.Add((value, item));
+            menu.Items.Add(item);
         }
-        menu.Items.Add(theme);
+        menu.Opening += (_, _) =>
+        {
+            foreach (var (value, item) in themeItems)
+            {
+                item.Icon = _host.Settings.Theme == value ? new FontIcon { Glyph = "\uE73E" } : null; // marca de verificación
+            }
+        };
         more.Flyout = menu;
         return more;
     }

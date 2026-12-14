@@ -71,30 +71,18 @@ internal sealed partial class ColorButton : Button
             panel.Children.Add(SwatchGrid(recent, flyout));
         }
 
-        var picker = new ColorPicker
+        // Selector propio (ADR-014): el ColorPicker de WinUI incluye NumberBox y cierra el proceso con AOT.
+        var picker = new RgbPicker(_color) { Visibility = Visibility.Collapsed };
+        picker.Accepted += c =>
         {
-            Color = AnnotationRenderer.ToColor(_color),
-            IsAlphaEnabled = false,
-            IsMoreButtonVisible = false,
-            Visibility = Visibility.Collapsed,
-        };
-        var pickerOk = new Button { Content = "OK", HorizontalAlignment = HorizontalAlignment.Right, Visibility = Visibility.Collapsed };
-        pickerOk.Click += (_, _) =>
-        {
-            var c = picker.Color;
-            Choose(new ArgbColor(255, c.R, c.G, c.B));
+            Choose(c);
             flyout.Hide();
         };
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        var more = new HyperlinkButton { Content = Strings.MoreColors, Padding = new Thickness(4) };
-        more.Click += (_, _) =>
-        {
-            picker.Visibility = Visibility.Visible;
-            pickerOk.Visibility = Visibility.Visible;
-            panel.Width = double.NaN;
-        };
-        var dropper = new HyperlinkButton { Content = Strings.PickFromImage, Padding = new Thickness(4) };
+        var more = LinkButton(Strings.MoreColors);
+        more.Click += (_, _) => picker.Visibility = Visibility.Visible;
+        var dropper = LinkButton(Strings.PickFromImage);
         dropper.Click += (_, _) =>
         {
             flyout.Hide();
@@ -104,10 +92,27 @@ internal sealed partial class ColorButton : Button
         actions.Children.Add(dropper);
         panel.Children.Add(actions);
         panel.Children.Add(picker);
-        panel.Children.Add(pickerOk);
 
         flyout.Content = panel;
         flyout.ShowAt(this);
+    }
+
+    /// <summary>Botón con aspecto de enlace (sin HyperlinkButton, no verificado con AOT).</summary>
+    private static Button LinkButton(string text)
+    {
+        var button = new Button
+        {
+            Content = text,
+            Padding = new Thickness(4),
+            Background = new SolidColorBrush(Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            Foreground = new SolidColorBrush(EditorCanvas.Accent),
+        };
+        var clear = new SolidColorBrush(Colors.Transparent);
+        button.Resources["ButtonBackgroundPointerOver"] = clear;
+        button.Resources["ButtonBackgroundPressed"] = clear;
+        button.Resources["ButtonForegroundPointerOver"] = new SolidColorBrush(EditorCanvas.Accent);
+        return button;
     }
 
     private Grid SwatchGrid(IReadOnlyList<string> colors, Flyout flyout)
@@ -151,5 +156,94 @@ internal sealed partial class ColorButton : Button
     {
         Color = color;
         ColorChosen?.Invoke(color);
+    }
+}
+
+/// <summary>
+/// Selector de color completo con controles verificados en AOT: deslizadores R, G y B, campo
+/// hexadecimal y muestra. Sustituye al <c>ColorPicker</c> de WinUI.
+/// </summary>
+internal sealed partial class RgbPicker : StackPanel
+{
+    private readonly Slider[] _sliders = new Slider[3];
+    private readonly TextBox _hex;
+    private readonly Border _preview;
+    private bool _updating;
+
+    public event Action<ArgbColor>? Accepted;
+
+    public RgbPicker(ArgbColor initial)
+    {
+        Spacing = 6;
+        _preview = new Border { Height = 28, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(90, 128, 128, 128)) };
+        Children.Add(_preview);
+
+        string[] names = ["R", "G", "B"];
+        byte[] values = [initial.R, initial.G, initial.B];
+        for (int i = 0; i < 3; i++)
+        {
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.Children.Add(new TextBlock { Text = names[i], VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 });
+            var slider = new Slider { Minimum = 0, Maximum = 255, StepFrequency = 1, Value = values[i], VerticalAlignment = VerticalAlignment.Center };
+            slider.ValueChanged += (_, _) => FromSliders();
+            Grid.SetColumn(slider, 1);
+            row.Children.Add(slider);
+            _sliders[i] = slider;
+            Children.Add(row);
+        }
+
+        var bottom = new Grid { ColumnSpacing = 8 };
+        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _hex = new TextBox { MaxLength = 7 };
+        _hex.TextChanged += (_, _) => FromHex();
+        _hex.KeyDown += (_, e) =>
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter) { Accepted?.Invoke(Current); e.Handled = true; }
+        };
+        bottom.Children.Add(_hex);
+        var ok = new Button { Content = "OK", MinWidth = 60 };
+        ok.Click += (_, _) => Accepted?.Invoke(Current);
+        Grid.SetColumn(ok, 1);
+        bottom.Children.Add(ok);
+        Children.Add(bottom);
+
+        Show(new ArgbColor(255, initial.R, initial.G, initial.B), updateHex: true);
+    }
+
+    public ArgbColor Current { get; private set; }
+
+    private void FromSliders()
+    {
+        if (_updating) return;
+        Show(new ArgbColor(255, (byte)_sliders[0].Value, (byte)_sliders[1].Value, (byte)_sliders[2].Value), updateHex: true);
+    }
+
+    private void FromHex()
+    {
+        if (_updating) return;
+        var text = _hex.Text.Trim();
+        if (!text.StartsWith('#')) text = "#" + text;
+        if (text.Length == 7 && ArgbColor.TryParse(text, out var c)) Show(new ArgbColor(255, c.R, c.G, c.B), updateHex: false);
+    }
+
+    private void Show(ArgbColor color, bool updateHex)
+    {
+        Current = color;
+        _updating = true;
+        try
+        {
+            _sliders[0].Value = color.R;
+            _sliders[1].Value = color.G;
+            _sliders[2].Value = color.B;
+            if (updateHex) _hex.Text = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+            _preview.Background = new SolidColorBrush(AnnotationRenderer.ToColor(color));
+        }
+        finally
+        {
+            _updating = false;
+        }
     }
 }
