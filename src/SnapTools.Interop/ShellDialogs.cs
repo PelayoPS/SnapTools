@@ -45,13 +45,17 @@ public static unsafe partial class ShellDialogs
     }
 
     private const uint OFN_OVERWRITEPROMPT = 0x2, OFN_HIDEREADONLY = 0x4, OFN_NOCHANGEDIR = 0x8,
-        OFN_PATHMUSTEXIST = 0x800, OFN_EXPLORER = 0x80000;
+        OFN_PATHMUSTEXIST = 0x800, OFN_FILEMUSTEXIST = 0x1000, OFN_EXPLORER = 0x80000;
 
     private const uint OAIF_ALLOW_REGISTRATION = 0x1, OAIF_EXEC = 0x4;
 
     [LibraryImport("comdlg32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetSaveFileNameW(OPENFILENAMEW* ofn);
+
+    [LibraryImport("comdlg32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetOpenFileNameW(OPENFILENAMEW* ofn);
 
     [LibraryImport("comdlg32.dll")]
     private static partial uint CommDlgExtendedError();
@@ -117,6 +121,32 @@ public static unsafe partial class ShellDialogs
                 if (!known) path += filters[index].Extension;
             }
             return (path, index);
+        }
+    }
+
+    /// <summary>Diálogo nativo "Abrir" (QOL-10). Devuelve la ruta elegida o null si se cancela.</summary>
+    public static string? OpenFile(nint owner, string title, string? initialFolder, IReadOnlyList<FileFilter> filters)
+    {
+        var filterText = string.Concat(filters.Select(f => $"{f.Name} ({f.Pattern})\0{f.Pattern}\0")) + "\0";
+        var buffer = new char[32768];
+        fixed (char* pFilter = filterText)
+        fixed (char* pFile = buffer)
+        fixed (char* pTitle = title)
+        fixed (char* pDir = initialFolder)
+        {
+            var ofn = new OPENFILENAMEW
+            {
+                lStructSize = (uint)sizeof(OPENFILENAMEW),
+                hwndOwner = owner,
+                lpstrFilter = pFilter,
+                nFilterIndex = 1,
+                lpstrFile = pFile,
+                nMaxFile = (uint)buffer.Length,
+                lpstrInitialDir = string.IsNullOrEmpty(initialFolder) ? null : pDir,
+                lpstrTitle = pTitle,
+                Flags = OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_EXPLORER,
+            };
+            return GetOpenFileNameW(&ofn) ? new string(pFile) : null;
         }
     }
 

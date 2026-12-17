@@ -10,6 +10,8 @@ namespace SnapTools.App;
 /// <item>sin argumentos o con <c>--capture …</c>: proceso <b>residente</b> Win32 puro (bandeja, atajos, overlay);</item>
 /// <item><c>--editor --pipe NOMBRE</c>: proceso de <b>UI</b> con WinUI 3, que recibe la imagen por la pipe;</item>
 /// <item><c>--settings</c>: proceso de UI con la ventana de configuración (una sola instancia).</item>
+/// <item><c>--history</c>: proceso de UI con el historial (una sola instancia).</item>
+/// <item><c>--open RUTA</c> o una ruta suelta ("Abrir con"): proceso de UI con el editor y esa imagen o proyecto.</item>
 /// </list>
 /// </summary>
 public static class Program
@@ -23,7 +25,10 @@ public static class Program
         StartTimestamp = Stopwatch.GetTimestamp();
         if (args is ["--spike-win32", ..]) return Spike.Win32MemorySpike.Run(args);
 
-        bool uiProcess = args.Length > 0 && (args[0] is "--editor" or "--settings" || args[0].StartsWith("--spike", StringComparison.Ordinal));
+        // "Abrir con" del Explorador pasa la ruta sin más: se trata como --open.
+        if (args is [var single] && !single.StartsWith("--", StringComparison.Ordinal) && File.Exists(single)) args = ["--open", single];
+
+        bool uiProcess = args.Length > 0 && (args[0] is "--editor" or "--settings" or "--history" or "--open" || args[0].StartsWith("--spike", StringComparison.Ordinal));
         if (!uiProcess) return Resident.ResidentApp.Run(args);
 
         WinRT.ComWrappersSupport.InitializeComWrappers();

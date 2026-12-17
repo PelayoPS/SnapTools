@@ -9,10 +9,19 @@ public static class WM
     public const uint SETFOCUS = 0x0007;
     public const uint KILLFOCUS = 0x0008;
     public const uint PAINT = 0x000F;
+    public const uint PRINTCLIENT = 0x0318;
     public const uint CLOSE = 0x0010;
     public const uint ERASEBKGND = 0x0014;
     public const uint SETCURSOR = 0x0020;
     public const uint MOUSEACTIVATE = 0x0021;
+    public const uint CONTEXTMENU = 0x007B;
+    public const uint NCHITTEST = 0x0084;
+    public const uint NCLBUTTONDBLCLK = 0x00A3;
+    public const uint NCRBUTTONUP = 0x00A5;
+    public const uint ENTERSIZEMOVE = 0x0231;
+    public const uint EXITSIZEMOVE = 0x0232;
+    public const uint MOUSELEAVE = 0x02A3;
+    public const uint ACTIVATEAPP = 0x001C;
     public const uint NCDESTROY = 0x0082;
     public const uint KEYDOWN = 0x0100;
     public const uint KEYUP = 0x0101;
@@ -58,6 +67,8 @@ public static class SW
     public const int SHOWNORMAL = 1;
     public const int SHOWMINIMIZED = 2;
     public const int SHOW = 5;
+    public const int SHOWNOACTIVATE = 4;
+    public const int SHOWMINNOACTIVE = 7;
     public const int SHOWNA = 8;
     public const int RESTORE = 9;
 }
@@ -104,7 +115,33 @@ public static class VK
     public const int DOWN = 0x28;
     public const int SNAPSHOT = 0x2C;
     public const int DELETE = 0x2E;
+    public const int KEY_0 = 0x30;
+    public const int KEY_C = 0x43;
+    public const int KEY_P = 0x50;
+    public const int KEY_S = 0x53;
+    public const int KEY_T = 0x54;
+    public const int NUMPAD0 = 0x60;
+    public const int ADD = 0x6B;
+    public const int SUBTRACT = 0x6D;
+    public const int OEM_PLUS = 0xBB;
+    public const int OEM_MINUS = 0xBD;
     public const int LWIN = 0x5B;
+}
+
+public static class HT
+{
+    public const int CLIENT = 1;
+    public const int CAPTION = 2;
+}
+
+public static class MA
+{
+    public const int NOACTIVATE = 3;
+}
+
+public static class TME
+{
+    public const uint LEAVE = 0x00000002;
 }
 
 public static class IDC

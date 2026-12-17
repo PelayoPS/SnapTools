@@ -12,6 +12,14 @@ public enum OverlayAction
     /// <summary>Ctrl+C: copiar directamente al portapapeles (OVL-06).</summary>
     Copy,
     Cancel,
+    /// <summary>Barra rápida (OVL-07) o Ctrl+S: guardar en la carpeta.</summary>
+    Save,
+    /// <summary>Barra rápida: abrir el editor, sea cual sea la acción configurada.</summary>
+    Edit,
+    /// <summary>Barra rápida o T: extraer el texto (QOL-08).</summary>
+    Ocr,
+    /// <summary>Barra rápida o P: fijar en pantalla (QOL-07).</summary>
+    Pin,
 }
 
 /// <summary>Resultado del overlay. <see cref="Region"/> en coordenadas del escritorio virtual.</summary>
@@ -20,4 +28,7 @@ public sealed record OverlayResult(OverlayAction Action, PixelRect Region, Windo
 public sealed record OverlayOptions(
     OverlayMode InitialMode = OverlayMode.Region,
     bool ShowMagnifier = true,
-    bool ConfirmOnMouseUp = false);
+    bool ConfirmOnMouseUp = false,
+    bool ShowQuickBar = true,
+    bool SnapToEdges = true,
+    string? Purpose = null);

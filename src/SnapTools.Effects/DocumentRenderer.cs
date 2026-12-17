@@ -36,14 +36,68 @@ public static class DocumentRenderer
         if (last < 0)
         {
             ds.DrawImage(baseImage, 0, 0, source, 1f, interpolation);
-            foreach (var obj in objects) AnnotationRenderer.Draw(ds, obj);
+            DrawObjects(ds, objects, 0, objects.Count, source);
             return;
         }
 
         if (compositor is null) throw new ArgumentNullException(nameof(compositor), "Las censuras necesitan un compositor.");
         var layer = compositor.Compose(baseImage, objects, last + 1);
         ds.DrawImage(layer, 0, 0, source, 1f, interpolation);
-        for (int i = last + 1; i < objects.Count; i++) AnnotationRenderer.Draw(ds, objects[i]);
+        DrawObjects(ds, objects, last + 1, objects.Count, source);
+    }
+
+    /// <summary>
+    /// Pinta los objetos [from, to). El foco (DRW-08) se pinta una sola vez, en la posición del foco
+    /// más alto: una capa oscura sobre la imagen con agujeros en todas las zonas de foco.
+    /// </summary>
+    internal static void DrawObjects(CanvasDrawingSession ds, IReadOnlyList<Annotation> objects, int from, int to, Rect imageBounds)
+    {
+        int lastSpot = -1;
+        for (int i = objects.Count - 1; i >= 0; i--)
+        {
+            if (objects[i] is SpotlightObject) { lastSpot = i; break; }
+        }
+        for (int i = from; i < to; i++)
+        {
+            if (i == lastSpot) DrawSpotlights(ds, objects, imageBounds);
+            else AnnotationRenderer.Draw(ds, objects[i]);
+        }
+    }
+
+    private static void DrawSpotlights(CanvasDrawingSession ds, IReadOnlyList<Annotation> objects, Rect imageBounds)
+    {
+        float dim = 0;
+        CanvasGeometry? holes = null;
+        try
+        {
+            foreach (var spot in objects.OfType<SpotlightObject>())
+            {
+                dim = MathF.Max(dim, spot.Dim);
+                var r = new Rect(spot.Rect.X, spot.Rect.Y, MathF.Max(0, spot.Rect.Width), MathF.Max(0, spot.Rect.Height));
+                var g = spot.Shape == ShapeKind.Ellipse
+                    ? CanvasGeometry.CreateEllipse(ds, spot.Rect.Center, spot.Rect.Width / 2, spot.Rect.Height / 2)
+                    : CanvasGeometry.CreateRectangle(ds, r);
+                if (holes is null)
+                {
+                    holes = g;
+                }
+                else
+                {
+                    var union = holes.CombineWith(g, Matrix3x2.Identity, CanvasGeometryCombine.Union);
+                    holes.Dispose();
+                    g.Dispose();
+                    holes = union;
+                }
+            }
+            if (holes is null) return;
+            using var all = CanvasGeometry.CreateRectangle(ds, imageBounds);
+            using var dark = all.CombineWith(holes, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
+            ds.FillGeometry(dark, Color.FromArgb((byte)Math.Clamp(dim * 255, 0, 255), 0, 0, 0));
+        }
+        finally
+        {
+            holes?.Dispose();
+        }
     }
 
     /// <summary>
@@ -186,7 +240,8 @@ public sealed class RedactionCompositor(ICanvasResourceCreator device) : IDispos
             ds.DrawImage(baseImage);
             ds.Blend = CanvasBlend.SourceOver;
         }
-        for (int i = from; i < to; i++) AnnotationRenderer.Draw(ds, objects[i]);
+        var size = baseImage.SizeInPixels;
+        DocumentRenderer.DrawObjects(ds, objects, from, to, new Rect(0, 0, size.Width, size.Height));
     }
 
     private static void ApplyRedaction(CanvasRenderTarget target, RedactionObject redaction)

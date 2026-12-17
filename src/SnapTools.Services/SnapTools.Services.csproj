@@ -21,4 +21,7 @@
   <Target Name="BuildLibWebP" BeforeTargets="BeforeBuild" Condition="!Exists('$(MSBuildThisFileDirectory)..\..\third_party\libwebp\bin\libwebp.dll')">
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\..\third_party\libwebp\build-dll.ps1&quot;" />
   </Target>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SnapTools.Effects.Tests" />
+  </ItemGroup>
 </Project>

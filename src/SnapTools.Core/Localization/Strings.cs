@@ -7,7 +7,7 @@ namespace SnapTools.Core.Localization;
 /// Textos de la parte Win32 (bandeja, overlay, avisos), que no puede usar los .resw de WinUI
 /// porque el proceso residente no carga Windows App SDK (ADR-011). Español e inglés (QOL-14).
 /// </summary>
-public static class Strings
+public static partial class Strings
 {
     private static bool s_spanish = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es";
 

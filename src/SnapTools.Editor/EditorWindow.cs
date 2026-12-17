@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Document;
+using SnapTools.Core.Imaging;
 using SnapTools.Core.Localization;
 using SnapTools.Core.Settings;
 using SnapTools.Effects;
@@ -37,6 +38,8 @@ public sealed partial class EditorWindow : Window
         (ToolKind.Highlighter, "", () => Strings.ToolHighlighter, VirtualKey.H),
         (ToolKind.Text, "", () => Strings.ToolText, VirtualKey.T),
         (ToolKind.Redact, "\uE72E", () => Strings.ToolRedact, VirtualKey.B),
+        (ToolKind.Counter, "", () => Strings.ToolCounter, VirtualKey.N),
+        (ToolKind.Spotlight, "\uE706", () => Strings.ToolSpotlight, VirtualKey.F),
         (ToolKind.Eraser, "", () => Strings.ToolEraser, VirtualKey.X),
         (ToolKind.Crop, "", () => Strings.ToolCrop, VirtualKey.C),
         (ToolKind.Eyedropper, "", () => Strings.ToolEyedropper, VirtualKey.I),
@@ -63,6 +66,8 @@ public sealed partial class EditorWindow : Window
     private readonly StackPanel _savedActions;
     private readonly ToggleButton _frameButton;
     private string? _lastSavedPath;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _recoveryTimer;
+    private int _recoveryVersion;
 
     public event Action? FirstDraw;
 
@@ -92,7 +97,7 @@ public sealed partial class EditorWindow : Window
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         foreach (var (kind, glyph, tip, _) in ToolDefs)
         {
-            var button = new ToggleButton { Content = Icon(glyph), Padding = new Thickness(9, 7, 9, 7) };
+            var button = new ToggleButton { Content = kind == ToolKind.Counter ? CounterIcon() : Icon(glyph), Padding = new Thickness(9, 7, 9, 7) };
             Tip(button, tip());
             button.Click += (_, _) =>
             {
@@ -222,6 +227,21 @@ public sealed partial class EditorWindow : Window
             UpdateHint();
         };
         _canvas.DocumentChanged += UpdateCommands;
+        // Copia de recuperación (NFR-08): 2 s después del último cambio, en segundo plano.
+        _recoveryTimer = DispatcherQueue.CreateTimer();
+        _recoveryTimer.Interval = TimeSpan.FromSeconds(2);
+        _recoveryTimer.IsRepeating = false;
+        _recoveryTimer.Tick += (_, _) =>
+        {
+            if (_document.History.Version == _recoveryVersion) return;
+            _recoveryVersion = _document.History.Version;
+            _host.SaveRecovery(_document);
+        };
+        _canvas.DocumentChanged += () =>
+        {
+            _recoveryTimer.Stop();
+            _recoveryTimer.Start();
+        };
         _canvas.ViewChanged += UpdateCommands;
         _canvas.CursorMoved += p => _cursorText.Text = p is { } v ? $"{(int)MathF.Floor(v.X)}, {(int)MathF.Floor(v.Y)}" : "";
         _canvas.ColorPicked += OnColorPicked;
@@ -236,6 +256,8 @@ public sealed partial class EditorWindow : Window
         Closed += (_, _) =>
         {
             Log.Info($"Editor: {_canvas.FrameStats}");
+            _recoveryTimer.Stop();
+            _host.ClearRecovery();
             SaveEditorSettings();
         };
 
@@ -306,8 +328,8 @@ public sealed partial class EditorWindow : Window
         _canvas.FinishPendingEdit();
         try
         {
-            var image = DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap);
-            if (await _host.SaveAsAsync(Hwnd, image, _document.Info) is { } path) OnSaved(path);
+            var path = await _host.SaveAsAsync(Hwnd, _document, () => DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap));
+            if (path is not null) OnSaved(path);
         }
         catch (Exception ex)
         {
@@ -423,6 +445,12 @@ public sealed partial class EditorWindow : Window
             case VirtualKey.A:
                 _canvas.SelectAll();
                 return true;
+            case VirtualKey.R:
+                Orient(shift ? OrientationOp.RotateLeft : OrientationOp.RotateRight);
+                return true;
+            case VirtualKey.O:
+                _host.OpenFileDialog(Hwnd);
+                return true;
             case VirtualKey.Number0 or VirtualKey.NumberPad0:
                 _canvas.ZoomFit();
                 return true;
@@ -483,6 +511,7 @@ public sealed partial class EditorWindow : Window
         _zoomLabel.Content = $"{_canvas.View.Zoom * 100:0} %";
         var output = _document.PresentedBounds;
         _sizeText.Text = $"{output.Width} × {output.Height} px";
+        Title = $"{Strings.EditorTitle} · {_document.BaseImage.Width} × {_document.BaseImage.Height}";
         _frameButton.IsChecked = !_document.State.Presentation.IsNone;
     }
 
@@ -501,6 +530,8 @@ public sealed partial class EditorWindow : Window
             ToolKind.Crop => Strings.CropHint,
             ToolKind.Eyedropper => Strings.EyedropperHint,
             ToolKind.Redact => Strings.RedactHint,
+            ToolKind.Counter => Strings.CounterHint,
+            ToolKind.Spotlight => Strings.SpotlightHint,
             _ when _canvas.Selection.Count > 0 => Strings.SelectionCount(_canvas.Selection.Count),
             _ => "",
         };
@@ -536,7 +567,8 @@ public sealed partial class EditorWindow : Window
     private Context? EditContext()
     {
         var tool = _canvas.CurrentTool;
-        if (tool is ToolKind.Pen or ToolKind.Highlighter or ToolKind.Arrow or ToolKind.Line or ToolKind.Rectangle or ToolKind.Ellipse or ToolKind.Text or ToolKind.Redact)
+        if (tool is ToolKind.Pen or ToolKind.Highlighter or ToolKind.Arrow or ToolKind.Line or ToolKind.Rectangle or ToolKind.Ellipse
+            or ToolKind.Text or ToolKind.Redact or ToolKind.Counter or ToolKind.Spotlight)
         {
             return new Context(tool, _host.Settings.Editor.StyleFor(tool), tool);
         }
@@ -578,6 +610,16 @@ public sealed partial class EditorWindow : Window
         if (kind == ToolKind.Redact)
         {
             BuildRedactProperties(ctx);
+            return;
+        }
+        if (kind == ToolKind.Counter)
+        {
+            BuildCounterProperties(ctx);
+            return;
+        }
+        if (kind == ToolKind.Spotlight)
+        {
+            BuildSpotlightProperties(ctx);
             return;
         }
         bool stroke = kind is not ToolKind.Text;
@@ -654,6 +696,40 @@ public sealed partial class EditorWindow : Window
             _properties.Children.Add(Number(s.RedactionStrength, RedactionObject.MinStrength, RedactionObject.MaxStrength,
                 v => ChangeStyle(ctx, st => st.RedactionStrength = (float)v, "strength")).View);
         }
+        AddDeleteButton();
+    }
+
+    /// <summary>Contador (DRW-07): color, tamaño y, si hay uno seleccionado, su número.</summary>
+    private void BuildCounterProperties(Context ctx)
+    {
+        var s = ctx.Style;
+        _properties.Children.Add(ColorControl(Strings.Color, s.Color, c => ChangeStyle(ctx, st => st.Color = c, "color")));
+        _properties.Children.Add(Label(Strings.Size));
+        _properties.Children.Add(Number(s.Width, CounterObject.MinRadius, CounterObject.MaxRadius, v => ChangeStyle(ctx, st => st.Width = (float)v, "width")).View);
+        if (ctx.ApplyAs == ToolKind.Select && _canvas.SelectedObjects() is [CounterObject counter])
+        {
+            _properties.Children.Add(Label(Strings.Number));
+            _properties.Children.Add(Number(counter.Number, 0, 9999, v =>
+            {
+                if (_document.State.Find(counter.Id) is CounterObject current)
+                {
+                    _canvas.Commit(_document.State.Replace(current with { Number = (int)v }), Strings.Number, "counter:number");
+                }
+            }).View);
+        }
+        AddDeleteButton();
+    }
+
+    /// <summary>Foco (DRW-08): forma de la zona y cuánto se oscurece el resto.</summary>
+    private void BuildSpotlightProperties(Context ctx)
+    {
+        var s = ctx.Style;
+        _properties.Children.Add(Combo([Strings.ShapeRectangle, Strings.ShapeEllipse], (int)s.SpotlightShape,
+            i => ChangeStyle(ctx, st => st.SpotlightShape = (ShapeKind)i, "spotshape")));
+        _properties.Children.Add(Label(Strings.Dim));
+        var dim = new Slider { Minimum = 10, Maximum = 95, StepFrequency = 5, Value = s.Opacity * 100, Width = 120, VerticalAlignment = VerticalAlignment.Center };
+        dim.ValueChanged += (_, e) => ChangeStyle(ctx, st => st.Opacity = (float)(e.NewValue / 100), "dim");
+        _properties.Children.Add(dim);
         AddDeleteButton();
     }
 
@@ -812,9 +888,17 @@ public sealed partial class EditorWindow : Window
         var more = new Button { Content = Icon(""), Padding = new Thickness(9, 7, 9, 7) };
         Tip(more, Strings.More);
         var menu = new MenuFlyout();
-        var saveAs = new MenuFlyoutItem { Text = Strings.SaveAsTip, Icon = new FontIcon { Glyph = "\uE792" } };
-        saveAs.Click += async (_, _) => await SaveAsAsync();
-        menu.Items.Add(saveAs);
+        menu.Items.Add(MenuItem(Strings.OpenFile, "\uE8E5", () => _host.OpenFileDialog(Hwnd)));
+        menu.Items.Add(MenuItem(Strings.SaveAsTip, "\uE792", () => _ = SaveAsAsync()));
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(MenuItem(Strings.PinToScreen, "\uE718", Pin));
+        menu.Items.Add(MenuItem(Strings.ExtractText, "\uE8D2", () => _ = ExtractTextAsync()));
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(MenuItem(Strings.RotateRight, "\uE7AD", () => Orient(OrientationOp.RotateRight)));
+        menu.Items.Add(MenuItem(Strings.RotateLeft, "\uE7AD", () => Orient(OrientationOp.RotateLeft)));
+        menu.Items.Add(MenuItem(Strings.FlipHorizontal, "\uE8AB", () => Orient(OrientationOp.FlipHorizontal)));
+        menu.Items.Add(MenuItem(Strings.FlipVertical, "\uE8AB", () => Orient(OrientationOp.FlipVertical)));
+        menu.Items.Add(MenuItem(Strings.ResizeImage, "\uE740", () => ShowResize(more)));
         menu.Items.Add(new MenuFlyoutSeparator());
         // Tema: elementos normales con una marca. Con AOT, abrir un MenuFlyoutSubItem con
         // RadioMenuFlyoutItem termina el proceso (0xC000027B, ADR-014).
@@ -839,6 +923,158 @@ public sealed partial class EditorWindow : Window
         };
         more.Flyout = menu;
         return more;
+    }
+
+    private MenuFlyoutItem MenuItem(string text, string glyph, Action onClick)
+    {
+        var item = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph } };
+        item.Click += (_, _) => onClick();
+        return item;
+    }
+
+    // ---------------------------------------------------------------- Imagen (EDT-02/03)
+
+    private void Orient(OrientationOp op)
+    {
+        _canvas.FinishPendingEdit();
+        var label = op switch
+        {
+            OrientationOp.RotateRight => Strings.RotateRight,
+            OrientationOp.RotateLeft => Strings.RotateLeft,
+            OrientationOp.FlipHorizontal => Strings.FlipHorizontal,
+            OrientationOp.FlipVertical => Strings.FlipVertical,
+            _ => op.ToString(),
+        };
+        _canvas.Commit(DocumentOperations.Orient(_document, op), label);
+        _document.History.EndMerge();
+    }
+
+    /// <summary>
+    /// Cambiar tamaño (EDT-03): ancho y alto en píxeles o porcentaje, manteniendo la proporción.
+    /// Las anotaciones, grosores y el recorte se escalan igual. Es un Flyout (verificado con AOT).
+    /// </summary>
+    private void ShowResize(FrameworkElement anchor)
+    {
+        var image = _document.BaseImage;
+        int w0 = image.Width, h0 = image.Height;
+        bool updating = false;
+        var keep = new CheckBox { Content = Strings.KeepAspect, IsChecked = true };
+        var width = new NumberInput(w0, 1, 20000, 70);
+        var height = new NumberInput(h0, 1, 20000, 70);
+        var percent = new NumberInput(100, 1, 1000, 60);
+        width.ValueChanged += v =>
+        {
+            if (updating) return;
+            updating = true;
+            if (keep.IsChecked == true) height.Value = DocumentOperations.KeepAspect((int)v, w0, h0);
+            percent.Value = Math.Round(v * 100.0 / w0);
+            updating = false;
+        };
+        height.ValueChanged += v =>
+        {
+            if (updating) return;
+            updating = true;
+            if (keep.IsChecked == true) width.Value = DocumentOperations.KeepAspect((int)v, h0, w0);
+            updating = false;
+        };
+        percent.ValueChanged += v =>
+        {
+            if (updating) return;
+            updating = true;
+            width.Value = Math.Max(1, Math.Round(w0 * v / 100));
+            height.Value = Math.Max(1, Math.Round(h0 * v / 100));
+            updating = false;
+        };
+
+        var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        var apply = new Button { Content = Strings.Apply, HorizontalAlignment = HorizontalAlignment.Right };
+        Accent(apply);
+        apply.Click += (_, _) =>
+        {
+            int w = (int)width.Value, h = (int)height.Value;
+            flyout.Hide();
+            if (w == w0 && h == h0) return;
+            if ((long)w * h > 400_000_000)
+            {
+                ShowStatus(Strings.OpenFailed($"{w} × {h}"));
+                return;
+            }
+            _canvas.FinishPendingEdit();
+            _canvas.Commit(DocumentOperations.Resize(_document, w, h), Strings.ResizeImage);
+            _document.History.EndMerge();
+        };
+
+        var grid = new Grid { RowSpacing = 8, ColumnSpacing = 8 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        void Row(int r, string label, UIElement control)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var l = Label(label);
+            Grid.SetRow(l, r);
+            Grid.SetRow((FrameworkElement)control, r);
+            Grid.SetColumn((FrameworkElement)control, 1);
+            grid.Children.Add(l);
+            grid.Children.Add(control);
+        }
+        Row(0, Strings.ImageWidth, width.View);
+        Row(1, Strings.ImageHeight, height.View);
+        Row(2, Strings.Percent, percent.View);
+        var panel = new StackPanel { Spacing = 10, MinWidth = 220 };
+        panel.Children.Add(new TextBlock { Text = Strings.ResizeImage.TrimEnd('…'), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        panel.Children.Add(grid);
+        panel.Children.Add(keep);
+        panel.Children.Add(apply);
+        flyout.Content = panel;
+        flyout.ShowAt(anchor);
+    }
+
+    private void Pin()
+    {
+        _canvas.FinishPendingEdit();
+        try
+        {
+            _host.Pin(DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Editor: fallo al fijar", ex);
+        }
+    }
+
+    private async Task ExtractTextAsync()
+    {
+        _canvas.FinishPendingEdit();
+        try
+        {
+            var image = DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap);
+            ShowStatus(await _host.ExtractTextAsync(image));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Editor: fallo en OCR", ex);
+            ShowStatus(ex.Message);
+        }
+    }
+
+    /// <summary>Icono del contador: un círculo con un 1.</summary>
+    private static Grid CounterIcon()
+    {
+        var grid = new Grid { Width = 16, Height = 16 };
+        grid.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+        {
+            Stroke = new SolidColorBrush(Microsoft.UI.Colors.Gray),
+            StrokeThickness = 1.3,
+        });
+        grid.Children.Add(new TextBlock
+        {
+            Text = "1",
+            FontSize = 10,
+            FontWeight = Microsoft.UI.Text.FontWeights.Bold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        return grid;
     }
 
     /// <summary>Tema claro / oscuro / sistema (QOL-13), también en la barra de título.</summary>

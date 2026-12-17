@@ -1,0 +1,223 @@
+using System.Collections.Immutable;
+using System.Numerics;
+using Shouldly;
+using SnapTools.Core.Document;
+using SnapTools.Core.Geometry;
+using SnapTools.Core.Imaging;
+
+namespace SnapTools.Core.Tests.Document;
+
+/// <summary>Fase 4: contador, foco, rotar/voltear/redimensionar y proyecto .snapt.</summary>
+public class Phase4DocumentTests
+{
+    private static PixelBuffer Numbered(int w, int h)
+    {
+        var image = new PixelBuffer(w, h);
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++) image.SetPixel(x, y, 0xFF000000u | (uint)(y * w + x));
+        }
+        return image;
+    }
+
+    private static EditorDocument Doc(int w = 40, int h = 20) =>
+        new(Numbered(w, h), new CaptureInfo(new DateTime(2026, 12, 17, 9, 0, 0), CaptureKind.Window, "app", "título", 144));
+
+    [Theory]
+    [InlineData(OrientationOp.RotateRight, 0, 0, 2, 0)]   // (0,0) → (h-1, 0)
+    [InlineData(OrientationOp.RotateLeft, 0, 0, 0, 3)]    // (0,0) → (0, w-1)
+    [InlineData(OrientationOp.Rotate180, 0, 0, 3, 2)]
+    [InlineData(OrientationOp.FlipHorizontal, 0, 0, 3, 0)]
+    [InlineData(OrientationOp.FlipVertical, 0, 0, 0, 2)]
+    public void Orientation_moves_pixels(OrientationOp op, int x, int y, int nx, int ny)
+    {
+        var image = Numbered(4, 3);
+        var result = ImageOps.Apply(image, op);
+        result.GetPixel(nx, ny).ShouldBe(image.GetPixel(x, y));
+        bool swap = op is OrientationOp.RotateRight or OrientationOp.RotateLeft;
+        result.Width.ShouldBe(swap ? 3 : 4);
+    }
+
+    [Fact]
+    public void Four_right_rotations_return_the_original()
+    {
+        var image = Numbered(5, 3);
+        var r = image;
+        for (int i = 0; i < 4; i++) r = ImageOps.Apply(r, OrientationOp.RotateRight);
+        r.Data.ShouldBe(image.Data);
+    }
+
+    [Fact]
+    public void Resize_keeps_flat_colors_and_premultiplication()
+    {
+        var image = new PixelBuffer(10, 10);
+        for (int y = 0; y < 10; y++)
+        {
+            for (int x = 0; x < 10; x++) image.SetPixel(x, y, x < 5 ? 0xFF2040A0u : 0x80400000u);
+        }
+        foreach (var (w, h) in new[] { (5, 5), (3, 7), (25, 25) })
+        {
+            var r = ImageOps.Resize(image, w, h);
+            r.Width.ShouldBe(w);
+            r.GetPixel(0, 0).ShouldBe(0xFF2040A0u); // zonas planas intactas
+            for (int i = 0; i < r.Data.Length; i += 4)
+            {
+                r.Data[i].ShouldBeLessThanOrEqualTo(r.Data[i + 3]);
+                r.Data[i + 2].ShouldBeLessThanOrEqualTo(r.Data[i + 3]);
+            }
+        }
+        ImageOps.Resize(image, 10, 10).Data.ShouldBe(image.Data);
+    }
+
+    [Fact]
+    public void Rotating_the_document_moves_annotations_and_crop_and_can_be_undone()
+    {
+        var doc = Doc(40, 20);
+        var arrow = new LineObject(doc.NewId(), new Vector2(0, 0), new Vector2(10, 5), new StrokeStyle(ArgbColor.Red, 4), ArrowHead.None, ArrowHead.Filled);
+        var text = new TextObject(doc.NewId(), new Vector2(30, 2), "Hola", new TextStyle("Segoe UI", 12, ArgbColor.Black), new Vector2(8, 4));
+        doc.History.Apply(doc.State.Add(arrow).Add(text).WithCrop(new PixelRect(0, 0, 20, 10)), "setup");
+
+        doc.History.Apply(DocumentOperations.Orient(doc, OrientationOp.RotateRight), "rotar");
+        doc.BaseImage.Width.ShouldBe(20);
+        doc.BaseImage.Height.ShouldBe(40);
+        var rotated = (LineObject)doc.State.Find(arrow.Id)!;
+        rotated.Start.ShouldBe(new Vector2(20, 0));
+        rotated.End.ShouldBe(new Vector2(15, 10));
+        doc.State.Crop.ShouldBe(new PixelRect(10, 0, 10, 20));
+
+        // El texto no se gira: conserva su tamaño y se mueve su centro.
+        var t = (TextObject)doc.State.Find(text.Id)!;
+        t.Size.ShouldBe(text.Size);
+        (t.Frame.Center - new Vector2(20 - text.Frame.Center.Y, text.Frame.Center.X)).Length().ShouldBeLessThan(0.01f);
+
+        doc.History.Undo();
+        doc.BaseImage.ShouldBeSameAs(doc.OriginalImage);
+        doc.State.Find(arrow.Id).ShouldBe(arrow);
+    }
+
+    [Fact]
+    public void Resizing_scales_geometry_and_stroke_widths()
+    {
+        var doc = Doc(40, 20);
+        var shape = new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(4, 4, 10, 6), new StrokeStyle(ArgbColor.Red, 4), FillMode.Outline, ArgbColor.Red);
+        doc.History.Apply(doc.State.Add(shape), "forma");
+        doc.History.Apply(DocumentOperations.Resize(doc, 20, 10), "redimensionar");
+        var s = (ShapeObject)doc.State.Find(shape.Id)!;
+        s.Rect.ShouldBe(new RectF(2, 2, 5, 3));
+        s.Style.Width.ShouldBe(2);
+        DocumentOperations.KeepAspect(20, 40, 20).ShouldBe(10);
+        doc.History.UndoBytes.ShouldBeGreaterThan(20 * 10 * 4); // la imagen cuenta para el límite del historial
+    }
+
+    [Fact]
+    public void Counter_numbering_and_geometry()
+    {
+        var c = new CounterObject(1, new Vector2(50, 50), 3, 12, ArgbColor.Red, ArgbColor.White);
+        CounterObject.NextNumber([c, c with { Id = 2, Number = 7 }]).ShouldBe(8);
+        CounterObject.NextNumber([]).ShouldBe(1);
+        c.HitTest(new Vector2(58, 50), 0).ShouldBeTrue();
+        c.HitTest(new Vector2(70, 50), 2).ShouldBeFalse();
+        var t = (CounterObject)c.Transform(c.Frame, new RectF(0, 0, 48, 96));
+        t.Radius.ShouldBe(24);
+        ((CounterObject)c.Remap(p => p * 2, 2)).Center.ShouldBe(new Vector2(100, 100));
+    }
+
+    [Fact]
+    public void Spotlight_hit_test_by_shape()
+    {
+        var rect = new SpotlightObject(1, new RectF(0, 0, 20, 20), ShapeKind.Rectangle, 0.6f);
+        var ellipse = rect with { Shape = ShapeKind.Ellipse };
+        rect.HitTest(new Vector2(1, 1), 0).ShouldBeTrue();
+        ellipse.HitTest(new Vector2(1, 1), 0).ShouldBeFalse();
+        ellipse.HitTest(new Vector2(10, 10), 0).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Project_round_trip_keeps_every_annotation_type()
+    {
+        var doc = Doc(30, 20);
+        var objects = new Annotation[]
+        {
+            new StrokeObject(doc.NewId(), [new Vector2(1, 2), new Vector2(3.5f, 4)], new StrokeStyle(ArgbColor.Red, 3, 0.5f, DashStyle.Dot), true),
+            new LineObject(doc.NewId(), new Vector2(0, 0), new Vector2(9, 9), new StrokeStyle(ArgbColor.Black, 2), ArrowHead.Open, ArrowHead.Filled),
+            new ShapeObject(doc.NewId(), ShapeKind.Ellipse, new RectF(1, 1, 5, 6), new StrokeStyle(ArgbColor.Yellow, 1), FillMode.Both, ArgbColor.FromRgb(1, 2, 3).WithAlpha(128)),
+            new TextObject(doc.NewId(), new Vector2(2, 3), "Línea 1\n\"comillas\"", new TextStyle("Consolas", 18, ArgbColor.White, Bold: true, Background: ArgbColor.Black, Outline: null), new Vector2(40, 22)),
+            new RedactionObject(doc.NewId(), new RectF(4, 4, 8, 8), RedactionKind.Blur, 9, ArgbColor.Black),
+            new CounterObject(doc.NewId(), new Vector2(15, 10), 2, 9, ArgbColor.Red, ArgbColor.White),
+            new SpotlightObject(doc.NewId(), new RectF(5, 5, 10, 5), ShapeKind.Ellipse, 0.7f),
+        };
+        var state = doc.State;
+        foreach (var o in objects) state = state.Add(o);
+        doc.History.Apply(state.WithCrop(new PixelRect(1, 1, 20, 15)).WithPresentation(Presentation.None with { BorderWidth = 3, Shadow = true }), "todo");
+
+        using var ms = new MemoryStream();
+        ProjectFile.Save(ms, doc);
+        ms.Position = 0;
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true))
+        using (var reader = new StreamReader(zip.GetEntry("document.json")!.Open()))
+        {
+            var json = reader.ReadToEnd();
+            json.ShouldNotContain("\"frame\"");   // propiedades calculadas: no se guardan
+            json.ShouldNotContain("\"bounds\"");
+            json.ShouldNotContain("estimatedBytes");
+        }
+        ms.Position = 0;
+        var loaded = ProjectFile.Load(ms);
+
+        loaded.BaseImage.Data.ShouldBe(doc.BaseImage.Data);
+        loaded.BaseImage.SourceDpi.ShouldBe(doc.BaseImage.SourceDpi);
+        loaded.Info.ShouldBe(doc.Info);
+        loaded.State.Crop.ShouldBe(doc.State.Crop);
+        loaded.State.Presentation.ShouldBe(doc.State.Presentation);
+        loaded.State.Objects.Count.ShouldBe(objects.Length);
+        for (int i = 0; i < objects.Length; i++)
+        {
+            var a = objects[i];
+            var b = loaded.State.Objects[i];
+            b.GetType().ShouldBe(a.GetType());
+            if (a is StrokeObject sa)
+            {
+                var sb = (StrokeObject)b;
+                sb.Points.ShouldBe(sa.Points);
+                sb.Style.ShouldBe(sa.Style);
+            }
+            else
+            {
+                b.ShouldBe(a);
+            }
+        }
+        loaded.NewId().ShouldBe(objects.Length + 1); // los IDs nuevos no chocan con los cargados
+    }
+
+    [Fact]
+    public void Project_saves_the_rotated_image()
+    {
+        var doc = Doc(6, 4);
+        doc.History.Apply(DocumentOperations.Orient(doc, OrientationOp.RotateLeft), "rotar");
+        using var ms = new MemoryStream();
+        ProjectFile.Save(ms, doc);
+        ms.Position = 0;
+        var loaded = ProjectFile.Load(ms);
+        loaded.BaseImage.Width.ShouldBe(4);
+        loaded.BaseImage.Data.ShouldBe(doc.BaseImage.Data);
+    }
+
+    [Fact]
+    public void Corrupt_projects_are_rejected()
+    {
+        Should.Throw<InvalidDataException>(() => ProjectFile.Load(new MemoryStream([1, 2, 3])));
+
+        using var ms = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using (var w = new StreamWriter(zip.CreateEntry("document.json").Open()))
+            {
+                w.Write("""{"version":1,"width":100000,"height":100000,"sourceDpi":96,"info":{"timestamp":"2026-01-01T00:00:00","kind":"File"},"presentation":{"borderWidth":0,"borderColor":"#000000","cornerRadius":0,"shadow":false,"shadowColor":"#000000","shadowBlur":0,"shadowOffset":[0,0]},"objects":[]}""");
+            }
+            zip.CreateEntry("image.bgra").Open().Dispose();
+        }
+        ms.Position = 0;
+        Should.Throw<InvalidDataException>(() => ProjectFile.Load(ms));
+        ProjectFile.IsProject("a.SNAPT").ShouldBeTrue();
+    }
+}

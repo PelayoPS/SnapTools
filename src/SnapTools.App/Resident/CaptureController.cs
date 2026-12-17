@@ -8,17 +8,19 @@ using SnapTools.Interop;
 using SnapTools.Overlay;
 using SnapTools.Services.Clipboard;
 using SnapTools.Services.Export;
+using SnapTools.Services.History;
+using SnapTools.Services.Ocr;
 using SnapTools.Services.Settings;
-using SnapTools.Services.Storage;
 using SnapTools.Services.Tray;
 
 namespace SnapTools.App.Resident;
 
-internal enum CaptureCommand { Region, Window, Screen, AllScreens, Timer }
+internal enum CaptureCommand { Region, Window, Screen, AllScreens, Timer, RepeatRegion, Ocr }
 
 /// <summary>
-/// Orquesta una captura: pantalla congelada → overlay (o captura directa) → acción post-captura
-/// (QOL-04): abrir editor, copiar, guardar o copiar y guardar.
+/// Orquesta una captura: pantalla congelada → overlay (o captura directa) → acción: la
+/// post-captura configurada (QOL-04) o la elegida en la barra rápida (OVL-07): copiar, guardar,
+/// editar, extraer texto (QOL-08) o fijar (QOL-07). Cada captura entra en el historial (QOL-06).
 /// </summary>
 internal sealed class CaptureController(
     SettingsService settings,
@@ -29,6 +31,7 @@ internal sealed class CaptureController(
     private SelectionOverlay? _overlay;
     private ScreenSnapshot? _snapshot;
     private CountdownWindow? _countdown;
+    private bool _ocrPurpose;
 
     public bool IsBusy => _overlay is not null || _countdown is not null;
 
@@ -40,20 +43,26 @@ internal sealed class CaptureController(
             switch (command)
             {
                 case CaptureCommand.Region:
-                    StartOverlay(OverlayMode.Region, trigger);
+                    StartOverlay(OverlayMode.Region, trigger, ocr: false);
                     break;
                 case CaptureCommand.Window:
-                    StartOverlay(OverlayMode.Window, trigger);
+                    StartOverlay(OverlayMode.Window, trigger, ocr: false);
+                    break;
+                case CaptureCommand.Ocr:
+                    StartOverlay(OverlayMode.Region, trigger, ocr: true);
                     break;
                 case CaptureCommand.Screen:
                 case CaptureCommand.AllScreens:
                     CaptureDirect(command == CaptureCommand.AllScreens);
                     break;
+                case CaptureCommand.RepeatRegion:
+                    RepeatLastRegion();
+                    break;
                 case CaptureCommand.Timer:
                     _countdown = new CountdownWindow(settings.Current.TimerSeconds, () =>
                     {
                         _countdown = null;
-                        StartOverlay(OverlayMode.Region, PerfTimer.Start());
+                        StartOverlay(OverlayMode.Region, PerfTimer.Start(), ocr: false);
                     });
                     break;
             }
@@ -68,10 +77,11 @@ internal sealed class CaptureController(
         }
     }
 
-    private void StartOverlay(OverlayMode mode, PerfTimer trigger)
+    private void StartOverlay(OverlayMode mode, PerfTimer trigger, bool ocr)
     {
         var s = settings.Current;
-        _snapshot = ScreenCapturer.CaptureAll();
+        _ocrPurpose = ocr;
+        _snapshot = ScreenCapturer.CaptureAll(includeCursor: s.IncludeCursor && !ocr);
         _overlay = new SelectionOverlay();
         _overlay.Completed += OnOverlayCompleted;
         _overlay.ColorPicked += bgra =>
@@ -80,10 +90,11 @@ internal sealed class CaptureController(
             clipboard.SetText(hex);
             Log.Debug($"Color copiado: {hex}");
         };
-        _overlay.Show(_snapshot, new OverlayOptions(mode, s.ShowMagnifier, s.ConfirmOnMouseUp), trigger);
+        // En modo OCR la barra rápida sobra: al soltar el ratón se reconoce el texto directamente.
+        _overlay.Show(_snapshot, new OverlayOptions(mode, s.ShowMagnifier, s.ConfirmOnMouseUp || ocr, s.ShowQuickBar && !ocr, s.SnapToEdges), trigger);
 
         // Con el overlay ya visible, arrancamos el editor en paralelo (ADR-011).
-        if (s.AfterCapture == AfterCaptureAction.OpenEditor)
+        if (s.AfterCapture == AfterCaptureAction.OpenEditor && !ocr)
         {
             try { editor.Prepare(); }
             catch (Exception ex) { Log.Warn($"No se pudo preparar el editor: {ex.Message}"); }
@@ -95,6 +106,8 @@ internal sealed class CaptureController(
         var snapshot = _snapshot!;
         _snapshot = null;
         _overlay = null;
+        bool ocr = _ocrPurpose;
+        _ocrPurpose = false;
         try
         {
             if (result.Action == OverlayAction.Cancel)
@@ -106,14 +119,46 @@ internal sealed class CaptureController(
             var image = snapshot.Extract(result.Region);
             var center = new PixelPoint(result.Region.X + result.Region.Width / 2, result.Region.Y + result.Region.Height / 2);
             var window = result.Window ?? snapshot.WindowAt(center);
-            var info = new CaptureInfo(snapshot.Timestamp, result.Window is not null ? CaptureKind.Window : CaptureKind.Region,
+            bool isWindow = result.Window is not null;
+            var info = new CaptureInfo(snapshot.Timestamp, isWindow ? CaptureKind.Window : CaptureKind.Region,
                 window is null ? null : WindowEnumerator.GetProcessName(window.ProcessId), window?.Title, image.SourceDpi);
             snapshot.Dispose();
             snapshot = null!;
+            if (!isWindow) RememberRegion(result.Region);
 
-            var action = result.Action == OverlayAction.Copy ? AfterCaptureAction.CopyToClipboard : settings.Current.AfterCapture;
-            if (action != AfterCaptureAction.OpenEditor) editor.CancelPending();
-            await DeliverAsync(image, info, action);
+            var action = result.Action switch
+            {
+                OverlayAction.Confirm when ocr => OverlayAction.Ocr,
+                _ => result.Action,
+            };
+            if (action != OverlayAction.Edit && (action != OverlayAction.Confirm || settings.Current.AfterCapture != AfterCaptureAction.OpenEditor))
+            {
+                editor.CancelPending();
+            }
+            if (isWindow && settings.Current.WindowShadow && action != OverlayAction.Ocr) image = ImageOps.DropShadow(image);
+
+            switch (action)
+            {
+                case OverlayAction.Ocr:
+                    await RecognizeAsync(image);
+                    return; // el texto no entra en el historial
+                case OverlayAction.Pin:
+                    Pin(image, isWindow ? null : result.Region, info);
+                    break;
+                case OverlayAction.Edit:
+                    await DeliverAsync(image, info, AfterCaptureAction.OpenEditor);
+                    break;
+                case OverlayAction.Save:
+                    await DeliverAsync(image, info, AfterCaptureAction.SaveToFile);
+                    break;
+                case OverlayAction.Copy:
+                    await DeliverAsync(image, info, AfterCaptureAction.CopyToClipboard);
+                    break;
+                default:
+                    await DeliverAsync(image, info, settings.Current.AfterCapture);
+                    break;
+            }
+            AddToHistory(image, info);
         }
         catch (Exception ex)
         {
@@ -128,38 +173,94 @@ internal sealed class CaptureController(
 
     private void CaptureDirect(bool allMonitors)
     {
-        using var snapshot = ScreenCapturer.CaptureAll();
+        using var snapshot = ScreenCapturer.CaptureAll(includeWindows: false, includeCursor: settings.Current.IncludeCursor);
         var cursor = Monitors.CursorPosition();
         var region = allMonitors ? snapshot.VirtualBounds : snapshot.MonitorAt(cursor).Monitor.Bounds;
         var image = snapshot.Extract(region);
         var info = new CaptureInfo(snapshot.Timestamp, allMonitors ? CaptureKind.AllScreens : CaptureKind.Screen, SourceDpi: image.SourceDpi);
-        _ = DeliverAsync(image, info, settings.Current.AfterCapture);
+        _ = DeliverAndRecordAsync(image, info, settings.Current.AfterCapture);
     }
 
-    private async Task DeliverAsync(PixelBuffer image, CaptureInfo info, AfterCaptureAction action)
+    // ---------------------------------------------------------------- Repetir región (CAP-09)
+
+    private void RememberRegion(PixelRect r)
+    {
+        var current = settings.Current.LastRegion;
+        if (current is [var x, var y, var w, var h] && x == r.X && y == r.Y && w == r.Width && h == r.Height) return;
+        settings.Update(s => s.LastRegion = [r.X, r.Y, r.Width, r.Height]);
+    }
+
+    /// <summary>Captura al instante la misma región que la última vez, sin overlay.</summary>
+    private void RepeatLastRegion()
+    {
+        if (settings.Current.LastRegion is not [var x, var y, var w, var h])
+        {
+            tray.ShowBalloon(Strings.RepeatLastRegion, Strings.NoLastRegion);
+            return;
+        }
+        using var snapshot = ScreenCapturer.CaptureAll(includeWindows: true, includeCursor: settings.Current.IncludeCursor);
+        var region = new PixelRect(x, y, w, h).Intersect(snapshot.VirtualBounds);
+        if (region.IsEmpty)
+        {
+            tray.ShowBalloon(Strings.RepeatLastRegion, Strings.NoLastRegion);
+            return;
+        }
+        var image = snapshot.Extract(region);
+        var window = snapshot.WindowAt(new PixelPoint(region.X + region.Width / 2, region.Y + region.Height / 2));
+        var info = new CaptureInfo(snapshot.Timestamp, CaptureKind.Region,
+            window is null ? null : WindowEnumerator.GetProcessName(window.ProcessId), window?.Title, image.SourceDpi);
+        _ = DeliverAndRecordAsync(image, info, settings.Current.AfterCapture);
+    }
+
+    // ---------------------------------------------------------------- Ventana de la lista (CAP-07)
+
+    public async Task CaptureWindowAsync(WindowInfo window)
+    {
+        try
+        {
+            var image = await WindowCapturer.CaptureWindowAsync(window.Handle);
+            if (settings.Current.WindowShadow) image = ImageOps.DropShadow(image);
+            var info = new CaptureInfo(DateTime.Now, CaptureKind.Window, WindowEnumerator.GetProcessName(window.ProcessId), window.Title, image.SourceDpi);
+            await DeliverAndRecordAsync(image, info, settings.Current.AfterCapture);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("No se pudo capturar la ventana de la lista", ex);
+            tray.ShowBalloon(Strings.CaptureFailedTitle, ex.Message, warning: true);
+        }
+    }
+
+    // ---------------------------------------------------------------- Entrega
+
+    private async Task DeliverAndRecordAsync(PixelBuffer image, CaptureInfo info, AfterCaptureAction action)
+    {
+        try
+        {
+            await DeliverAsync(image, info, action);
+            AddToHistory(image, info);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Fallo al entregar la captura", ex);
+            tray.ShowBalloon(Strings.CaptureFailedTitle, ex.Message, warning: true);
+        }
+    }
+
+    public async Task DeliverAsync(PixelBuffer image, CaptureInfo info, AfterCaptureAction action)
     {
         switch (action)
         {
             case AfterCaptureAction.OpenEditor:
-                try
-                {
-                    await editor.OpenAsync(image, info);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error("No se pudo abrir el editor; se copia la captura", ex);
-                    clipboard.SetImage(image);
-                    tray.ShowBalloon(Strings.CaptureFailedTitle, Strings.EditorFailedText, warning: true);
-                }
+                await OpenEditorAsync(image, info);
                 break;
             case AfterCaptureAction.CopyToClipboard:
-                Copy(image, notify: true);
+                Copy(image, info, notify: true);
                 break;
             case AfterCaptureAction.SaveToFile:
                 await SaveAsync(image, info, notify: true);
                 break;
             case AfterCaptureAction.CopyAndSave:
-                Copy(image, notify: false);
+                Copy(image, info, notify: false);
                 await SaveAsync(image, info, notify: true);
                 break;
         }
@@ -178,25 +279,105 @@ internal sealed class CaptureController(
         }
     }
 
-    private void Copy(PixelBuffer image, bool notify)
+    public async Task OpenEditorAsync(PixelBuffer image, CaptureInfo info)
+    {
+        try
+        {
+            await editor.OpenAsync(image, info);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("No se pudo abrir el editor; se copia la captura", ex);
+            clipboard.SetImage(image);
+            tray.ShowBalloon(Strings.CaptureFailedTitle, Strings.EditorFailedText, warning: true);
+        }
+    }
+
+    private void Copy(PixelBuffer image, CaptureInfo info, bool notify)
     {
         if (!clipboard.SetImage(image)) return;
         Log.Info($"Captura copiada ({image.Width}×{image.Height})");
-        if (notify && settings.Current.ShowNotifications)
-        {
-            tray.ShowBalloon(Strings.CopiedTitle, Strings.CopiedText(image.Width, image.Height));
-        }
+        if (!notify || !settings.Current.ShowNotifications) return;
+        ActionToast.Show(Strings.NotifyCopied, Strings.CopiedText(image.Width, image.Height), image,
+        [
+            new(Strings.NotifyEdit, () => _ = OpenEditorAsync(image, info), Primary: true),
+            new(Strings.PinToScreen, () => Pin(image, null, info)),
+        ]);
     }
 
     private async Task SaveAsync(PixelBuffer image, CaptureInfo info, bool notify)
     {
         var path = await QuickSave.SaveAsync(image, info, settings.Current);
         Log.Info($"Captura guardada ({image.Width}×{image.Height})");
-        if (notify && settings.Current.ShowNotifications)
+        if (!notify || !settings.Current.ShowNotifications) return;
+        ActionToast.Show(Strings.NotifySaved, path, image,
+        [
+            new(Strings.NotifyOpen, () => Shell32.ShellExecuteW(0, "open", path, null, null, SW.SHOWNORMAL)),
+            new(Strings.NotifyEdit, () => _ = OpenEditorAsync(image, info), Primary: true),
+            new(Strings.NotifyFolder, () => ShowInFolder(path)),
+        ], onBodyClick: () => ShowInFolder(path));
+    }
+
+    private static void ShowInFolder(string path) =>
+        Shell32.ShellExecuteW(0, "open", "explorer.exe", $"/select,\"{path}\"", null, SW.SHOWNORMAL);
+
+    // ---------------------------------------------------------------- Fijar (QOL-07)
+
+    public void Pin(PixelBuffer image, PixelRect? screenRect, CaptureInfo info)
+    {
+        _ = new PinWindow(image, screenRect, new PinActions(
+            Copy: img => Copy(img, info, notify: false),
+            Save: img => _ = SaveAsync(img, info, notify: true),
+            Edit: img => _ = OpenEditorAsync(img, info)));
+        Log.Info($"Imagen fijada ({image.Width}×{image.Height}); fijadas: {PinWindow.Count}");
+    }
+
+    // ---------------------------------------------------------------- OCR (QOL-08)
+
+    private async Task RecognizeAsync(PixelBuffer image)
+    {
+        var timer = PerfTimer.Start();
+        var text = await OcrService.RecognizeAsync(image);
+        if (text is null)
         {
-            tray.ShowBalloon(Strings.SavedTitle, path, onClick: () =>
-                Shell32.ShellExecuteW(0, "open", "explorer.exe", $"/select,\"{path}\"", null, SW.SHOWNORMAL));
+            ActionToast.Show(Strings.OcrTitle, Strings.OcrNoLanguage, null,
+            [
+                new(Strings.Settings, () => Shell32.ShellExecuteW(0, "open", "ms-settings:regionlanguage", null, null, SW.SHOWNORMAL), Primary: true),
+            ]);
+            return;
         }
+        Log.Info($"OCR: {text.Length} caracteres en {timer.ElapsedMs:F0} ms");
+        if (text.Length == 0)
+        {
+            ActionToast.Show(Strings.OcrTitle, Strings.OcrNothing, image, []);
+            return;
+        }
+        clipboard.SetText(text);
+        var preview = text.Length > 160 ? text[..160] + "…" : text;
+        ActionToast.Show(Strings.OcrCopied(text.Length), preview.ReplaceLineEndings(" ⏎ "), null, []);
+    }
+
+    // ---------------------------------------------------------------- Historial (QOL-06)
+
+    private void AddToHistory(PixelBuffer image, CaptureInfo info)
+    {
+        var s = settings.Current;
+        if (!s.HistoryEnabled) return;
+        int maxItems = s.HistoryMaxItems;
+        long maxBytes = s.HistoryMaxMegabytes * 1024L * 1024;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var timer = PerfTimer.Start();
+                HistoryStore.Default.Add(image, info, maxItems, maxBytes);
+                Log.Debug($"Historial: captura añadida en {timer.ElapsedMs:F0} ms");
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"No se pudo añadir la captura al historial: {ex.Message}");
+            }
+        });
     }
 
     public void Dispose()
@@ -204,5 +385,7 @@ internal sealed class CaptureController(
         _overlay?.Dispose();
         _snapshot?.Dispose();
         _countdown?.Dispose();
+        PinWindow.CloseAll();
+        ActionToast.CloseCurrent();
     }
 }

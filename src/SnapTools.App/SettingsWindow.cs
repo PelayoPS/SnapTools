@@ -106,6 +106,10 @@ public sealed class SettingsWindow : Window
         Row(Strings.TimerSecondsOption, Num(s.TimerSeconds, 1, 30, v => Update(x => x.TimerSeconds = (int)v)));
         _page.Children.Add(Check(Strings.MagnifierOption, s.ShowMagnifier, v => Update(x => x.ShowMagnifier = v)));
         _page.Children.Add(Check(Strings.ConfirmOnMouseUpOption, s.ConfirmOnMouseUp, v => Update(x => x.ConfirmOnMouseUp = v)));
+        _page.Children.Add(Check(Strings.QuickBar, s.ShowQuickBar, v => Update(x => x.ShowQuickBar = v)));
+        _page.Children.Add(Check(Strings.SnapToEdges, s.SnapToEdges, v => Update(x => x.SnapToEdges = v)));
+        _page.Children.Add(Check(Strings.IncludeCursor, s.IncludeCursor, v => Update(x => x.IncludeCursor = v)));
+        _page.Children.Add(Check(Strings.WindowShadow, s.WindowShadow, v => Update(x => x.WindowShadow = v)));
 
         // ---------------------------------------------------------------- Guardado
         Section(Strings.SectionSaving);
@@ -140,6 +144,15 @@ public sealed class SettingsWindow : Window
         Row(Strings.JpegQualityOption, Num(s.JpegQuality, 1, 100, v => Update(x => x.JpegQuality = (int)v)));
         Row(Strings.WebPQualityOption, Num(s.WebPQuality, 1, 100, v => Update(x => x.WebPQuality = (int)v)));
         _page.Children.Add(Check(Strings.AutoSaveOption, s.AutoSave, v => Update(x => x.AutoSave = v)));
+
+        // ---------------------------------------------------------------- Historial (QOL-06)
+        Section(Strings.SettingsHistory);
+        _page.Children.Add(Check(Strings.HistoryEnabled, s.HistoryEnabled, v => Update(x => x.HistoryEnabled = v)));
+        Row(Strings.HistoryMaxItems, Num(s.HistoryMaxItems, 1, 10000, v => Update(x => x.HistoryMaxItems = (int)v)));
+        Row(Strings.HistoryMaxMegabytes, Num(s.HistoryMaxMegabytes, 10, 100000, v => Update(x => x.HistoryMaxMegabytes = (int)v)));
+        var openHistory = new Button { Content = Strings.History };
+        openHistory.Click += (_, _) => EditorHost.StartUiProcess("--history");
+        _page.Children.Add(openHistory);
 
         // ---------------------------------------------------------------- Editor
         Section(Strings.SectionEditor);

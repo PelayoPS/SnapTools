@@ -1,3 +1,4 @@
+using SnapTools.Core.Document;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Settings;
 
@@ -19,8 +20,26 @@ public interface IEditorHost
     /// <summary>Guarda en la carpeta de capturas y devuelve la ruta.</summary>
     Task<string> QuickSaveAsync(PixelBuffer image, CaptureInfo info);
 
-    /// <summary>Diálogo "Guardar como…" (SAV-01) y guardado; null si se cancela.</summary>
-    Task<string?> SaveAsAsync(nint owner, PixelBuffer image, CaptureInfo info);
+    /// <summary>
+    /// Diálogo "Guardar como…" (SAV-01) y guardado; null si se cancela. Como imagen se usa
+    /// <paramref name="render"/>; como proyecto .snapt (SAV-09), el documento editable.
+    /// </summary>
+    Task<string?> SaveAsAsync(nint owner, EditorDocument document, Func<PixelBuffer> render);
+
+    /// <summary>Diálogo "Abrir" (QOL-10): abre la imagen o el proyecto en un editor nuevo.</summary>
+    void OpenFileDialog(nint owner);
+
+    /// <summary>Fija la imagen en pantalla (QOL-07); la ventana la mantiene el proceso residente.</summary>
+    void Pin(PixelBuffer image);
+
+    /// <summary>Reconoce el texto (QOL-08), lo copia y devuelve el mensaje para el usuario.</summary>
+    Task<string> ExtractTextAsync(PixelBuffer image);
+
+    /// <summary>Copia de seguridad del documento para recuperarlo tras un cierre inesperado (NFR-08).</summary>
+    void SaveRecovery(EditorDocument document);
+
+    /// <summary>El editor se ha cerrado bien: se borra la copia de recuperación.</summary>
+    void ClearRecovery();
 
     /// <summary>PNG temporal con el nombre de la plantilla, para arrastrar y soltar (SAV-08).</summary>
     Task<string> CreateDragFileAsync(PixelBuffer image, CaptureInfo info);

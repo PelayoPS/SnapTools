@@ -38,7 +38,38 @@ public static class AnnotationRenderer
             case TextObject t:
                 DrawText(ds, t);
                 break;
+            case CounterObject c:
+                DrawCounter(ds, c);
+                break;
+            // SpotlightObject: lo pinta DocumentRenderer, que conoce todas las zonas de foco.
         }
+    }
+
+    // ---------------------------------------------------------------- Contador (DRW-07)
+
+    private static readonly ConditionalWeakTable<CounterObject, CanvasTextLayout> s_counterCache = new();
+
+    private static void DrawCounter(CanvasDrawingSession ds, CounterObject c)
+    {
+        ds.FillCircle(c.Center, c.Radius, ToColor(c.Fill));
+        ds.DrawCircle(c.Center, c.Radius, ToColor(ArgbColor.White.WithAlpha(230)), MathF.Max(1.5f, c.Radius / 8));
+        var layout = s_counterCache.GetValue(c, key =>
+        {
+            string text = key.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // El número ocupa ~1,1 radios de alto; con 3+ cifras se reduce para que quepa.
+            float size = key.Radius * (text.Length >= 3 ? 0.8f : 1.1f);
+            using var format = new CanvasTextFormat
+            {
+                FontFamily = "Segoe UI",
+                FontSize = MathF.Max(4, size),
+                FontWeight = Microsoft.UI.Text.FontWeights.Bold,
+                HorizontalAlignment = CanvasHorizontalAlignment.Center,
+                VerticalAlignment = CanvasVerticalAlignment.Center,
+                WordWrapping = CanvasWordWrapping.NoWrap,
+            };
+            return new CanvasTextLayout(ds, text, format, key.Radius * 2, key.Radius * 2);
+        });
+        ds.DrawTextLayout(layout, c.Center - new Vector2(c.Radius, c.Radius), ToColor(c.TextColor));
     }
 
     /// <summary>Opacidad aplicada al objeto entero (capa), sin oscurecer las zonas que se solapan.</summary>

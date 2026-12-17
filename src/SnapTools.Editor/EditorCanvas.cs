@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using SnapTools.Core.Document;
+using SnapTools.Core.Imaging;
 using SnapTools.Core.Settings;
 using SnapTools.Editor.Tools;
 using SnapTools.Effects;
@@ -41,6 +42,7 @@ internal sealed partial class EditorCanvas : Grid
     private readonly HashSet<int> _selection = [];
     private readonly Dictionary<InputSystemCursorShape, InputSystemCursor> _cursors = [];
     private CanvasBitmap? _base;
+    private PixelBuffer? _baseSource;
     private RedactionCompositor? _compositor;
     private EditorTool _tool;
     private ToolKind _previousTool = ToolKind.Select;
@@ -63,7 +65,8 @@ internal sealed partial class EditorCanvas : Grid
 
         _tools[ToolKind.Select] = new SelectTool(this);
         foreach (var k in new[] { ToolKind.Pen, ToolKind.Highlighter }) _tools[k] = new PenTool(this, k);
-        foreach (var k in new[] { ToolKind.Arrow, ToolKind.Line, ToolKind.Rectangle, ToolKind.Ellipse, ToolKind.Redact }) _tools[k] = new ShapeTool(this, k);
+        foreach (var k in new[] { ToolKind.Arrow, ToolKind.Line, ToolKind.Rectangle, ToolKind.Ellipse, ToolKind.Redact, ToolKind.Spotlight }) _tools[k] = new ShapeTool(this, k);
+        _tools[ToolKind.Counter] = new CounterTool(this);
         _tools[ToolKind.Text] = new TextTool(this);
         _tools[ToolKind.Eraser] = new EraserTool(this);
         _tools[ToolKind.Crop] = new CropTool(this);
@@ -75,7 +78,11 @@ internal sealed partial class EditorCanvas : Grid
         PointerReleased += OnPointerReleased;
         PointerCaptureLost += (_, _) => EndPointer();
         PointerWheelChanged += OnPointerWheelChanged;
-        PointerExited += (_, _) => CursorMoved?.Invoke(null);
+        PointerExited += (_, _) =>
+        {
+            CursorMoved?.Invoke(null);
+            if (!_toolDown) _tool.OnPointerExited();
+        };
         DoubleTapped += (_, e) => _tool.OnDoubleClick(View.ToDocument(ToVector(e.GetPosition(this))));
         SizeChanged += (_, _) => OnLayoutChanged();
         Loaded += (_, _) =>
@@ -93,6 +100,13 @@ internal sealed partial class EditorCanvas : Grid
         Document.History.Changed += () =>
         {
             _selection.RemoveWhere(id => Document.State.Find(id) is null);
+            if (!ReferenceEquals(_baseSource, Document.BaseImage))
+            {
+                // Rotar o redimensionar cambia la imagen base (también al deshacer): se vuelve a encajar.
+                _ = BaseBitmap;
+                View.Fit(ContentRect);
+                OnViewChanged();
+            }
             Invalidate();
             DocumentChanged?.Invoke();
         };
@@ -109,7 +123,20 @@ internal sealed partial class EditorCanvas : Grid
 
     public ICanvasResourceCreator Device => _canvas;
 
-    public CanvasBitmap? BaseBitmap => _base;
+    /// <summary>Imagen base en la GPU; se regenera si el documento ha cambiado de imagen.</summary>
+    public CanvasBitmap? BaseBitmap
+    {
+        get
+        {
+            if (_base is not null && !ReferenceEquals(_baseSource, Document.BaseImage))
+            {
+                _base.Dispose();
+                _base = RenderDevice.ToCanvasBitmap(_canvas, Document.BaseImage);
+                _baseSource = Document.BaseImage;
+            }
+            return _base;
+        }
+    }
 
     public ToolKind CurrentTool => _tool.Kind;
 
@@ -459,6 +486,7 @@ internal sealed partial class EditorCanvas : Grid
         _base?.Dispose();
         _compositor?.Dispose();
         _base = RenderDevice.ToCanvasBitmap(sender, Document.BaseImage);
+        _baseSource = Document.BaseImage;
         _compositor = new RedactionCompositor(sender);
     }
 
@@ -476,11 +504,11 @@ internal sealed partial class EditorCanvas : Grid
 
     private void OnDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        if (_base is null) return;
+        if (BaseBitmap is not { } baseBitmap) return;
         long drawStart = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
-            DrawFrame(args, _base);
+            DrawFrame(args, baseBitmap);
         }
         finally
         {

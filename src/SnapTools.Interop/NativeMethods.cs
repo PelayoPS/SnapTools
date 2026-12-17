@@ -299,6 +299,25 @@ public static unsafe partial class User32
     [LibraryImport(Dll)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool ScreenToClient(nint hwnd, ref POINT pt);
+
+    [LibraryImport(Dll)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool TrackMouseEvent(TRACKMOUSEEVENT* tme);
+
+    [LibraryImport(Dll)]
+    public static partial int SetWindowRgn(nint hwnd, nint region, [MarshalAs(UnmanagedType.Bool)] bool redraw);
+
+    [LibraryImport(Dll)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetWindowPlacement(nint hwnd, WINDOWPLACEMENT* placement);
+
+    [LibraryImport(Dll)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetWindowPlacement(nint hwnd, WINDOWPLACEMENT* placement);
+
+    [LibraryImport(Dll)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool MoveWindow(nint hwnd, int x, int y, int width, int height, [MarshalAs(UnmanagedType.Bool)] bool repaint);
 }
 
 public static unsafe partial class Gdi32
@@ -380,6 +399,17 @@ public static unsafe partial class Gdi32
 
     [LibraryImport(Dll)]
     public static partial int GetDIBits(nint hdc, nint bitmap, uint start, uint lines, void* bits, BITMAPINFO* bmi, uint usage);
+
+    [LibraryImport(Dll)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool RoundRect(nint hdc, int left, int top, int right, int bottom, int width, int height);
+
+    [LibraryImport(Dll)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool Ellipse(nint hdc, int left, int top, int right, int bottom);
+
+    [LibraryImport(Dll)]
+    public static partial nint CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
 }
 
 public static partial class Msimg32

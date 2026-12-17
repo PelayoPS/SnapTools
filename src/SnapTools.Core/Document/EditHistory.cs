@@ -94,6 +94,7 @@ public sealed class EditHistory(DocumentState initial)
     internal static long EstimateCost(DocumentState before, DocumentState after)
     {
         long cost = 64;
+        if (!ReferenceEquals(before.Image, after.Image)) cost += after.Image?.Data.Length ?? 0;
         var previous = new Dictionary<int, Annotation>(before.Objects.Count);
         foreach (var o in before.Objects) previous[o.Id] = o;
         foreach (var o in after.Objects)

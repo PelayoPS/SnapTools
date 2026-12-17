@@ -19,12 +19,15 @@ public sealed record Presentation(
 {
     public static readonly Presentation None = new(0, ArgbColor.Black, 0, false, ArgbColor.Black.WithAlpha(110), 16, new Vector2(0, 6));
 
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool IsNone => BorderWidth <= 0 && CornerRadius <= 0 && !Shadow;
 
     /// <summary>Radio exterior (incluye el borde).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public float OuterRadius => CornerRadius <= 0 ? 0 : CornerRadius + BorderWidth;
 
     /// <summary>Espacio que ocupa la sombra alrededor de la forma, por lado.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public EdgeInsets ShadowExtent
     {
         get
@@ -40,6 +43,7 @@ public sealed record Presentation(
     }
 
     /// <summary>Margen total alrededor del contenido: borde + sombra.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public EdgeInsets Padding
     {
         get

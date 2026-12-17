@@ -3,19 +3,28 @@ using SnapTools.Core.Imaging;
 
 namespace SnapTools.Core.Document;
 
-/// <summary>Una captura abierta en el editor: imagen base (nunca se modifica), metadatos e historial.</summary>
+/// <summary>
+/// Una captura abierta en el editor: imagen original (nunca se modifica), metadatos e historial.
+/// La imagen actual es la del estado (rotada, redimensionada…) o, si no, la original.
+/// </summary>
 public sealed class EditorDocument
 {
     private int _nextId = 1;
 
-    public EditorDocument(PixelBuffer baseImage, CaptureInfo info)
+    public EditorDocument(PixelBuffer baseImage, CaptureInfo info, DocumentState? initialState = null)
     {
-        BaseImage = baseImage;
+        OriginalImage = baseImage;
         Info = info;
-        History = new EditHistory(DocumentState.Empty);
+        var state = initialState ?? DocumentState.Empty;
+        History = new EditHistory(state);
+        _nextId = state.Objects.Select(o => o.Id).DefaultIfEmpty(0).Max() + 1;
     }
 
-    public PixelBuffer BaseImage { get; }
+    /// <summary>Imagen con la que se abrió el documento.</summary>
+    public PixelBuffer OriginalImage { get; }
+
+    /// <summary>Imagen base actual (la del estado, si se ha rotado o redimensionado).</summary>
+    public PixelBuffer BaseImage => State.Image ?? OriginalImage;
 
     public CaptureInfo Info { get; }
 

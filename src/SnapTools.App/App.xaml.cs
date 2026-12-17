@@ -7,6 +7,8 @@ using Microsoft.UI.Dispatching;
 using SnapTools.Capture;
 using SnapTools.Core.Document;
 using SnapTools.Core.Localization;
+using SnapTools.Services.Export;
+using SnapTools.Services.History;
 using SnapTools.Services.Ipc;
 using SnapTools.Services.Settings;
 using Windows.Graphics;
@@ -59,9 +61,16 @@ public partial class App : Application
             return;
         }
 
+        if (_args[0] == "--history")
+        {
+            OpenHistory();
+            return;
+        }
+
         try
         {
-            await RunEditorAsync();
+            if (_args[0] == "--open" && _args.Length > 1) await OpenFileAsync(_args[1]);
+            else await RunEditorAsync();
         }
         catch (Exception ex)
         {
@@ -105,6 +114,80 @@ public partial class App : Application
         Log.Info($"Configuración abierta en {PerfTimer.FromTimestamp(Program.StartTimestamp).ElapsedMs:F0} ms");
     }
 
+    private static Mutex? s_historyMutex;
+
+    /// <summary>Ventana del historial (QOL-06); una sola instancia, como la configuración.</summary>
+    private void OpenHistory()
+    {
+        var settings = new SettingsService(AppPaths.SettingsFile, _ => { }).Load();
+        Strings.SetLanguage(settings.Language);
+        s_historyMutex = new Mutex(initiallyOwned: true, @"Local\SnapTools.History", out bool created);
+        if (!created)
+        {
+            if (User32.FindWindowW(null, Strings.HistoryTitle) is var existing and not 0)
+            {
+                User32.ShowWindow(existing, 9 /* SW_RESTORE */);
+                User32.SetForegroundWindow(existing);
+            }
+            Exit();
+            return;
+        }
+        var window = new HistoryWindow(HistoryStore.Default, settings);
+        window.Closed += (_, _) =>
+        {
+            s_historyMutex.ReleaseMutex();
+            Exit();
+        };
+        var monitor = Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
+        window.Place(new RectInt32(monitor.WorkArea.X, monitor.WorkArea.Y, monitor.WorkArea.Width, monitor.WorkArea.Height), monitor.Scale);
+        window.Activate();
+        User32.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+        Log.Info($"Historial abierto en {PerfTimer.FromTimestamp(Program.StartTimestamp).ElapsedMs:F0} ms");
+    }
+
+    /// <summary>
+    /// Abre un archivo en el editor (QOL-10): proyecto .snapt (anotaciones editables), una captura
+    /// del historial (con sus metadatos) o cualquier imagen.
+    /// </summary>
+    private async Task OpenFileAsync(string path)
+    {
+        var timer = PerfTimer.Start();
+        EditorDocument document;
+        try
+        {
+            path = Path.GetFullPath(path);
+            if (ProjectFile.IsProject(path))
+            {
+                document = await Task.Run(() => ProjectFile.Load(path));
+            }
+            else
+            {
+                var image = await ImageDecoder.DecodeFileAsync(path);
+                document = new EditorDocument(image, HistoryInfo(path) ??
+                    new CaptureInfo(File.GetLastWriteTime(path), CaptureKind.File, WindowTitle: Path.GetFileNameWithoutExtension(path), SourceDpi: image.SourceDpi));
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("No se pudo abrir el archivo", ex);
+            Strings.SetLanguage(new SettingsService(AppPaths.SettingsFile, _ => { }).Load().Language);
+            User32.MessageBoxW(0, Strings.OpenFailed(ex.Message), "SnapTools", 0x10 /* MB_ICONERROR */);
+            Exit();
+            return;
+        }
+        Log.Info($"Archivo abierto ({document.BaseImage.Width}×{document.BaseImage.Height}) en {timer.ElapsedMs:F0} ms");
+        OpenWindow(document);
+    }
+
+    /// <summary>Si la imagen es del historial, recupera la app y el título de su JSON (para {app}, {titulo_ventana}).</summary>
+    private static CaptureInfo? HistoryInfo(string path)
+    {
+        var store = HistoryStore.Default;
+        if (!string.Equals(Path.GetDirectoryName(path), Path.GetFullPath(store.Folder), StringComparison.OrdinalIgnoreCase)) return null;
+        var id = Path.GetFileNameWithoutExtension(path);
+        return store.List().FirstOrDefault(e => e.Id == id)?.ToCaptureInfo();
+    }
+
     private async Task RunEditorAsync()
     {
         var pipe = GetArg("--pipe");
@@ -123,15 +206,15 @@ public partial class App : Application
             Exit(); // captura cancelada o residente cerrado
             return;
         }
-        OpenWindow(r.Image, r.Info);
+        OpenWindow(new EditorDocument(r.Image, r.Info));
     }
 
-    private void OpenWindow(PixelBuffer image, CaptureInfo info)
+    private void OpenWindow(EditorDocument document)
     {
         var timer = PerfTimer.Start();
         var host = new EditorHost(new SettingsService(AppPaths.SettingsFile, action => DispatcherQueue.GetForCurrentThread().TryEnqueue(() => action())));
         Strings.SetLanguage(host.Settings.Language);
-        var window = new EditorWindow(new EditorDocument(image, info), host);
+        var window = new EditorWindow(document, host);
         window.FirstDraw += () => Log.Info($"Editor: imagen visible {timer.ElapsedMs:F0} ms después de recibirla");
         window.Closed += (_, _) =>
         {

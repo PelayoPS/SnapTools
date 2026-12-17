@@ -17,6 +17,8 @@ public enum ToolKind
     Crop,
     Eyedropper,
     Redact,
+    Counter,
+    Spotlight,
 }
 
 /// <summary>Estilo recordado de una herramienta (UI-04). Cada herramienta usa solo los campos que le afectan.</summary>
@@ -38,6 +40,7 @@ public sealed class ToolStyleSettings
     public string TextOutlineColor { get; set; } = "#FFFFFF";
     public RedactionKind Redaction { get; set; } = RedactionKind.Pixelate;
     public float RedactionStrength { get; set; } = 12;
+    public ShapeKind SpotlightShape { get; set; } = ShapeKind.Rectangle;
 
     public ToolStyleSettings Clone() => (ToolStyleSettings)MemberwiseClone();
 
@@ -64,6 +67,8 @@ public sealed class ToolStyleSettings
         ToolKind.Rectangle or ToolKind.Ellipse => new() { Width = 4, FillColor = "#E81123" },
         ToolKind.Text => new() { Width = 1, FontSize = 24, Bold = true },
         ToolKind.Redact => new() { Color = "#000000" },
+        ToolKind.Counter => new() { Width = 16 },
+        ToolKind.Spotlight => new() { Opacity = SpotlightObject.DefaultDim },
         _ => new(),
     };
 }

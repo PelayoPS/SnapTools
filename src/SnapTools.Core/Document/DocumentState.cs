@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Numerics;
 using SnapTools.Core.Geometry;
+using SnapTools.Core.Imaging;
 
 namespace SnapTools.Core.Document;
 
@@ -12,6 +13,14 @@ namespace SnapTools.Core.Document;
 public sealed record DocumentState(ImmutableList<Annotation> Objects, PixelRect? Crop, Presentation Presentation)
 {
     public static readonly DocumentState Empty = new(ImmutableList<Annotation>.Empty, null, Presentation.None);
+
+    /// <summary>
+    /// Imagen base de este estado; null = la original del documento. Cambia al rotar, voltear o
+    /// redimensionar (EDT-02/03), así que también se deshace. Nunca se modifica: se sustituye.
+    /// </summary>
+    public PixelBuffer? Image { get; init; }
+
+    public DocumentState WithImage(PixelBuffer image) => this with { Image = image };
 
     /// <summary>True si algún objeto es una censura (exige el renderizado por capas).</summary>
     public bool HasRedactions => Objects.Any(o => o is RedactionObject);

@@ -9,7 +9,7 @@ namespace SnapTools.Services.Clipboard;
 /// Windows sintetiza CF_DIB/CF_BITMAP) y como "PNG" con renderizado diferido: el PNG solo se
 /// codifica si una app lo pide al pegar (WM_RENDERFORMAT), así copiar es instantáneo.
 /// </summary>
-public sealed unsafe class ClipboardService : NativeWindow
+public sealed unsafe partial class ClipboardService : NativeWindow
 {
     private const uint WM_RENDERFORMAT = 0x0305;
     private const uint WM_RENDERALLFORMATS = 0x0306;
@@ -66,6 +66,87 @@ public sealed unsafe class ClipboardService : NativeWindow
             User32.CloseClipboard();
         }
     }
+
+    /// <summary>Contenido de imagen del portapapeles (QOL-11): píxeles propios, bytes codificados o un archivo.</summary>
+    public sealed record ClipboardImage(PixelBuffer? Pixels, byte[]? Encoded, string? FilePath);
+
+    /// <summary>
+    /// Lee una imagen del portapapeles, por orden de preferencia: la que copiamos nosotros, "PNG"
+    /// (conserva la transparencia), DIBV5/DIB (convertidos a un BMP para decodificarlo con WIC) o
+    /// un archivo de imagen copiado en el Explorador. Null si no hay imagen.
+    /// </summary>
+    public ClipboardImage? GetImage()
+    {
+        if (!Open()) return null;
+        try
+        {
+            if (User32.GetClipboardOwner() == Handle && _pending is { } own) return new ClipboardImage(own, null, null);
+            if (User32.IsClipboardFormatAvailable(_pngFormat) && ReadGlobal(_pngFormat) is { } png) return new ClipboardImage(null, png, null);
+            foreach (var format in new[] { CF.DIBV5, CF.DIB })
+            {
+                if (User32.IsClipboardFormatAvailable(format) && ReadGlobal(format) is { } dib && DibToBmp(dib) is { } bmp)
+                {
+                    return new ClipboardImage(null, bmp, null);
+                }
+            }
+            if (User32.IsClipboardFormatAvailable(CF.HDROP))
+            {
+                var drop = User32.GetClipboardData(CF.HDROP);
+                if (drop != 0 && DragQueryFileW(drop, 0xFFFFFFFF, null, 0) > 0)
+                {
+                    var buffer = stackalloc char[1024];
+                    uint n = DragQueryFileW(drop, 0, buffer, 1024);
+                    if (n > 0) return new ClipboardImage(null, null, new string(buffer, 0, (int)n));
+                }
+            }
+            return null;
+        }
+        finally
+        {
+            User32.CloseClipboard();
+        }
+    }
+
+    private static byte[]? ReadGlobal(uint format)
+    {
+        var handle = User32.GetClipboardData(format);
+        if (handle == 0) return null;
+        var size = Kernel32.GlobalSize(handle);
+        var ptr = Kernel32.GlobalLock(handle);
+        if (ptr is null || size == 0) return null;
+        try
+        {
+            return new ReadOnlySpan<byte>(ptr, (int)Math.Min(size, int.MaxValue)).ToArray();
+        }
+        finally
+        {
+            Kernel32.GlobalUnlock(handle);
+        }
+    }
+
+    /// <summary>Antepone la cabecera de archivo BMP a un DIB empaquetado (cabecera + máscaras + paleta + píxeles).</summary>
+    internal static byte[]? DibToBmp(byte[] dib)
+    {
+        if (dib.Length < 40) return null;
+        uint headerSize = BitConverter.ToUInt32(dib, 0);
+        if (headerSize < 40 || headerSize > dib.Length) return null;
+        ushort bitCount = BitConverter.ToUInt16(dib, 14);
+        uint compression = BitConverter.ToUInt32(dib, 16);
+        uint colorsUsed = BitConverter.ToUInt32(dib, 32);
+        uint masks = headerSize == 40 && compression == BI_BITFIELDS ? 12u : 0u;
+        uint palette = colorsUsed != 0 ? colorsUsed * 4 : bitCount <= 8 ? (1u << bitCount) * 4 : 0;
+        uint offset = 14 + headerSize + masks + palette;
+        var bmp = new byte[14 + dib.Length];
+        bmp[0] = (byte)'B';
+        bmp[1] = (byte)'M';
+        BitConverter.TryWriteBytes(bmp.AsSpan(2), (uint)bmp.Length);
+        BitConverter.TryWriteBytes(bmp.AsSpan(10), offset);
+        dib.CopyTo(bmp, 14);
+        return bmp;
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("shell32.dll")]
+    private static partial uint DragQueryFileW(nint drop, uint index, char* file, uint size);
 
     /// <summary>Otra app puede tener el portapapeles abierto un instante: se reintenta.</summary>
     private bool Open()

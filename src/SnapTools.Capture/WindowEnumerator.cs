@@ -71,6 +71,42 @@ public static unsafe class WindowEnumerator
         return result;
     }
 
+    /// <summary>
+    /// Rectángulos de los controles Win32 (ventanas hijas visibles) de una ventana, para el imán
+    /// (OVL-05). Las apps modernas (WinUI, Chromium) no tienen hijas: ahí solo cuenta el marco.
+    /// </summary>
+    public static List<PixelRect> ChildRects(nint hwnd, int max = 2000)
+    {
+        var handles = new List<nint>(64);
+        var gc = GCHandle.Alloc(handles);
+        try
+        {
+            User32.EnumChildWindows(hwnd, &Callback, GCHandle.ToIntPtr(gc));
+        }
+        finally
+        {
+            gc.Free();
+        }
+        var result = new List<PixelRect>(Math.Min(handles.Count, max));
+        foreach (var child in handles)
+        {
+            if (result.Count >= max) break;
+            if (!User32.IsWindowVisible(child)) continue;
+            User32.GetWindowRect(child, out var r);
+            if (r.Width >= 4 && r.Height >= 4) result.Add(r.ToPixelRect());
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Lista de ventanas para capturarlas sin selección (CAP-07): con título, de otras apps,
+    /// incluidas las minimizadas y las tapadas por otras.
+    /// </summary>
+    public static List<WindowInfo> CapturableWindows() =>
+        Snapshot(includeMinimized: true)
+            .Where(w => !string.IsNullOrWhiteSpace(w.Title) && !IsDesktopBackground(w) && w.ClassName != "Shell_TrayWnd")
+            .ToList();
+
     /// <summary>Límites visibles sin la sombra/borde invisible de Windows 10/11.</summary>
     public static PixelRect GetVisibleBounds(nint hwnd)
     {

@@ -62,7 +62,11 @@ public enum ShapeKind { Rectangle, Ellipse }
 public enum FillMode { Outline, Fill, Both }
 
 /// <summary>Trazo de líneas, flechas, formas y lápiz.</summary>
-public sealed record StrokeStyle(ArgbColor Color, float Width, float Opacity = 1f, DashStyle Dash = DashStyle.Solid);
+public sealed record StrokeStyle(ArgbColor Color, float Width, float Opacity = 1f, DashStyle Dash = DashStyle.Solid)
+{
+    /// <summary>Mismo estilo con el grosor multiplicado (redimensionar la imagen).</summary>
+    public StrokeStyle Scaled(float scale) => scale == 1 ? this : this with { Width = Math.Clamp(Width * scale, 0.5f, 500) };
+}
 
 /// <summary>Estilo de un texto (DRW-06): fuente, tamaño, color, fondo y contorno.</summary>
 public sealed record TextStyle(

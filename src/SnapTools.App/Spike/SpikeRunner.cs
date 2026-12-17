@@ -171,7 +171,12 @@ internal sealed class SpikeEditorHost : IEditorHost
     public void SaveSettings() { }
     public bool CopyImage(PixelBuffer image) => true;
     public Task<string> QuickSaveAsync(PixelBuffer image, CaptureInfo info) => Task.FromResult("");
-    public Task<string?> SaveAsAsync(nint owner, PixelBuffer image, CaptureInfo info) => Task.FromResult<string?>(null);
+    public Task<string?> SaveAsAsync(nint owner, SnapTools.Core.Document.EditorDocument document, Func<PixelBuffer> render) => Task.FromResult<string?>(null);
+    public void OpenFileDialog(nint owner) { }
+    public void Pin(PixelBuffer image) { }
+    public Task<string> ExtractTextAsync(PixelBuffer image) => Task.FromResult("");
+    public void SaveRecovery(SnapTools.Core.Document.EditorDocument document) { }
+    public void ClearRecovery() { }
     public Task<string> CreateDragFileAsync(PixelBuffer image, CaptureInfo info) => Task.FromResult("");
     public void ShowInFolder(string path) { }
     public void OpenWith(nint owner, string path) { }

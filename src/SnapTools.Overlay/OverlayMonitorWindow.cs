@@ -28,7 +28,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
     private readonly DibBitmap _back;
     private readonly nint _srcDc, _dimDc, _backDc;
     private readonly nint _oldSrc, _oldDim, _oldBack;
-    private readonly nint _font, _accentBrush, _labelBrush, _whiteBrush, _gridPen;
+    private readonly nint _font, _iconFont, _accentBrush, _labelBrush, _whiteBrush, _gridPen, _hoverBrush;
     private bool _painted;
 
     public OverlayMonitorWindow(SelectionOverlay owner, MonitorCapture capture, Action onFirstPaint)
@@ -49,6 +49,9 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
 
         _font = Gdi32.CreateFontW(-(int)Math.Round(13 * Scale), 0, 0, 0, GDI.FW_SEMIBOLD, 0, 0, 0, 1, 0, 0,
             GDI.CLEARTYPE_QUALITY, 0, "Segoe UI");
+        _iconFont = Gdi32.CreateFontW(-(int)Math.Round(16 * Scale), 0, 0, 0, GDI.FW_NORMAL, 0, 0, 0, 1, 0, 0,
+            GDI.CLEARTYPE_QUALITY, 0, "Segoe MDL2 Assets");
+        _hoverBrush = Gdi32.CreateSolidBrush(ColorRef.FromRgb(0x3D, 0x3D, 0x3D));
         _accentBrush = Gdi32.CreateSolidBrush(Accent);
         _labelBrush = Gdi32.CreateSolidBrush(LabelBg);
         _whiteBrush = Gdi32.CreateSolidBrush(White);
@@ -156,6 +159,10 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         // 3. Etiqueta W × H (OVL-01).
         if (_owner.HasSelection) DrawLabel(ToLocal(_owner.LabelRect()), $"{_owner.Selection.Width} × {_owner.Selection.Height}");
 
+        // 3b. Barra de acciones rápidas (OVL-07).
+        var bar = _owner.QuickBarRect();
+        if (!bar.IsEmpty && bar.IntersectsWith(Bounds)) DrawQuickBar(bar);
+
         // 4. Lupa (OVL-02/03), solo en el monitor del cursor.
         if (Bounds.Contains(_owner.Cursor)) DrawMagnifier();
 
@@ -211,6 +218,25 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         User32.DrawTextW(_backDc, text, text.Length, &textRc, flags);
     }
 
+    private void DrawQuickBar(PixelRect bar)
+    {
+        var local = ToLocal(bar);
+        var rc = RECT.From(local);
+        User32.FillRect(_backDc, &rc, _labelBrush);
+        User32.FrameRect(_backDc, &rc, _accentBrush);
+        int hover = _owner.QuickHover;
+        var oldFont = Gdi32.SelectObject(_backDc, _iconFont);
+        for (int i = 0; i < SelectionOverlay.QuickButtons.Length; i++)
+        {
+            var b = RECT.From(ToLocal(_owner.QuickButtonRect(i)));
+            if (i == hover) User32.FillRect(_backDc, &b, _hoverBrush);
+            var glyph = SelectionOverlay.QuickButtons[i].Glyph;
+            User32.DrawTextW(_backDc, glyph, glyph.Length, &b, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE | GDI.DT_NOPREFIX);
+        }
+        Gdi32.SelectObject(_backDc, oldFont);
+        if (hover >= 0) DrawLabel(ToLocal(_owner.QuickTipRect()), SelectionOverlay.QuickButtons[hover].Tip(), centered: true);
+    }
+
     private void DrawMagnifier()
     {
         var rect = _owner.MagnifierRect();
@@ -255,9 +281,13 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         uint bgra = _owner.Snapshot.PixelAt(_owner.Cursor);
         string hex = $"#{(bgra >> 16) & 0xFF:X2}{(bgra >> 8) & 0xFF:X2}{bgra & 0xFF:X2}";
         var info = new PixelRect(box.X, zoom.Bottom, size, box.Height - size);
-        DrawLabel(info, $"{_owner.Cursor.X}, {_owner.Cursor.Y}   {hex}");
-        int sw = info.Height / 2;
-        var swatch = new RECT(info.Right - sw - (int)(8 * Scale), info.Y + sw / 2, info.Right - (int)(8 * Scale), info.Y + sw / 2 + sw);
+        var line1 = info with { Height = info.Height / 2 };
+        var line2 = new PixelRect(info.X, info.Y + line1.Height, info.Width, info.Height - line1.Height);
+        DrawLabel(line1, $"{_owner.Cursor.X}, {_owner.Cursor.Y}   {hex}");
+        DrawLabel(line2, $"RGB {(bgra >> 16) & 0xFF}, {(bgra >> 8) & 0xFF}, {bgra & 0xFF}   · C");
+        int sw = line1.Height * 2 / 3;
+        info = line1;
+        var swatch = new RECT(info.Right - sw - (int)(8 * Scale), info.Y + (info.Height - sw) / 2, info.Right - (int)(8 * Scale), info.Y + (info.Height - sw) / 2 + sw);
         var brush = Gdi32.CreateSolidBrush(ColorRef.FromRgb((byte)(bgra >> 16), (byte)(bgra >> 8), (byte)bgra));
         User32.FillRect(_backDc, &swatch, brush);
         User32.FrameRect(_backDc, &swatch, _whiteBrush);
@@ -272,7 +302,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         Gdi32.DeleteDC(_srcDc);
         Gdi32.DeleteDC(_dimDc);
         Gdi32.DeleteDC(_backDc);
-        foreach (var obj in new[] { _font, _accentBrush, _labelBrush, _whiteBrush, _gridPen }) Gdi32.DeleteObject(obj);
+        foreach (var obj in new[] { _font, _iconFont, _accentBrush, _labelBrush, _whiteBrush, _gridPen, _hoverBrush }) Gdi32.DeleteObject(obj);
         _dimmed.Dispose();
         _back.Dispose();
     }

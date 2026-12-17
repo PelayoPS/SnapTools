@@ -6,10 +6,31 @@ namespace SnapTools.Capture;
 
 /// <summary>
 /// Captura directa de una ventana con PrintWindow (PW_RENDERFULLCONTENT funciona con
-/// contenido acelerado por GPU). Fallback de WGC para ventanas tapadas (CAP-07, fase 4).
+/// contenido acelerado por GPU), aunque esté tapada por otras (CAP-07). Ni PrintWindow ni WGC
+/// obtienen imagen de una ventana minimizada: se restaura sin activarla, se captura y se vuelve a
+/// minimizar (ADR-017).
 /// </summary>
 public static class WindowCapturer
 {
+    public static async Task<PixelBuffer> CaptureWindowAsync(nint hwnd)
+    {
+        if (!User32.IsWindow(hwnd)) throw new InvalidOperationException("La ventana ya no existe.");
+        bool minimized = User32.IsIconic(hwnd);
+        if (minimized)
+        {
+            User32.ShowWindow(hwnd, SW.SHOWNOACTIVATE);
+            await Task.Delay(350); // la animación de restaurar y el primer repintado
+        }
+        try
+        {
+            return CaptureWithPrintWindow(hwnd);
+        }
+        finally
+        {
+            if (minimized) User32.ShowWindow(hwnd, SW.SHOWMINNOACTIVE);
+        }
+    }
+
     public static PixelBuffer CaptureWithPrintWindow(nint hwnd)
     {
         User32.GetWindowRect(hwnd, out var windowRect);

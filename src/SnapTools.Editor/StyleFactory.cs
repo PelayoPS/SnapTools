@@ -20,6 +20,15 @@ internal static class StyleFactory
     public static RedactionObject Redaction(int id, RectF rect, ToolStyleSettings s) =>
         new(id, rect, s.Redaction, s.RedactionStrength, ArgbColor.Parse(s.Color, ArgbColor.Black));
 
+    public static CounterObject Counter(int id, System.Numerics.Vector2 center, int number, ToolStyleSettings s) =>
+        new(id, center, number, Math.Clamp(s.Width, CounterObject.MinRadius, CounterObject.MaxRadius), s.Color(), ContrastText(s.Color()));
+
+    public static SpotlightObject Spotlight(int id, RectF rect, ToolStyleSettings s) => new(id, rect, s.SpotlightShape, s.Opacity);
+
+    /// <summary>Blanco o negro, el que más contraste haga con el fondo.</summary>
+    public static ArgbColor ContrastText(ArgbColor bg) =>
+        0.299 * bg.R + 0.587 * bg.G + 0.114 * bg.B > 160 ? ArgbColor.Black : ArgbColor.White;
+
     public static TextStyle Text(ToolStyleSettings s) => new(
         s.FontFamily,
         s.FontSize,
@@ -48,6 +57,9 @@ internal static class StyleFactory
         TextObject t when tool is ToolKind.Text or ToolKind.Select => t with { Style = Text(s) },
         RedactionObject r when tool is ToolKind.Redact or ToolKind.Select =>
             r with { Kind = s.Redaction, Strength = s.RedactionStrength, Color = ArgbColor.Parse(s.Color, ArgbColor.Black) },
+        CounterObject c when tool is ToolKind.Counter or ToolKind.Select =>
+            c with { Radius = Math.Clamp(s.Width, CounterObject.MinRadius, CounterObject.MaxRadius), Fill = s.Color(), TextColor = ContrastText(s.Color()) },
+        SpotlightObject sp when tool is ToolKind.Spotlight or ToolKind.Select => sp with { Shape = s.SpotlightShape, Dim = s.Opacity },
         _ => null,
     };
 
@@ -73,6 +85,8 @@ internal static class StyleFactory
         ShapeObject => ToolKind.Rectangle,
         TextObject => ToolKind.Text,
         RedactionObject => ToolKind.Redact,
+        CounterObject => ToolKind.Counter,
+        SpotlightObject => ToolKind.Spotlight,
         _ => ToolKind.Select,
     };
 
@@ -113,6 +127,14 @@ internal static class StyleFactory
                 s.Redaction = r.Kind;
                 s.RedactionStrength = r.Strength;
                 s.Color = r.Color.ToString();
+                break;
+            case CounterObject c:
+                s.Color = c.Fill.ToString();
+                s.Width = c.Radius;
+                break;
+            case SpotlightObject sp:
+                s.SpotlightShape = sp.Shape;
+                s.Opacity = sp.Dim;
                 break;
         }
         return s;

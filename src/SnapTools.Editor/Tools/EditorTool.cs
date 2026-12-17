@@ -48,6 +48,9 @@ internal abstract class EditorTool(EditorCanvas canvas, ToolKind kind)
 
     public virtual void OnDoubleClick(Vector2 p) { }
 
+    /// <summary>El cursor ha salido del lienzo (sin botón pulsado).</summary>
+    public virtual void OnPointerExited() { }
+
     public virtual bool OnKeyDown(VirtualKey key, Modifiers mods) => false;
 
     public virtual void OnViewChanged() { }

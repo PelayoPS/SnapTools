@@ -103,7 +103,7 @@ public static class ScreenCapturer
     /// Captura todos los monitores con BitBlt (ADR-004). <paramref name="captureBlt"/> incluye
     /// ventanas por capas antiguas pero puede ser más lento: se mide en el spike.
     /// </summary>
-    public static ScreenSnapshot CaptureAll(bool captureBlt = false, bool includeWindows = true)
+    public static ScreenSnapshot CaptureAll(bool captureBlt = false, bool includeWindows = true, bool includeCursor = false)
     {
         var timer = PerfTimer.Start();
         var monitors = Capture.Monitors.GetAll();
@@ -121,6 +121,7 @@ public static class ScreenCapturer
                 {
                     Gdi32.BitBlt(mem.Hdc, 0, 0, m.Bounds.Width, m.Bounds.Height, screenDc, m.Bounds.X, m.Bounds.Y,
                         GDI.SRCCOPY | (captureBlt ? GDI.CAPTUREBLT : 0));
+                    if (includeCursor) DrawCursor(mem.Hdc, m.Bounds);
                 }
                 captures.Add(new MonitorCapture(m, dib));
             }
@@ -134,5 +135,22 @@ public static class ScreenCapturer
         foreach (var c in captures) c.Bitmap.MakeOpaque();
         Log.Debug($"CaptureAll: {monitors.Count} monitores, ventanas {tWindows:F1} ms, total {timer.ElapsedMs:F1} ms");
         return new ScreenSnapshot(captures, windows);
+    }
+
+    /// <summary>Pinta el puntero del ratón en su posición (CAP-12); BitBlt no lo incluye.</summary>
+    private static unsafe void DrawCursor(nint hdc, PixelRect monitor)
+    {
+        var info = new CURSORINFO { cbSize = (uint)sizeof(CURSORINFO) };
+        if (!User32.GetCursorInfo(&info) || (info.flags & 1 /* CURSOR_SHOWING */) == 0 || info.hCursor == 0) return;
+        if (!monitor.Contains(new PixelPoint(info.ptScreenPos.X, info.ptScreenPos.Y))) return;
+        int hx = 0, hy = 0;
+        if (User32.GetIconInfo(info.hCursor, out var icon))
+        {
+            hx = icon.xHotspot;
+            hy = icon.yHotspot;
+            if (icon.hbmMask != 0) Gdi32.DeleteObject(icon.hbmMask);
+            if (icon.hbmColor != 0) Gdi32.DeleteObject(icon.hbmColor);
+        }
+        User32.DrawIconEx(hdc, info.ptScreenPos.X - hx - monitor.X, info.ptScreenPos.Y - hy - monitor.Y, info.hCursor, 0, 0, 0, 0, 3 /* DI_NORMAL */);
     }
 }

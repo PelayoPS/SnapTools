@@ -79,6 +79,28 @@ public sealed class AppSettings
     /// <summary>No volver a avisar de que Windows reserva Impr Pant para Recortes.</summary>
     public bool SuppressPrintScreenHint { get; set; }
 
+    /// <summary>Barra de acciones rápidas al terminar de seleccionar (OVL-07).</summary>
+    public bool ShowQuickBar { get; set; } = true;
+
+    /// <summary>Incluir el puntero del ratón en la captura (CAP-12).</summary>
+    public bool IncludeCursor { get; set; }
+
+    /// <summary>Imán a los bordes de ventanas y controles al seleccionar (OVL-05).</summary>
+    public bool SnapToEdges { get; set; } = true;
+
+    /// <summary>Sombra alrededor de las capturas de ventana (CAP-05).</summary>
+    public bool WindowShadow { get; set; }
+
+    /// <summary>Última región capturada, en coordenadas virtuales, para repetirla (CAP-09).</summary>
+    public int[]? LastRegion { get; set; }
+
+    /// <summary>Historial de capturas (QOL-06).</summary>
+    public bool HistoryEnabled { get; set; } = true;
+
+    public int HistoryMaxItems { get; set; } = 200;
+
+    public int HistoryMaxMegabytes { get; set; } = 500;
+
     public static Dictionary<HotkeyAction, List<string>> DefaultHotkeys() => new()
     {
         [HotkeyAction.CaptureRegion] = ["PrintScreen", "Ctrl+Shift+S"],
@@ -100,6 +122,9 @@ public sealed class AppSettings
             if (!Hotkeys.TryGetValue(action, out var list) || list is null) Hotkeys[action] = keys;
         }
         TimerSeconds = Math.Clamp(TimerSeconds, 1, 60);
+        HistoryMaxItems = Math.Clamp(HistoryMaxItems, 1, 10000);
+        HistoryMaxMegabytes = Math.Clamp(HistoryMaxMegabytes, 10, 100000);
+        if (LastRegion is not { Length: 4 } || LastRegion[2] <= 0 || LastRegion[3] <= 0) LastRegion = null;
         JpegQuality = Math.Clamp(JpegQuality, 1, 100);
         WebPQuality = Math.Clamp(WebPQuality, 1, 100);
         FileNameTemplate = string.IsNullOrWhiteSpace(FileNameTemplate) ? "SnapTools_{fecha}_{hora}" : FileNameTemplate;

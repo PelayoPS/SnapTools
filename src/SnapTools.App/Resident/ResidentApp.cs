@@ -1,9 +1,14 @@
+using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
+using SnapTools.Core.Document;
+using SnapTools.Core.Imaging;
 using SnapTools.Core.Input;
 using SnapTools.Core.Localization;
 using SnapTools.Core.Settings;
 using SnapTools.Interop;
+using SnapTools.Overlay;
 using SnapTools.Services.Clipboard;
+using SnapTools.Services.Export;
 using SnapTools.Services.Hotkeys;
 using SnapTools.Services.Ipc;
 using SnapTools.Services.Settings;
@@ -77,6 +82,9 @@ internal sealed class ResidentApp : IDisposable
         RegisterHotkeys(settings, notify: true);
 
         _instance.StartListening(args => _dispatcher.Post(() => HandleCommand(args, startup: false)));
+
+        // Recuperación tras un cierre inesperado del editor (NFR-08), cuando el escritorio ya está listo.
+        _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => _dispatcher.Post(OfferRecovery), TaskScheduler.Default);
     }
 
     // ---------------------------------------------------------------- Órdenes por línea de comandos
@@ -93,6 +101,15 @@ internal sealed class ResidentApp : IDisposable
             case "--show" when !startup:
                 _tray.ShowBalloon(Strings.AlreadyRunningTitle, Strings.AlreadyRunningText);
                 break;
+            case "--pin" when args.Length > 1:
+                PinFromFile(args[1]);
+                break;
+            case "--paste":
+                _ = EditFromClipboardAsync();
+                break;
+            case "--history":
+                OpenHistoryWindow();
+                break;
             case "--capture":
                 var kind = args.Length > 1 ? args[1] : "region";
                 CaptureCommand? cmd = kind switch
@@ -102,6 +119,8 @@ internal sealed class ResidentApp : IDisposable
                     "screen" => CaptureCommand.Screen,
                     "all" => CaptureCommand.AllScreens,
                     "timer" => CaptureCommand.Timer,
+                    "last" => CaptureCommand.RepeatRegion,
+                    "ocr" => CaptureCommand.Ocr,
                     _ => null,
                 };
                 if (cmd is { } c) StartCapture(c, PerfTimer.Start());
@@ -162,10 +181,9 @@ internal sealed class ResidentApp : IDisposable
             case HotkeyAction.CaptureScreen: StartCapture(CaptureCommand.Screen, trigger); break;
             case HotkeyAction.CaptureAllScreens: StartCapture(CaptureCommand.AllScreens, trigger); break;
             case HotkeyAction.CaptureWithTimer: StartCapture(CaptureCommand.Timer, trigger); break;
-            default:
-                // Repetir región, OCR e historial llegan en las fases 3 y 4.
-                Log.Info($"Atajo {action} aún no disponible en esta versión.");
-                break;
+            case HotkeyAction.RepeatLastRegion: StartCapture(CaptureCommand.RepeatRegion, trigger); break;
+            case HotkeyAction.Ocr: StartCapture(CaptureCommand.Ocr, trigger); break;
+            case HotkeyAction.OpenHistory: OpenHistoryWindow(); break;
         }
     }
 
@@ -220,6 +238,14 @@ internal sealed class ResidentApp : IDisposable
             new(WithKey(Strings.CaptureScreen, HotkeyAction.CaptureScreen), () => StartCapture(CaptureCommand.Screen, PerfTimer.Start()), !busy),
             new(WithKey(Strings.CaptureAllScreens, HotkeyAction.CaptureAllScreens), () => StartCapture(CaptureCommand.AllScreens, PerfTimer.Start()), !busy),
             new(WithKey(Strings.CaptureWithTimer(s.TimerSeconds), HotkeyAction.CaptureWithTimer), () => StartCapture(CaptureCommand.Timer, PerfTimer.Start()), !busy),
+            new(WithKey(Strings.RepeatLastRegion, HotkeyAction.RepeatLastRegion), () => StartCapture(CaptureCommand.RepeatRegion, PerfTimer.Start()), !busy && s.LastRegion is not null),
+            new(Strings.CaptureWindowList, Children: WindowListMenu(busy)),
+            new(WithKey(Strings.ExtractTextFromScreen, HotkeyAction.Ocr), () => StartCapture(CaptureCommand.Ocr, PerfTimer.Start()), !busy),
+            TrayMenuItem.Separator,
+            new(Strings.OpenImage, OpenImageDialog),
+            new(Strings.PasteFromClipboard, () => _ = EditFromClipboardAsync()),
+            new(WithKey(Strings.History, HotkeyAction.OpenHistory), OpenHistoryWindow),
+            .. PinWindow.Count > 0 ? [new TrayMenuItem(Strings.PinCloseAll, PinWindow.CloseAll)] : Array.Empty<TrayMenuItem>(),
             TrayMenuItem.Separator,
             new(Strings.AfterCapture, Children:
             [
@@ -244,19 +270,133 @@ internal sealed class ResidentApp : IDisposable
         return keys is { Count: > 0 } && Hotkey.TryParse(keys[0], out var hk) ? $"{text}\t{hk}" : text;
     }
 
-    private static void OpenSettingsWindow()
+    private static void OpenSettingsWindow() => StartUiProcess("--settings");
+
+    private static void OpenHistoryWindow() => StartUiProcess("--history");
+
+    /// <summary>Lanza un proceso de UI (configuración, historial, abrir archivo) y le cede el primer plano.</summary>
+    private static void StartUiProcess(params string[] args)
     {
         try
         {
             var psi = new System.Diagnostics.ProcessStartInfo(AppPaths.ExecutablePath) { UseShellExecute = false };
-            psi.ArgumentList.Add("--settings");
+            foreach (var a in args) psi.ArgumentList.Add(a);
             using var process = System.Diagnostics.Process.Start(psi);
             if (process is not null) User32.AllowSetForegroundWindow((uint)process.Id);
         }
         catch (Exception ex)
         {
-            Log.Error("No se pudo abrir la configuración", ex);
+            Log.Error($"No se pudo abrir {string.Join(' ', args)}", ex);
         }
+    }
+
+    /// <summary>Ventanas de otras apps (también minimizadas o tapadas) para capturarlas directamente (CAP-07).</summary>
+    private List<TrayMenuItem> WindowListMenu(bool busy)
+    {
+        var items = new List<TrayMenuItem>();
+        foreach (var w in WindowEnumerator.CapturableWindows().Take(30))
+        {
+            var title = w.Title.Length > 60 ? w.Title[..57] + "…" : w.Title;
+            if (w.IsMinimized) title += $" ({Strings.Minimized})";
+            var window = w;
+            items.Add(new TrayMenuItem(title.Replace("&", "&&"), () => _ = _capture.CaptureWindowAsync(window), !busy));
+        }
+        if (items.Count == 0) items.Add(new TrayMenuItem("—", null, Enabled: false));
+        return items;
+    }
+
+    // ---------------------------------------------------------------- Abrir, pegar, fijar (QOL-07, QOL-10, QOL-11)
+
+    private void OpenImageDialog()
+    {
+        var patterns = string.Join(';', ImageDecoder.Extensions.Append(ProjectFile.Extension).Select(e => "*" + e));
+        var folder = string.IsNullOrWhiteSpace(_settings.Current.SaveFolder) ? AppPaths.DefaultSaveFolder : _settings.Current.SaveFolder;
+        var path = ShellDialogs.OpenFile(0, Strings.OpenImageTitle, Directory.Exists(folder) ? folder : null,
+            [new ShellDialogs.FileFilter(Strings.ImagesAndProjects, patterns, ".png")]);
+        if (path is not null) StartUiProcess("--open", path);
+    }
+
+    private async Task EditFromClipboardAsync()
+    {
+        try
+        {
+            var content = _clipboard.GetImage();
+            PixelBuffer? image = content switch
+            {
+                { Pixels: { } px } => px,
+                { Encoded: { } bytes } => await ImageDecoder.DecodeAsync(bytes),
+                { FilePath: { } file } when ImageDecoder.IsSupported(file) || ProjectFile.IsProject(file) => null,
+                _ => null,
+            };
+            if (image is null && content?.FilePath is { } path && (ImageDecoder.IsSupported(path) || ProjectFile.IsProject(path)))
+            {
+                StartUiProcess("--open", path);
+                return;
+            }
+            if (image is null)
+            {
+                _tray.ShowBalloon(Strings.PasteFromClipboard, Strings.ClipboardEmpty);
+                return;
+            }
+            await _capture.OpenEditorAsync(image, new CaptureInfo(DateTime.Now, CaptureKind.Clipboard, SourceDpi: image.SourceDpi));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("No se pudo abrir la imagen del portapapeles", ex);
+            _tray.ShowBalloon(Strings.PasteFromClipboard, ex.Message, warning: true);
+        }
+    }
+
+    /// <summary>El editor pide fijar una imagen: llega como archivo temporal sin comprimir.</summary>
+    private void PinFromFile(string path)
+    {
+        try
+        {
+            var full = Path.GetFullPath(path);
+            // Solo se aceptan temporales propios: la pipe es del usuario, pero no se abre cualquier ruta.
+            if (!full.StartsWith(Path.GetFullPath(AppPaths.TempDirectory), StringComparison.OrdinalIgnoreCase)) return;
+            var image = RawImageFile.Read(full);
+            File.Delete(full);
+            _capture.Pin(image, null, new CaptureInfo(DateTime.Now, CaptureKind.File, SourceDpi: image.SourceDpi));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("No se pudo fijar la imagen", ex);
+        }
+    }
+
+    // ---------------------------------------------------------------- Recuperación (NFR-08)
+
+    private void OfferRecovery()
+    {
+        List<string> orphans;
+        try { orphans = RecoveryStore.FindOrphans(); }
+        catch (Exception ex)
+        {
+            Log.Warn($"Recuperación: no se pudo revisar la carpeta: {ex.Message}");
+            return;
+        }
+        if (orphans.Count == 0) return;
+        Log.Info($"Recuperación: {orphans.Count} edición(es) sin cerrar");
+        ActionToast.Show(Strings.RecoveryTitle, Strings.RecoveryFound(orphans.Count), null,
+        [
+            new(Strings.NotifyOpen, () =>
+            {
+                foreach (var file in orphans)
+                {
+                    try { StartUiProcess("--open", RecoveryStore.Claim(file)); }
+                    catch (Exception ex) { Log.Error("Recuperación: no se pudo abrir", ex); }
+                }
+            }, Primary: true),
+            new(Strings.HistoryDelete, () =>
+            {
+                foreach (var file in orphans)
+                {
+                    try { File.Delete(file); }
+                    catch (IOException) { }
+                }
+            }),
+        ], lifetimeMs: 0);
     }
 
     private void OpenCaptureFolder()
