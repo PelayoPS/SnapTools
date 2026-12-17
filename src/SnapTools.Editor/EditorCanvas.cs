@@ -178,9 +178,13 @@ internal sealed partial class EditorCanvas : Grid
     public void Commit(DocumentState next, string label, string? mergeKey = null) => Document.History.Apply(next, label, mergeKey);
 
     /// <summary>Termina lo que esté a medias (texto en edición) antes de copiar, guardar o cerrar.</summary>
-    public void FinishPendingEdit()
+    public void FinishPendingEdit() => _tool.CommitPending();
+
+    /// <summary>Imagen final (lo que se copia, guarda, arrastra o fija), tras confirmar la edición pendiente.</summary>
+    public PixelBuffer RenderOutput()
     {
-        if (_tool is TextTool text) text.CommitEdit();
+        FinishPendingEdit();
+        return DocumentRenderer.Render(Document, Device, BaseBitmap);
     }
 
     /// <summary>Edita un texto existente (doble clic con la herramienta de selección).</summary>
@@ -240,11 +244,13 @@ internal sealed partial class EditorCanvas : Grid
         ClearSelection();
     }
 
-    public RectF SelectionFrame()
+    public RectF SelectionFrame() => FrameOf(SelectedObjects());
+
+    private static RectF FrameOf(List<Annotation> objects)
     {
         var frame = RectF.Empty;
         bool first = true;
-        foreach (var o in SelectedObjects())
+        foreach (var o in objects)
         {
             frame = first ? o.Frame : frame.Union(o.Frame);
             first = false;
@@ -253,17 +259,19 @@ internal sealed partial class EditorCanvas : Grid
     }
 
     /// <summary>Tiradores de la selección en coordenadas de imagen: extremos para una línea, 8 para el resto.</summary>
-    public List<(Handle Kind, Vector2 Point)> SelectionHandles()
+    public List<(Handle Kind, Vector2 Point)> SelectionHandles() => HandlesOf(SelectedObjects());
+
+    private static List<(Handle Kind, Vector2 Point)> HandlesOf(List<Annotation> objects)
     {
-        var objects = SelectedObjects();
         if (objects.Count == 0) return [];
         if (objects is [LineObject line]) return [(Handle.Start, line.Start), (Handle.End, line.End)];
-        return FrameHandles(SelectionFrame());
+        return FrameHandles(FrameOf(objects));
     }
 
     public static List<(Handle Kind, Vector2 Point)> FrameHandles(RectF f)
     {
-        float cx = f.X + f.Width / 2, cy = f.Y + f.Height / 2;
+        var c = f.Center;
+        float cx = c.X, cy = c.Y;
         return
         [
             (Handle.TopLeft, new(f.Left, f.Top)), (Handle.Top, new(cx, f.Top)), (Handle.TopRight, new(f.Right, f.Top)),
@@ -575,8 +583,8 @@ internal sealed partial class EditorCanvas : Grid
             if (o is LineObject) continue;
             DrawScreenRect(ds, o.Frame, Accent, 1, dashed);
         }
-        if (objects.Count > 1) DrawScreenRect(ds, SelectionFrame(), Accent, 1, null);
-        foreach (var (_, point) in SelectionHandles()) DrawHandle(ds, View.ToScreen(point));
+        if (objects.Count > 1) DrawScreenRect(ds, FrameOf(objects), Accent, 1, null);
+        foreach (var (_, point) in HandlesOf(objects)) DrawHandle(ds, View.ToScreen(point));
     }
 
     public void DrawScreenRect(CanvasDrawingSession ds, RectF docRect, Color color, float width, Microsoft.Graphics.Canvas.Geometry.CanvasStrokeStyle? style)

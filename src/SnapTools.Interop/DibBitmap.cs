@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using SnapTools.Core.Geometry;
 using SnapTools.Core.Imaging;
@@ -58,7 +59,16 @@ public sealed unsafe class DibBitmap : IDisposable
     public void MakeOpaque()
     {
         var px = Pixels;
-        for (int i = 0; i < px.Length; i++) px[i] |= 0xFF000000;
+        int i = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            var alpha = new Vector<uint>(0xFF000000u);
+            for (; i <= px.Length - Vector<uint>.Count; i += Vector<uint>.Count)
+            {
+                (new Vector<uint>(px[i..]) | alpha).CopyTo(px[i..]);
+            }
+        }
+        for (; i < px.Length; i++) px[i] |= 0xFF000000;
     }
 
     /// <summary>Copia una región (en coordenadas del bitmap) a un <see cref="PixelBuffer"/>.</summary>

@@ -41,7 +41,7 @@ public static class EdgeSnapper
     public static (int Dx, int Dy) SnapMove(PixelRect moving, IEnumerable<PixelRect> rects, int threshold)
     {
         var list = rects as IReadOnlyCollection<PixelRect> ?? rects.ToList();
-        int cy = moving.Y + moving.Height / 2, cx = moving.X + moving.Width / 2;
+        var (cx, cy) = moving.Center;
         int dl = SnapX(moving.Left, cy, list, threshold) - moving.Left;
         int dr = SnapX(moving.Right, cy, list, threshold) - moving.Right;
         int dt = SnapY(cx, moving.Top, list, threshold) - moving.Top;

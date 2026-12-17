@@ -20,8 +20,6 @@ public sealed record DocumentState(ImmutableList<Annotation> Objects, PixelRect?
     /// </summary>
     public PixelBuffer? Image { get; init; }
 
-    public DocumentState WithImage(PixelBuffer image) => this with { Image = image };
-
     /// <summary>True si algún objeto es una censura (exige el renderizado por capas).</summary>
     public bool HasRedactions => Objects.Any(o => o is RedactionObject);
 

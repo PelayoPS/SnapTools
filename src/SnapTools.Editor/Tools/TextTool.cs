@@ -96,7 +96,7 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
     }
 
     /// <summary>Cambio de estilo desde la barra de propiedades mientras se escribe.</summary>
-    public void UpdateStyle(ToolStyleSettings style)
+    public override void OnStyleChanged(ToolStyleSettings style)
     {
         if (_box is null) return;
         _style = StyleFactory.Text(style);
@@ -142,7 +142,7 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
         if (_box is not null) ApplyStyleToBox();
     }
 
-    public override bool OnKeyDown(VirtualKey key, Modifiers mods) => false;
+    public override void CommitPending() => CommitEdit();
 
     private void ApplyStyleToBox()
     {

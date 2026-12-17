@@ -85,9 +85,6 @@ public static unsafe partial class User32
     public static partial nint MonitorFromPoint(POINT pt, uint flags);
 
     [LibraryImport(Dll)]
-    public static partial nint MonitorFromWindow(nint hwnd, uint flags);
-
-    [LibraryImport(Dll)]
     public static partial nint GetDC(nint hwnd);
 
     [LibraryImport(Dll)]
@@ -117,9 +114,6 @@ public static unsafe partial class User32
 
     [LibraryImport(Dll)]
     public static partial nint SetFocus(nint hwnd);
-
-    [LibraryImport(Dll)]
-    public static partial nint GetForegroundWindow();
 
     [LibraryImport(Dll)]
     public static partial nint SetCapture(nint hwnd);
@@ -186,12 +180,6 @@ public static unsafe partial class User32
     public static partial nint GetWindowLongPtrW(nint hwnd, int index);
 
     [LibraryImport(Dll)]
-    public static partial nint GetAncestor(nint hwnd, uint flags);
-
-    [LibraryImport(Dll)]
-    public static partial nint GetWindow(nint hwnd, uint cmd);
-
-    [LibraryImport(Dll)]
     public static partial uint GetWindowThreadProcessId(nint hwnd, out uint processId);
 
     [LibraryImport(Dll)]
@@ -225,9 +213,6 @@ public static unsafe partial class User32
     [LibraryImport(Dll)]
     public static partial short GetKeyState(int vk);
 
-    [LibraryImport(Dll)]
-    public static partial short GetAsyncKeyState(int vk);
-
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
     public static partial int MessageBoxW(nint hwnd, string text, string caption, uint type);
 
@@ -242,9 +227,6 @@ public static unsafe partial class User32
 
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
     public static partial uint RegisterWindowMessageW(string name);
-
-    [LibraryImport(Dll)]
-    public static partial uint GetDpiForWindow(nint hwnd);
 
     [LibraryImport(Dll, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -279,10 +261,6 @@ public static unsafe partial class User32
     public static partial uint RegisterClipboardFormatW(string name);
 
     [LibraryImport(Dll)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool DestroyIcon(nint icon);
-
-    [LibraryImport(Dll)]
     public static partial nint CreateIconIndirect(ICONINFO* info);
 
     [LibraryImport(Dll)]
@@ -290,30 +268,11 @@ public static unsafe partial class User32
     public static partial bool AllowSetForegroundWindow(uint processId);
 
     [LibraryImport(Dll)]
-    public static partial nint WindowFromPoint(POINT pt);
-
-    [LibraryImport(Dll)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool ClientToScreen(nint hwnd, ref POINT pt);
-
-    [LibraryImport(Dll)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool ScreenToClient(nint hwnd, ref POINT pt);
-
-    [LibraryImport(Dll)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool TrackMouseEvent(TRACKMOUSEEVENT* tme);
 
     [LibraryImport(Dll)]
     public static partial int SetWindowRgn(nint hwnd, nint region, [MarshalAs(UnmanagedType.Bool)] bool redraw);
-
-    [LibraryImport(Dll)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool GetWindowPlacement(nint hwnd, WINDOWPLACEMENT* placement);
-
-    [LibraryImport(Dll)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool SetWindowPlacement(nint hwnd, WINDOWPLACEMENT* placement);
 
     [LibraryImport(Dll)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -373,9 +332,6 @@ public static unsafe partial class Gdi32
     [LibraryImport(Dll)]
     public static partial uint SetTextColor(nint hdc, uint color);
 
-    [LibraryImport(Dll)]
-    public static partial uint SetBkColor(nint hdc, uint color);
-
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint CreateFontW(int height, int width, int escapement, int orientation, int weight,
         uint italic, uint underline, uint strikeOut, uint charSet, uint outPrecision, uint clipPrecision,
@@ -398,9 +354,6 @@ public static unsafe partial class Gdi32
     public static partial bool GdiFlush();
 
     [LibraryImport(Dll)]
-    public static partial int GetDIBits(nint hdc, nint bitmap, uint start, uint lines, void* bits, BITMAPINFO* bmi, uint usage);
-
-    [LibraryImport(Dll)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool RoundRect(nint hdc, int left, int top, int right, int bottom, int width, int height);
 
@@ -412,20 +365,10 @@ public static unsafe partial class Gdi32
     public static partial nint CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
 }
 
-public static partial class Msimg32
-{
-    [LibraryImport("msimg32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool AlphaBlend(nint dest, int x, int y, int w, int h, nint src, int sx, int sy, int sw, int sh, BLENDFUNCTION blend);
-}
-
 public static unsafe partial class Dwmapi
 {
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmGetWindowAttribute(nint hwnd, uint attribute, void* value, uint size);
-
-    [LibraryImport("dwmapi.dll")]
-    public static partial int DwmSetWindowAttribute(nint hwnd, uint attribute, void* value, uint size);
 }
 
 public static unsafe partial class Shell32
@@ -436,6 +379,9 @@ public static unsafe partial class Shell32
 
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint ShellExecuteW(nint hwnd, string? op, string file, string? parameters, string? dir, int show);
+
+    [LibraryImport("shell32.dll")]
+    public static partial uint DragQueryFileW(nint drop, uint index, char* file, uint size);
 }
 
 public static partial class Shcore

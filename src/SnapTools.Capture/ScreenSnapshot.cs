@@ -42,8 +42,15 @@ public sealed class ScreenSnapshot : IDisposable
         return null;
     }
 
-    public MonitorCapture MonitorAt(PixelPoint p) =>
-        Monitors.FirstOrDefault(m => m.Monitor.Bounds.Contains(p)) ?? Monitors[0];
+    // Se llama decenas de veces por cada movimiento del ratón en el overlay: bucle sin asignaciones.
+    public MonitorCapture MonitorAt(PixelPoint p)
+    {
+        for (int i = 0; i < Monitors.Count; i++)
+        {
+            if (Monitors[i].Monitor.Bounds.Contains(p)) return Monitors[i];
+        }
+        return Monitors[0];
+    }
 
     /// <summary>Lee el color de un píxel del escritorio congelado (BGRA).</summary>
     public unsafe uint PixelAt(PixelPoint p)

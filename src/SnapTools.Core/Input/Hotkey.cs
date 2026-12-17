@@ -22,8 +22,6 @@ public readonly record struct Hotkey(KeyModifiers Modifiers, int Key)
     private static readonly Dictionary<int, string> s_names = BuildNames();
     private static readonly Dictionary<string, int> s_keys = BuildKeys();
 
-    public bool IsValid => Key != 0;
-
     public static Hotkey Parse(string text) =>
         TryParse(text, out var hk) ? hk : throw new FormatException($"Atajo no válido: '{text}'");
 

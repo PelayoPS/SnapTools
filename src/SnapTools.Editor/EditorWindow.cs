@@ -242,7 +242,7 @@ public sealed partial class EditorWindow : Window
             _recoveryTimer.Stop();
             _recoveryTimer.Start();
         };
-        _canvas.ViewChanged += UpdateCommands;
+        _canvas.ViewChanged += UpdateZoomLabel; // el resto de UpdateCommands solo cambia con el documento
         _canvas.CursorMoved += p => _cursorText.Text = p is { } v ? $"{(int)MathF.Floor(v.X)}, {(int)MathF.Floor(v.Y)}" : "";
         _canvas.ColorPicked += OnColorPicked;
         _canvas.FirstDraw += () => FirstDraw?.Invoke();
@@ -291,11 +291,10 @@ public sealed partial class EditorWindow : Window
 
     private void Copy()
     {
-        _canvas.FinishPendingEdit();
         try
         {
             var timer = PerfTimer.Start();
-            var image = DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap);
+            var image = _canvas.RenderOutput();
             bool ok = _host.CopyImage(image);
             Log.Info($"Editor: copiado {image.Width}×{image.Height} en {timer.ElapsedMs:F0} ms");
             ShowStatus(ok ? Strings.CopiedToClipboard : Strings.CopyFailed);
@@ -309,10 +308,9 @@ public sealed partial class EditorWindow : Window
 
     private async Task SaveAsync()
     {
-        _canvas.FinishPendingEdit();
         try
         {
-            var image = DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap);
+            var image = _canvas.RenderOutput();
             var path = await _host.QuickSaveAsync(image, _document.Info);
             OnSaved(path);
         }
@@ -328,7 +326,7 @@ public sealed partial class EditorWindow : Window
         _canvas.FinishPendingEdit();
         try
         {
-            var path = await _host.SaveAsAsync(Hwnd, _document, () => DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap));
+            var path = await _host.SaveAsAsync(Hwnd, _document, _canvas.RenderOutput);
             if (path is not null) OnSaved(path);
         }
         catch (Exception ex)
@@ -373,8 +371,7 @@ public sealed partial class EditorWindow : Window
             var deferral = e.GetDeferral();
             try
             {
-                _canvas.FinishPendingEdit();
-                var image = DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap);
+                var image = _canvas.RenderOutput();
                 var path = await _host.CreateDragFileAsync(image, _document.Info);
                 var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
                 e.Data.RequestedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
@@ -400,7 +397,7 @@ public sealed partial class EditorWindow : Window
     {
         _canvas.FinishPendingEdit();
         var tool = _canvas.CurrentTool;
-        if (tool is not (ToolKind.Eyedropper or ToolKind.Crop or ToolKind.Eraser)) _host.Settings.Editor.LastTool = tool;
+        if (tool.IsRememberable()) _host.Settings.Editor.LastTool = tool;
         try { _host.SaveSettings(); }
         catch (Exception ex) { Log.Warn($"No se pudieron guardar los ajustes del editor: {ex.Message}"); }
     }
@@ -508,12 +505,14 @@ public sealed partial class EditorWindow : Window
     {
         _undo.IsEnabled = _document.History.CanUndo;
         _redo.IsEnabled = _document.History.CanRedo;
-        _zoomLabel.Content = $"{_canvas.View.Zoom * 100:0} %";
+        UpdateZoomLabel();
         var output = _document.PresentedBounds;
         _sizeText.Text = $"{output.Width} × {output.Height} px";
         Title = $"{Strings.EditorTitle} · {_document.BaseImage.Width} × {_document.BaseImage.Height}";
         _frameButton.IsChecked = !_document.State.Presentation.IsNone;
     }
+
+    private void UpdateZoomLabel() => _zoomLabel.Content = $"{_canvas.View.Zoom * 100:0} %";
 
     private void ShowStatus(string text)
     {
@@ -588,7 +587,7 @@ public sealed partial class EditorWindow : Window
             .OfType<Annotation>()
             .ToList();
         if (updated.Count > 0) _canvas.Commit(_document.State.ReplaceAll(updated), "Estilo", "style:" + property);
-        if (_canvas.Tool is Tools.TextTool text) text.UpdateStyle(ctx.Style);
+        _canvas.Tool.OnStyleChanged(ctx.Style);
     }
 
     private void RebuildProperties()
@@ -1031,10 +1030,9 @@ public sealed partial class EditorWindow : Window
 
     private void Pin()
     {
-        _canvas.FinishPendingEdit();
         try
         {
-            _host.Pin(DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap));
+            _host.Pin(_canvas.RenderOutput());
         }
         catch (Exception ex)
         {
@@ -1044,10 +1042,9 @@ public sealed partial class EditorWindow : Window
 
     private async Task ExtractTextAsync()
     {
-        _canvas.FinishPendingEdit();
         try
         {
-            var image = DocumentRenderer.Render(_document, _canvas.Device, _canvas.BaseBitmap);
+            var image = _canvas.RenderOutput();
             ShowStatus(await _host.ExtractTextAsync(image));
         }
         catch (Exception ex)

@@ -151,8 +151,7 @@ internal sealed class ButtonStrip
     {
         for (int i = 0; i < _rects.Length; i++)
         {
-            var r = _rects[i];
-            if (x >= r.Left && x < r.Right && y >= r.Top && y < r.Bottom) return i;
+            if (_rects[i].Contains(x, y)) return i;
         }
         return -1;
     }
@@ -164,6 +163,4 @@ internal sealed class ButtonStrip
         Hover = index;
         return true;
     }
-
-    public RECT RectOf(int index) => _rects[index];
 }

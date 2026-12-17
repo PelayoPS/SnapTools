@@ -238,7 +238,7 @@ internal sealed partial class RgbPicker : StackPanel
             _sliders[0].Value = color.R;
             _sliders[1].Value = color.G;
             _sliders[2].Value = color.B;
-            if (updateHex) _hex.Text = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+            if (updateHex) _hex.Text = color.WithAlpha(255).ToString();
             _preview.Background = new SolidColorBrush(AnnotationRenderer.ToColor(color));
         }
         finally

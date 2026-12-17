@@ -66,19 +66,12 @@ public static class ImageDecoder
         {
             if (bgra[i] != 0) { allZero = false; break; }
         }
-        for (int i = 0; i < bgra.Length; i += 4)
+        if (!allZero)
         {
-            if (allZero)
-            {
-                bgra[i + 3] = 255;
-                continue;
-            }
-            int a = bgra[i + 3];
-            if (a == 255) continue;
-            bgra[i] = (byte)((bgra[i] * a + 127) / 255);
-            bgra[i + 1] = (byte)((bgra[i + 1] * a + 127) / 255);
-            bgra[i + 2] = (byte)((bgra[i + 2] * a + 127) / 255);
+            WebPCodec.Premultiply(bgra);
+            return;
         }
+        for (int i = 3; i < bgra.Length; i += 4) bgra[i] = 255;
     }
 
     private static bool IsWebP(ReadOnlySpan<byte> b) =>

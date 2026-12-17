@@ -33,8 +33,6 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, e) => Log.Error("Excepción de tarea no observada", e.Exception);
     }
 
-    public static string DataDirectory => AppPaths.LocalDirectory;
-
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         Log.Initialize(AppPaths.LogDirectory);
@@ -90,7 +88,7 @@ public partial class App : Application
             Strings.SetLanguage(new SettingsService(AppPaths.SettingsFile, _ => { }).Load().Language);
             if (User32.FindWindowW(null, Strings.SettingsTitle) is var existing and not 0)
             {
-                User32.ShowWindow(existing, 9 /* SW_RESTORE */);
+                User32.ShowWindow(existing, SW.RESTORE);
                 User32.SetForegroundWindow(existing);
             }
             Exit();
@@ -126,7 +124,7 @@ public partial class App : Application
         {
             if (User32.FindWindowW(null, Strings.HistoryTitle) is var existing and not 0)
             {
-                User32.ShowWindow(existing, 9 /* SW_RESTORE */);
+                User32.ShowWindow(existing, SW.RESTORE);
                 User32.SetForegroundWindow(existing);
             }
             Exit();

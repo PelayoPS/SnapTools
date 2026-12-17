@@ -47,7 +47,6 @@ public static partial class Strings
     public static string QuickOcr => T("Extract text (T)", "Extraer texto (T)");
     public static string QuickPin => T("Pin (P)", "Fijar (P)");
     public static string QuickCancel => T("Cancel (Esc)", "Cancelar (Esc)");
-    public static string HintElement => T("Tab: element", "Tab: elemento");
 
     // Notificación con acciones (QOL-05)
     public static string NotifyOpen => T("Open", "Abrir");
@@ -95,7 +94,6 @@ public static partial class Strings
     public static string RecoveryFound(int n) => T(
         n == 1 ? "An edit was not closed properly. Do you want to recover it?" : $"{n} edits were not closed properly. Do you want to recover them?",
         n == 1 ? "Una edición no se cerró correctamente. ¿Quieres recuperarla?" : $"{n} ediciones no se cerraron correctamente. ¿Quieres recuperarlas?");
-    public static string RecoveredTitle => T("Recovered", "Recuperada");
 
     // Configuración
     public static string SettingsHistory => T("History", "Historial");
@@ -106,5 +104,4 @@ public static partial class Strings
     public static string IncludeCursor => T("Include the mouse pointer", "Incluir el puntero del ratón");
     public static string SnapToEdges => T("Snap the selection to window edges (Alt disables)", "Ajustar la selección a los bordes de ventanas (Alt lo desactiva)");
     public static string WindowShadow => T("Add a shadow to window captures", "Añadir sombra a las capturas de ventana");
-    public static string NotifyActions => T("Notify with actions after copying or saving", "Avisar con acciones después de copiar o guardar");
 }

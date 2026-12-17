@@ -45,7 +45,7 @@ public sealed unsafe class PinWindow : NativeWindow
         _dib.MakeOpaque();
 
         var monitors = Monitors.GetAll();
-        var monitor = Monitors.FromPoint(monitors, screenRect is { } r ? new PixelPoint(r.X + r.Width / 2, r.Y + r.Height / 2) : Monitors.CursorPosition());
+        var monitor = Monitors.FromPoint(monitors, screenRect?.Center ?? Monitors.CursorPosition());
         _labelFont = GdiKit.Font(monitor.Scale, 12, bold: true);
         var wa = monitor.WorkArea;
         int w = image.Width, h = image.Height;

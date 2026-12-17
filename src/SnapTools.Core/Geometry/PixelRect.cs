@@ -14,6 +14,7 @@ public readonly record struct PixelRect(int X, int Y, int Width, int Height)
     public int Bottom => Y + Height;
     public bool IsEmpty => Width <= 0 || Height <= 0;
     public PixelPoint TopLeft => new(X, Y);
+    public PixelPoint Center => new(X + Width / 2, Y + Height / 2);
 
     public static PixelRect FromEdges(int left, int top, int right, int bottom) =>
         new(left, top, right - left, bottom - top);

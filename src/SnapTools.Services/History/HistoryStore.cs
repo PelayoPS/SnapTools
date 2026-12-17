@@ -82,8 +82,6 @@ public sealed class HistoryStore(string folder)
         foreach (var e in List()) Delete(e.Id);
     }
 
-    public long TotalBytes() => List().Sum(e => e.Bytes);
-
     /// <summary>Miniatura que cabe en <see cref="ThumbWidth"/>×<see cref="ThumbHeight"/> (nunca amplía).</summary>
     public static PixelBuffer Thumbnail(PixelBuffer image)
     {

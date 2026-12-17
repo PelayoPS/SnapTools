@@ -19,7 +19,7 @@ internal static class SpikeRunner
 {
     public static async Task RunAsync(string[] args)
     {
-        string outPath = GetArg(args, "--out") ?? Path.Combine(App.DataDirectory, "spike-results.md");
+        string outPath = GetArg(args, "--out") ?? Path.Combine(Services.Storage.AppPaths.LocalDirectory, "spike-results.md");
         var report = new StringBuilder();
         report.AppendLine($"# Resultados del spike — {DateTime.Now:yyyy-MM-dd HH:mm}");
         report.AppendLine();

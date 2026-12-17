@@ -347,7 +347,7 @@ public sealed class SelectionOverlay : IDisposable
         if (h is Handle.TopRight or Handle.Right or Handle.BottomRight) rr += dx;
         if (h is Handle.TopLeft or Handle.Top or Handle.TopRight) t += dy;
         if (h is Handle.BottomLeft or Handle.Bottom or Handle.BottomRight) b += dy;
-        var result = PixelRect.FromEdges(Math.Min(l, rr), Math.Min(t, b), Math.Max(l, rr), Math.Max(t, b));
+        var result = PixelRect.FromPoints(new(l, t), new(rr, b));
         return result with { Width = Math.Max(1, result.Width), Height = Math.Max(1, result.Height) };
     }
 
@@ -387,7 +387,8 @@ public sealed class SelectionOverlay : IDisposable
     private PixelRect SnapEdges(PixelRect r, Handle h)
     {
         var rects = SnapRects().ToList();
-        int t = SnapThreshold, cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+        int t = SnapThreshold;
+        var (cx, cy) = r.Center;
         int l = r.Left, top = r.Top, right = r.Right, b = r.Bottom;
         if (h is Handle.TopLeft or Handle.Left or Handle.BottomLeft) l = EdgeSnapper.SnapX(l, cy, rects, t);
         if (h is Handle.TopRight or Handle.Right or Handle.BottomRight) right = EdgeSnapper.SnapX(right, cy, rects, t);
@@ -468,10 +469,11 @@ public sealed class SelectionOverlay : IDisposable
         return new PixelRect(x, y, w, h);
     }
 
-    internal PixelRect QuickButtonRect(int index)
+    internal PixelRect QuickButtonRect(int index) => QuickButtonRect(QuickBarRect(), QuickButtonSize(), index);
+
+    private static PixelRect QuickButtonRect(PixelRect bar, int size, int index)
     {
-        var bar = QuickBarRect();
-        int pad = (bar.Height - QuickButtonSize()) / 2, size = QuickButtonSize();
+        int pad = (bar.Height - size) / 2;
         return new PixelRect(bar.X + pad + index * size, bar.Y + pad, size, size);
     }
 
@@ -479,9 +481,10 @@ public sealed class SelectionOverlay : IDisposable
     {
         var bar = QuickBarRect();
         if (bar.IsEmpty || !bar.Contains(p)) return -1;
+        int size = QuickButtonSize();
         for (int i = 0; i < QuickButtons.Length; i++)
         {
-            if (QuickButtonRect(i).Contains(p)) return i;
+            if (QuickButtonRect(bar, size, i).Contains(p)) return i;
         }
         return -1;
     }

@@ -24,9 +24,6 @@ public static partial class WebPCodec
     private static unsafe partial void WebPFree(void* ptr);
 
     [LibraryImport(Lib)]
-    private static unsafe partial int WebPGetInfo(byte* data, nuint size, int* width, int* height);
-
-    [LibraryImport(Lib)]
     private static unsafe partial byte* WebPDecodeBGRA(byte* data, nuint size, int* width, int* height);
 
     /// <summary>Versión de libwebp, p. ej. "1.6.0"; null si la DLL no está disponible.</summary>
@@ -106,7 +103,7 @@ public static partial class WebPCodec
         return data;
     }
 
-    private static void Premultiply(byte[] data)
+    internal static void Premultiply(byte[] data)
     {
         for (int i = 0; i < data.Length; i += 4)
         {

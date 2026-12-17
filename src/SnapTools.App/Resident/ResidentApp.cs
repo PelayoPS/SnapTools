@@ -310,7 +310,7 @@ internal sealed class ResidentApp : IDisposable
     private void OpenImageDialog()
     {
         var patterns = string.Join(';', ImageDecoder.Extensions.Append(ProjectFile.Extension).Select(e => "*" + e));
-        var folder = string.IsNullOrWhiteSpace(_settings.Current.SaveFolder) ? AppPaths.DefaultSaveFolder : _settings.Current.SaveFolder;
+        var folder = QuickSave.Folder(_settings.Current);
         var path = ShellDialogs.OpenFile(0, Strings.OpenImageTitle, Directory.Exists(folder) ? folder : null,
             [new ShellDialogs.FileFilter(Strings.ImagesAndProjects, patterns, ".png")]);
         if (path is not null) StartUiProcess("--open", path);
@@ -325,8 +325,7 @@ internal sealed class ResidentApp : IDisposable
             {
                 { Pixels: { } px } => px,
                 { Encoded: { } bytes } => await ImageDecoder.DecodeAsync(bytes),
-                { FilePath: { } file } when ImageDecoder.IsSupported(file) || ProjectFile.IsProject(file) => null,
-                _ => null,
+                _ => null, // una ruta de archivo se abre en el editor justo debajo
             };
             if (image is null && content?.FilePath is { } path && (ImageDecoder.IsSupported(path) || ProjectFile.IsProject(path)))
             {
@@ -401,7 +400,7 @@ internal sealed class ResidentApp : IDisposable
 
     private void OpenCaptureFolder()
     {
-        var folder = string.IsNullOrWhiteSpace(_settings.Current.SaveFolder) ? AppPaths.DefaultSaveFolder : _settings.Current.SaveFolder;
+        var folder = QuickSave.Folder(_settings.Current);
         Directory.CreateDirectory(folder);
         Shell32.ShellExecuteW(0, "open", folder, null, null, SW.SHOWNORMAL);
     }

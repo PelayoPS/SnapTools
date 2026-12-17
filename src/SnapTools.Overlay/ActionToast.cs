@@ -103,7 +103,7 @@ public sealed unsafe class ActionToast : NativeWindow
                     GdiKit.TrackLeave(Handle);
                 }
                 int x = LoWord(lParam), y = HiWord(lParam);
-                bool closeHover = Contains(_closeRect, x, y);
+                bool closeHover = _closeRect.Contains(x, y);
                 if (_buttons.SetHover(_buttons.HitTest(x, y)) | closeHover != _closeHover)
                 {
                     _closeHover = closeHover;
@@ -123,7 +123,7 @@ public sealed unsafe class ActionToast : NativeWindow
             {
                 handled = true;
                 int x = LoWord(lParam), y = HiWord(lParam);
-                if (Contains(_closeRect, x, y))
+                if (_closeRect.Contains(x, y))
                 {
                     Dispose();
                     return 0;
@@ -141,8 +141,6 @@ public sealed unsafe class ActionToast : NativeWindow
         }
         return 0;
     }
-
-    private static bool Contains(RECT r, int x, int y) => x >= r.Left && x < r.Right && y >= r.Top && y < r.Bottom;
 
     private void Paint(nint hdc, RECT rc)
     {

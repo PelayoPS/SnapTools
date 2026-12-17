@@ -21,6 +21,12 @@ public enum ToolKind
     Spotlight,
 }
 
+public static class ToolKindExtensions
+{
+    /// <summary>Las herramientas puntuales (cuentagotas, recorte, borrador) no se recuerdan como última herramienta.</summary>
+    public static bool IsRememberable(this ToolKind tool) => tool is not (ToolKind.Eyedropper or ToolKind.Crop or ToolKind.Eraser);
+}
+
 /// <summary>Estilo recordado de una herramienta (UI-04). Cada herramienta usa solo los campos que le afectan.</summary>
 public sealed class ToolStyleSettings
 {
@@ -113,7 +119,7 @@ public sealed class EditorSettings
         foreach (var style in Tools.Values) style?.Normalize();
         RecentColors.RemoveAll(c => !ArgbColor.TryParse(c, out _));
         if (RecentColors.Count > MaxRecentColors) RecentColors.RemoveRange(MaxRecentColors, RecentColors.Count - MaxRecentColors);
-        if (LastTool is ToolKind.Eyedropper or ToolKind.Crop or ToolKind.Eraser) LastTool = ToolKind.Arrow;
+        if (!LastTool.IsRememberable()) LastTool = ToolKind.Arrow;
         return this;
     }
 }

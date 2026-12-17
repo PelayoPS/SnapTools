@@ -9,7 +9,7 @@ namespace SnapTools.Services.Clipboard;
 /// Windows sintetiza CF_DIB/CF_BITMAP) y como "PNG" con renderizado diferido: el PNG solo se
 /// codifica si una app lo pide al pegar (WM_RENDERFORMAT), así copiar es instantáneo.
 /// </summary>
-public sealed unsafe partial class ClipboardService : NativeWindow
+public sealed unsafe class ClipboardService : NativeWindow
 {
     private const uint WM_RENDERFORMAT = 0x0305;
     private const uint WM_RENDERALLFORMATS = 0x0306;
@@ -92,10 +92,10 @@ public sealed unsafe partial class ClipboardService : NativeWindow
             if (User32.IsClipboardFormatAvailable(CF.HDROP))
             {
                 var drop = User32.GetClipboardData(CF.HDROP);
-                if (drop != 0 && DragQueryFileW(drop, 0xFFFFFFFF, null, 0) > 0)
+                if (drop != 0 && Shell32.DragQueryFileW(drop, 0xFFFFFFFF, null, 0) > 0)
                 {
                     var buffer = stackalloc char[1024];
-                    uint n = DragQueryFileW(drop, 0, buffer, 1024);
+                    uint n = Shell32.DragQueryFileW(drop, 0, buffer, 1024);
                     if (n > 0) return new ClipboardImage(null, null, new string(buffer, 0, (int)n));
                 }
             }
@@ -144,9 +144,6 @@ public sealed unsafe partial class ClipboardService : NativeWindow
         dib.CopyTo(bmp, 14);
         return bmp;
     }
-
-    [System.Runtime.InteropServices.LibraryImport("shell32.dll")]
-    private static partial uint DragQueryFileW(nint drop, uint index, char* file, uint size);
 
     /// <summary>Otra app puede tener el portapapeles abierto un instante: se reintenta.</summary>
     private bool Open()

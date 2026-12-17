@@ -177,8 +177,6 @@ public static class GDI
     public const uint DT_SINGLELINE = 0x20;
     public const uint DT_NOPREFIX = 0x800;
     public const uint DT_CALCRECT = 0x400;
-    public const byte AC_SRC_OVER = 0;
-    public const byte AC_SRC_ALPHA = 1;
 }
 
 public static class WDA

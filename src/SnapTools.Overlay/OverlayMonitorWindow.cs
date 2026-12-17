@@ -1,4 +1,6 @@
+using System.Numerics;
 using SnapTools.Capture;
+using SnapTools.Core.Document;
 using SnapTools.Core.Geometry;
 using SnapTools.Interop;
 
@@ -13,13 +15,10 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
 {
     private const string ClassName = "SnapTools.Overlay";
     private const uint CS_DBLCLKS = 0x0008;
-    private const int HTCLIENT = 1;
     private const uint DT_END_ELLIPSIS = 0x8000;
 
-    private static readonly uint Accent = ColorRef.FromRgb(0x00, 0x78, 0xD4);
     private static readonly uint LabelBg = ColorRef.FromRgb(0x20, 0x20, 0x20);
     private static readonly uint White = ColorRef.FromRgb(0xFF, 0xFF, 0xFF);
-    private static readonly uint Grid = ColorRef.FromRgb(0x50, 0x50, 0x50);
 
     private readonly SelectionOverlay _owner;
     private readonly MonitorCapture _capture;
@@ -47,15 +46,13 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         _oldDim = Gdi32.SelectObject(_dimDc, _dimmed.HBitmap);
         _oldBack = Gdi32.SelectObject(_backDc, _back.HBitmap);
 
-        _font = Gdi32.CreateFontW(-(int)Math.Round(13 * Scale), 0, 0, 0, GDI.FW_SEMIBOLD, 0, 0, 0, 1, 0, 0,
-            GDI.CLEARTYPE_QUALITY, 0, "Segoe UI");
-        _iconFont = Gdi32.CreateFontW(-(int)Math.Round(16 * Scale), 0, 0, 0, GDI.FW_NORMAL, 0, 0, 0, 1, 0, 0,
-            GDI.CLEARTYPE_QUALITY, 0, "Segoe MDL2 Assets");
-        _hoverBrush = Gdi32.CreateSolidBrush(ColorRef.FromRgb(0x3D, 0x3D, 0x3D));
-        _accentBrush = Gdi32.CreateSolidBrush(Accent);
+        _font = GdiKit.Font(Scale, 13, bold: true);
+        _iconFont = GdiKit.Font(Scale, 16, face: "Segoe MDL2 Assets");
+        _hoverBrush = Gdi32.CreateSolidBrush(GdiKit.BackgroundHover);
+        _accentBrush = Gdi32.CreateSolidBrush(GdiKit.Accent);
         _labelBrush = Gdi32.CreateSolidBrush(LabelBg);
         _whiteBrush = Gdi32.CreateSolidBrush(White);
-        _gridPen = Gdi32.CreatePen(GDI.PS_SOLID, 1, Grid);
+        _gridPen = Gdi32.CreatePen(GDI.PS_SOLID, 1, GdiKit.Border);
         Gdi32.SelectObject(_backDc, _font);
         Gdi32.SetBkMode(_backDc, GDI.TRANSPARENT);
         Gdi32.SetTextColor(_backDc, White);
@@ -86,9 +83,18 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
     private static DibBitmap CreateDimmed(DibBitmap source)
     {
         var dim = DibBitmap.Create(source.Width, source.Height);
-        var src = source.Pixels;
-        var dst = dim.Pixels;
-        for (int i = 0; i < src.Length; i++) dst[i] = ((src[i] >> 1) & 0x007F7F7F) | 0xFF000000;
+        Span<uint> src = source.Pixels, dst = dim.Pixels;
+        int i = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            var mask = new Vector<uint>(0x007F7F7Fu);
+            var alpha = new Vector<uint>(0xFF000000u);
+            for (; i <= src.Length - Vector<uint>.Count; i += Vector<uint>.Count)
+            {
+                ((Vector.ShiftRightLogical(new Vector<uint>(src[i..]), 1) & mask) | alpha).CopyTo(dst[i..]);
+            }
+        }
+        for (; i < src.Length; i++) dst[i] = ((src[i] >> 1) & 0x007F7F7F) | 0xFF000000;
         return dim;
     }
 
@@ -124,7 +130,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
             case WM.CAPTURECHANGED:
                 _owner.OnCaptureLost();
                 return 0;
-            case WM.SETCURSOR when LoWord(lParam) == HTCLIENT:
+            case WM.SETCURSOR when LoWord(lParam) == HT.CLIENT:
                 User32.SetCursor(User32.LoadCursorW(0, _owner.CursorFor(_owner.Cursor)));
                 return 1;
         }
@@ -194,7 +200,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
     private void DrawHandles(PixelRect r)
     {
         int size = SelectionOverlay.HandleSize(Scale), half = size / 2;
-        int cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+        var (cx, cy) = r.Center;
         ReadOnlySpan<(int X, int Y)> points =
         [
             (r.Left, r.Top), (cx, r.Top), (r.Right - 1, r.Top), (r.Right - 1, cy),
@@ -278,17 +284,17 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         DrawFrame(zoom, Math.Max(1, (int)Math.Round(Scale)), _accentBrush);
 
         // Coordenadas virtuales y color HEX del píxel.
-        uint bgra = _owner.Snapshot.PixelAt(_owner.Cursor);
-        string hex = $"#{(bgra >> 16) & 0xFF:X2}{(bgra >> 8) & 0xFF:X2}{bgra & 0xFF:X2}";
+        var color = ArgbColor.FromBgra(_owner.Snapshot.PixelAt(_owner.Cursor)).WithAlpha(255);
+        string hex = color.ToString();
         var info = new PixelRect(box.X, zoom.Bottom, size, box.Height - size);
         var line1 = info with { Height = info.Height / 2 };
         var line2 = new PixelRect(info.X, info.Y + line1.Height, info.Width, info.Height - line1.Height);
         DrawLabel(line1, $"{_owner.Cursor.X}, {_owner.Cursor.Y}   {hex}");
-        DrawLabel(line2, $"RGB {(bgra >> 16) & 0xFF}, {(bgra >> 8) & 0xFF}, {bgra & 0xFF}   · C");
+        DrawLabel(line2, $"RGB {color.R}, {color.G}, {color.B}   · C");
         int sw = line1.Height * 2 / 3;
         info = line1;
         var swatch = new RECT(info.Right - sw - (int)(8 * Scale), info.Y + (info.Height - sw) / 2, info.Right - (int)(8 * Scale), info.Y + (info.Height - sw) / 2 + sw);
-        var brush = Gdi32.CreateSolidBrush(ColorRef.FromRgb((byte)(bgra >> 16), (byte)(bgra >> 8), (byte)bgra));
+        var brush = Gdi32.CreateSolidBrush(ColorRef.FromRgb(color.R, color.G, color.B));
         User32.FillRect(_backDc, &swatch, brush);
         User32.FrameRect(_backDc, &swatch, _whiteBrush);
         Gdi32.DeleteObject(brush);

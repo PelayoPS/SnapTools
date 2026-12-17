@@ -52,9 +52,7 @@ public static partial class Strings
         "Enter: confirmar · Ctrl+C: copiar · Flechas: mover (Mayús ×10) · Ctrl+flechas: tamaño · Clic derecho: deshacer");
 
     // Avisos
-    public static string CopiedTitle => T("Capture copied", "Captura copiada");
     public static string CopiedText(int w, int h) => T($"{w} × {h} px on the clipboard", $"{w} × {h} px en el portapapeles");
-    public static string SavedTitle => T("Capture saved", "Captura guardada");
     public static string HotkeyFailedTitle => T("Shortcut unavailable", "Atajo no disponible");
     public static string HotkeyFailedText(string keys) =>
         T($"{keys} is already used by another app.", $"{keys} ya lo usa otra aplicación.");
@@ -147,7 +145,6 @@ public static partial class Strings
     public static string Frame => T("Border and shadow", "Borde y sombra");
     public static string Border => T("Border", "Borde");
     public static string Corners => T("Rounded corners", "Esquinas redondeadas");
-    public static string Radius => T("Radius", "Radio");
     public static string Shadow => T("Shadow", "Sombra");
     public static string ShadowBlur => T("Blur", "Difuminado");
     public static string ShadowOffset => T("Offset", "Desplazamiento");
@@ -174,7 +171,6 @@ public static partial class Strings
     public static string LanguageSystem => T("System", "Sistema");
     public static string ShowNotificationsOption => T("Show notifications after copying or saving", "Mostrar notificaciones al copiar o guardar");
     public static string RecordHotkey => T("Press the key combination… (Esc cancels, Backspace clears)", "Pulsa la combinación… (Esc cancela, Retroceso borra)");
-    public static string NoHotkey => T("(none)", "(ninguno)");
     public static string AddHotkey => T("Add", "Añadir");
     public static string ResetDefaults => T("Restore defaults", "Restaurar valores por defecto");
     public static string HotkeyInUse(string action) => T($"Already used by \"{action}\"", $"Ya lo usa «{action}»");

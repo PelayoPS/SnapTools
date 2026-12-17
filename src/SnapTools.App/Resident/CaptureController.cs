@@ -1,5 +1,6 @@
 using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
+using SnapTools.Core.Document;
 using SnapTools.Core.Geometry;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Localization;
@@ -86,7 +87,7 @@ internal sealed class CaptureController(
         _overlay.Completed += OnOverlayCompleted;
         _overlay.ColorPicked += bgra =>
         {
-            var hex = $"#{(bgra >> 16) & 0xFF:X2}{(bgra >> 8) & 0xFF:X2}{bgra & 0xFF:X2}";
+            var hex = ArgbColor.FromBgra(bgra).WithAlpha(255).ToString();
             clipboard.SetText(hex);
             Log.Debug($"Color copiado: {hex}");
         };
@@ -117,11 +118,8 @@ internal sealed class CaptureController(
             }
 
             var image = snapshot.Extract(result.Region);
-            var center = new PixelPoint(result.Region.X + result.Region.Width / 2, result.Region.Y + result.Region.Height / 2);
-            var window = result.Window ?? snapshot.WindowAt(center);
             bool isWindow = result.Window is not null;
-            var info = new CaptureInfo(snapshot.Timestamp, isWindow ? CaptureKind.Window : CaptureKind.Region,
-                window is null ? null : WindowEnumerator.GetProcessName(window.ProcessId), window?.Title, image.SourceDpi);
+            var info = InfoFor(snapshot, result.Region, result.Window, isWindow ? CaptureKind.Window : CaptureKind.Region, image);
             snapshot.Dispose();
             snapshot = null!;
             if (!isWindow) RememberRegion(result.Region);
@@ -206,10 +204,16 @@ internal sealed class CaptureController(
             return;
         }
         var image = snapshot.Extract(region);
-        var window = snapshot.WindowAt(new PixelPoint(region.X + region.Width / 2, region.Y + region.Height / 2));
-        var info = new CaptureInfo(snapshot.Timestamp, CaptureKind.Region,
-            window is null ? null : WindowEnumerator.GetProcessName(window.ProcessId), window?.Title, image.SourceDpi);
+        var info = InfoFor(snapshot, region, window: null, CaptureKind.Region, image);
         _ = DeliverAndRecordAsync(image, info, settings.Current.AfterCapture);
+    }
+
+    /// <summary>Metadatos de una región: la ventana indicada o, si no hay, la que está bajo su centro.</summary>
+    private static CaptureInfo InfoFor(ScreenSnapshot snapshot, PixelRect region, WindowInfo? window, CaptureKind kind, PixelBuffer image)
+    {
+        window ??= snapshot.WindowAt(region.Center);
+        return new CaptureInfo(snapshot.Timestamp, kind,
+            window is null ? null : WindowEnumerator.GetProcessName(window.ProcessId), window?.Title, image.SourceDpi);
     }
 
     // ---------------------------------------------------------------- Ventana de la lista (CAP-07)

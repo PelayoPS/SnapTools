@@ -19,7 +19,6 @@ public sealed unsafe class TrayIcon : NativeWindow
 {
     private const uint CallbackMessage = WM.APP + 1;
     private const uint NOTIFYICON_VERSION_4 = 4;
-    private const uint WM_CONTEXTMENU = 0x007B;
     private const uint NIN_SELECT = WM.USER;
     private const uint NIN_KEYSELECT = WM.USER + 1;
     private const uint NIN_BALLOONUSERCLICK = WM.USER + 5;
@@ -45,18 +44,6 @@ public sealed unsafe class TrayIcon : NativeWindow
         CreateHandle("SnapTools.Tray", WS_EX.TOOLWINDOW, WS.POPUP, 0, 0, 0, 0);
         _taskbarCreated = User32.RegisterWindowMessageW("TaskbarCreated");
         Add();
-    }
-
-    public void SetTooltip(string tooltip)
-    {
-        _tooltip = tooltip;
-        if (_added) Notify(NIM.MODIFY);
-    }
-
-    public void SetIcon(nint icon)
-    {
-        _icon = icon;
-        if (_added) Notify(NIM.MODIFY);
     }
 
     /// <summary>Notificación del área de notificación (Windows la muestra como toast).</summary>
@@ -120,7 +107,7 @@ public sealed unsafe class TrayIcon : NativeWindow
                 case NIN_KEYSELECT:
                     Activated?.Invoke();
                     break;
-                case WM_CONTEXTMENU:
+                case WM.CONTEXTMENU:
                     ShowMenu(LoWord(wParam), HiWord(wParam));
                     break;
                 case NIN_BALLOONUSERCLICK:

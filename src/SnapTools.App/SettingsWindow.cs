@@ -113,7 +113,7 @@ public sealed class SettingsWindow : Window
 
         // ---------------------------------------------------------------- Guardado
         Section(Strings.SectionSaving);
-        var folder = new TextBox { Text = string.IsNullOrWhiteSpace(s.SaveFolder) ? AppPaths.DefaultSaveFolder : s.SaveFolder, Width = 300, IsReadOnly = true };
+        var folder = new TextBox { Text = SnapTools.Services.Export.QuickSave.Folder(s), Width = 300, IsReadOnly = true };
         var browse = new Button { Content = Strings.Browse };
         browse.Click += (_, _) =>
         {
