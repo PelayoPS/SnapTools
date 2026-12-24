@@ -10,9 +10,9 @@ using Windows.UI;
 namespace SnapTools.Editor.Tools;
 
 /// <summary>
-/// Seleccionar, mover, redimensionar y eliminar objetos (UI-02, T2.9). Mover y redimensionar se
+/// Seleccionar, mover, redimensionar y eliminar objetos. Mover y redimensionar se
 /// aplican en vivo al documento con una clave de fusión: todo el arrastre es un solo paso de deshacer.
-/// Con el teclado (NFR-09): Tab elige el objeto, las flechas lo mueven y Ctrl+flechas cambian su tamaño.
+/// Con el teclado: Tab elige el objeto, las flechas lo mueven y Ctrl+flechas cambian su tamaño.
 /// </summary>
 internal sealed class SelectTool(EditorCanvas canvas) : EditorTool(canvas, ToolKind.Select)
 {

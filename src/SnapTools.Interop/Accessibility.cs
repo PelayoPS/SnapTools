@@ -4,7 +4,7 @@ using SnapTools.Core.Diagnostics;
 namespace SnapTools.Interop;
 
 /// <summary>
-/// Accesibilidad de las ventanas pintadas a mano (NFR-09): mensajes para el lector de pantalla y
+/// Accesibilidad de las ventanas pintadas a mano: mensajes para el lector de pantalla y
 /// colores de contraste alto. El residente no carga WinUI, así que habla con Windows directamente.
 /// </summary>
 public static unsafe partial class Accessibility

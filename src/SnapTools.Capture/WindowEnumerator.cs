@@ -72,8 +72,8 @@ public static unsafe class WindowEnumerator
     }
 
     /// <summary>
-    /// Rectángulos de los controles Win32 (ventanas hijas visibles) de una ventana, para el imán
-    /// (OVL-05). Las apps modernas (WinUI, Chromium) no tienen hijas: ahí solo cuenta el marco.
+    /// Rectángulos de los controles Win32 (ventanas hijas visibles) de una ventana, para el imán.
+    /// Las apps modernas (WinUI, Chromium) no tienen hijas: ahí solo cuenta el marco.
     /// </summary>
     public static List<PixelRect> ChildRects(nint hwnd, int max = 2000)
     {
@@ -99,7 +99,7 @@ public static unsafe class WindowEnumerator
     }
 
     /// <summary>
-    /// Lista de ventanas para capturarlas sin selección (CAP-07): con título, de otras apps,
+    /// Lista de ventanas para capturarlas sin selección: con título, de otras apps,
     /// incluidas las minimizadas y las tapadas por otras.
     /// </summary>
     public static List<WindowInfo> CapturableWindows() =>

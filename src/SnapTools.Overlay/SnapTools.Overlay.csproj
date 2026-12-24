@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Overlay de selección: ventanas Win32 por monitor pintadas con GDI (sin XAML, ADR-001/002). -->
+  <!-- Overlay de selección: ventanas Win32 por monitor pintadas con GDI (sin XAML). -->
   <PropertyGroup>
     <TargetFramework>$(WindowsTfm)</TargetFramework>
     <TargetPlatformMinVersion>$(WindowsMinVersion)</TargetPlatformMinVersion>

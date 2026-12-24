@@ -10,22 +10,22 @@ public enum OverlayAction
 {
     /// <summary>Enter, doble clic o clic en modo ventana: se aplica la acción post-captura configurada.</summary>
     Confirm,
-    /// <summary>Ctrl+C: copiar directamente al portapapeles (OVL-06).</summary>
+    /// <summary>Ctrl+C: copiar directamente al portapapeles.</summary>
     Copy,
     Cancel,
-    /// <summary>Barra rápida (OVL-07) o Ctrl+S: guardar en la carpeta.</summary>
+    /// <summary>Barra rápida o Ctrl+S: guardar en la carpeta.</summary>
     Save,
     /// <summary>Barra rápida: abrir el editor, sea cual sea la acción configurada.</summary>
     Edit,
-    /// <summary>Barra rápida o T: extraer el texto (QOL-08).</summary>
+    /// <summary>Barra rápida o T: extraer el texto.</summary>
     Ocr,
-    /// <summary>Barra rápida o P: fijar en pantalla (QOL-07).</summary>
+    /// <summary>Barra rápida o P: fijar en pantalla.</summary>
     Pin,
-    /// <summary>Barra de modos (OVL-09): esperar lo que dure el temporizador (CAP-08) y volver a abrir el overlay.</summary>
+    /// <summary>Barra de modos: esperar lo que dure el temporizador y volver a abrir el overlay.</summary>
     Timer,
 }
 
-/// <summary>Botones de la barra de modos (OVL-09). Los cinco primeros responden también a las teclas 1 a 5.</summary>
+/// <summary>Botones de la barra de modos. Los cinco primeros responden también a las teclas 1 a 5.</summary>
 internal enum ModeCommand { Region, Window, Screen, AllScreens, Timer, Cancel }
 
 /// <summary>Resultado del overlay.</summary>

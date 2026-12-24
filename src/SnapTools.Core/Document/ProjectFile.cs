@@ -21,7 +21,7 @@ public sealed record ProjectData(
     ImmutableList<Annotation> Objects);
 
 /// <summary>
-/// Proyecto editable <c>.snapt</c> (SAV-09): un zip con <c>document.json</c> (anotaciones, recorte,
+/// Proyecto editable <c>.snapt</c>: un zip con <c>document.json</c> (anotaciones, recorte,
 /// presentación y metadatos) e <c>image.bgra</c> (la imagen actual, BGRA premultiplicado sin pérdida).
 /// Al reabrirlo todas las anotaciones siguen siendo editables. No incluye el historial de deshacer.
 /// </summary>

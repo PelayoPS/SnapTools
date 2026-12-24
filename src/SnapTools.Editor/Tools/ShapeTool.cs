@@ -6,7 +6,7 @@ using Windows.System;
 namespace SnapTools.Editor.Tools;
 
 /// <summary>
-/// Flecha, línea, rectángulo, elipse (T2.6), censura (T3.2) y foco (T4.11): se dibujan arrastrando de esquina a esquina.
+/// Flecha, línea, rectángulo, elipse, censura y foco: se dibujan arrastrando de esquina a esquina.
 /// </summary>
 internal sealed class ShapeTool(EditorCanvas canvas, ToolKind kind) : EditorTool(canvas, kind)
 {
@@ -67,7 +67,7 @@ internal sealed class ShapeTool(EditorCanvas canvas, ToolKind kind) : EditorTool
         _ => "Elipse",
     };
 
-    /// <summary>Mayús: 45° para líneas (DRW-04), cuadrado/círculo para formas.</summary>
+    /// <summary>Mayús: 45° para líneas, cuadrado/círculo para formas.</summary>
     private Vector2 Constrain(Vector2 start, Vector2 end, bool shift)
     {
         if (!shift) return end;

@@ -8,7 +8,7 @@ using Windows.UI;
 namespace SnapTools.Editor.Tools;
 
 /// <summary>
-/// Borrador de objetos (DRW-12): elimina los objetos que toca. Un arrastre que borra varios
+/// Borrador de objetos: elimina los objetos que toca. Un arrastre que borra varios
 /// objetos es un solo paso de deshacer.
 /// </summary>
 internal sealed class EraserTool(EditorCanvas canvas) : EditorTool(canvas, ToolKind.Eraser)

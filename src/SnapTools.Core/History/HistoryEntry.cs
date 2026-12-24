@@ -5,7 +5,7 @@ using SnapTools.Core.Localization;
 
 namespace SnapTools.Core.History;
 
-/// <summary>Una captura del historial (QOL-06): metadatos del JSON que acompaña al PNG.</summary>
+/// <summary>Una captura del historial: metadatos del JSON que acompaña al PNG.</summary>
 public sealed record HistoryEntry(
     string Id,
     DateTime Timestamp,

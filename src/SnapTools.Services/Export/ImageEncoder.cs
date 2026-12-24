@@ -7,11 +7,11 @@ using Windows.Storage.Streams;
 namespace SnapTools.Services.Export;
 
 /// <summary>
-/// Exportación a archivo (SAV-04, SAV-10):
+/// Exportación a archivo:
 /// <list type="bullet">
-/// <item>PNG con el codificador propio (rápido, sin metadatos, píxel-exacto: NFR-11).</item>
+/// <item>PNG con el codificador propio (rápido, sin metadatos, píxel-exacto).</item>
 /// <item>JPG y BMP con WIC (Windows.Graphics.Imaging), compuestos sobre blanco porque no tienen alfa.</item>
-/// <item>WebP con libwebp (ADR-008).</item>
+/// <item>WebP con libwebp.</item>
 /// </list>
 /// Ningún formato escribe metadatos (EXIF, nombre de la app, fecha): la imagen sale limpia.
 /// Se escribe a un temporal y se renombra: nunca queda un archivo a medias.

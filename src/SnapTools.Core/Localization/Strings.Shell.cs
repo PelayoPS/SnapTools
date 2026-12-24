@@ -3,7 +3,7 @@ using SnapTools.Core.Settings;
 
 namespace SnapTools.Core.Localization;
 
-/// <summary>Textos de la Fase 5 (teclas, inicio con Windows, bienvenida, accesibilidad, mensajes de error).</summary>
+/// <summary>Textos del programa en sí (teclas, inicio con Windows, bienvenida, accesibilidad, mensajes de error).</summary>
 public static partial class Strings
 {
     // Nombres de las teclas al mostrar un atajo (en settings.json se guardan en inglés)
@@ -52,7 +52,7 @@ public static partial class Strings
     public static string RecoverEdits(int n) => T(n == 1 ? "Recover the unclosed edit" : $"Recover {n} unclosed edits",
         n == 1 ? "Recuperar la edición sin cerrar" : $"Recuperar {n} ediciones sin cerrar");
 
-    // Iniciar con Windows (QOL-12)
+    // Iniciar con Windows
     public static string StartWithWindows => T("Start with Windows", "Iniciar con Windows");
     public static string StartupDisabledByUser => T("It is turned off in Windows. Turn it on in Startup apps.",
         "Está desactivado en Windows. Actívalo en Aplicaciones de inicio.");
@@ -69,7 +69,7 @@ public static partial class Strings
     public static string PrivacySummary => T("SnapTools does not collect any data. It only goes online to look for new versions on GitHub, if you let it.",
         "SnapTools no recoge ningún dato. Solo se conecta a Internet para buscar versiones nuevas en GitHub, si se lo permites.");
 
-    // Versiones nuevas (QOL-17)
+    // Versiones nuevas
     public static string CheckForUpdates => T("Look for new versions once a week", "Buscar versiones nuevas una vez por semana");
     public static string UpdateSearch => T("Look for updates now", "Buscar ahora");
     public static string UpdateSearching => T("Looking…", "Buscando…");
@@ -170,7 +170,7 @@ public static partial class Strings
         _ => hex,
     };
 
-    // Proyecto con censuras (§12.1)
+    // Proyecto con censuras
     public static string ProjectKeepsOriginal => T("The project keeps the original image", "El proyecto conserva la imagen original");
     public static string ProjectKeepsOriginalText => T(
         "Anyone who opens the .snapt file could remove the redaction and see what is underneath.",

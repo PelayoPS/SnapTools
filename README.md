@@ -5,9 +5,8 @@ Ligera, rápida, privada y siempre a mano en la bandeja del sistema. En español
 
 ![Editor de SnapTools con una flecha, un rectángulo, dos contadores y una zona censurada](docs/img/editor.png)
 
-> **Estado:** 1.0.0-alpha.1, versión de prueba todavía sin publicar. Las fases 0-5 del [plan](plan-desarrollo.md) están
-> hechas; faltan la firma y las [pruebas manuales](docs/testing-matrix.md) en otros equipos.
-> El detalle está en el [registro de avance](docs/progress.md) y en los [cambios](CHANGELOG.md).
+> **Estado:** 1.0.0-alpha.1, versión de prueba. Aún no se ha probado en otros equipos y no está firmada.
+> Las novedades de cada versión están en los [cambios](CHANGELOG.md).
 
 ## Qué hace
 
@@ -103,8 +102,6 @@ Para firmar hacen falta los secretos `SIGNING_PFX` (en Base64) y `SIGNING_PFX_PA
 | `SnapTools.Editor` | Editor (WinUI 3 + Win2D) |
 | `SnapTools.Services` | Atajos, bandeja, exportación, portapapeles, ajustes, historial, OCR |
 | `SnapTools.App` | Ejecutable: proceso residente y proceso de UI |
-
-Las decisiones de arquitectura están en [docs/adr](docs/adr/README.md).
 
 ## Licencia
 

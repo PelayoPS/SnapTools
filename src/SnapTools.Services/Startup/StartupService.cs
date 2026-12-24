@@ -17,7 +17,7 @@ public enum StartupState
 }
 
 /// <summary>
-/// Iniciar con Windows (QOL-12). La verdad está en Windows, no en settings.json: el usuario también
+/// Iniciar con Windows. La verdad está en Windows, no en settings.json: el usuario también
 /// puede cambiarlo desde el Administrador de tareas.
 /// </summary>
 public interface IStartupRegistration

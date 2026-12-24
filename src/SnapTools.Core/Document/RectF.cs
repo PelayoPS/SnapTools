@@ -119,7 +119,7 @@ public static class GeometryMath
         return nx * nx + ny * ny <= 1;
     }
 
-    /// <summary>Ajusta el ángulo de <paramref name="end"/> respecto a <paramref name="start"/> a múltiplos de 45° (DRW-04).</summary>
+    /// <summary>Ajusta el ángulo de <paramref name="end"/> respecto a <paramref name="start"/> a múltiplos de 45°.</summary>
     public static Vector2 SnapAngle45(Vector2 start, Vector2 end)
     {
         var d = end - start;

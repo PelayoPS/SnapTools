@@ -3,9 +3,9 @@ using SnapTools.Core.Document;
 namespace SnapTools.Core.Imaging;
 
 /// <summary>
-/// Filtros de censura sobre píxeles BGRA premultiplicados (CEN-01…04). Se ejecutan en la CPU sobre
+/// Filtros de censura sobre píxeles BGRA premultiplicados. Se ejecutan en la CPU sobre
 /// la zona exacta: son deterministas, se prueban sin GPU y garantizan que la salida no conserva los
-/// píxeles originales (§9.4 del plan).
+/// píxeles originales.
 /// <list type="bullet">
 /// <item>Pixelado: cada bloque pasa a ser la media de sus píxeles más un pequeño desplazamiento
 /// (±6 niveles) derivado de una semilla aleatoria de la sesión. Es invisible, pero impide comparar

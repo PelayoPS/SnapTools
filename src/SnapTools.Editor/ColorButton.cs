@@ -9,7 +9,7 @@ using SnapTools.Effects;
 namespace SnapTools.Editor;
 
 /// <summary>
-/// Botón de color (UI-03): paleta de 16 colores, colores recientes, selector completo y
+/// Botón de color: paleta de 16 colores, colores recientes, selector completo y
 /// "tomar de la imagen" (cuentagotas).
 /// </summary>
 internal sealed partial class ColorButton : Button
@@ -74,7 +74,7 @@ internal sealed partial class ColorButton : Button
             panel.Children.Add(SwatchGrid(recent, flyout));
         }
 
-        // Selector propio (ADR-014): el ColorPicker de WinUI incluye NumberBox y cierra el proceso con AOT.
+        // Selector propio: el ColorPicker de WinUI incluye NumberBox y cierra el proceso con AOT.
         var picker = new RgbPicker(_color) { Visibility = Visibility.Collapsed };
         picker.Accepted += c =>
         {

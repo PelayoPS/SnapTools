@@ -1,7 +1,7 @@
 namespace SnapTools.Core.Document;
 
 /// <summary>
-/// Deshacer/rehacer ilimitado (UI-01) guardando estados inmutables. Como los estados comparten
+/// Deshacer/rehacer ilimitado guardando estados inmutables. Como los estados comparten
 /// los objetos que no cambian, cada paso cuesta solo lo que se ha modificado.
 /// Las ediciones continuas (arrastrar, mover con flechas) pasan una <c>mergeKey</c> y se fusionan
 /// en un único paso. Si el historial supera <see cref="MemoryLimitBytes"/> se descartan los pasos más antiguos.

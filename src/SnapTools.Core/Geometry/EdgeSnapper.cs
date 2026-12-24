@@ -1,7 +1,7 @@
 namespace SnapTools.Core.Geometry;
 
 /// <summary>
-/// Imán a bordes (OVL-05): acerca un borde de la selección al borde de ventana o control más
+/// Imán a bordes: acerca un borde de la selección al borde de ventana o control más
 /// próximo si está a menos de <c>threshold</c> píxeles. Los bordes son exclusivos por la derecha y
 /// por abajo, como en <see cref="PixelRect"/>. Solo cuentan los rectángulos que están a la altura
 /// (o anchura) del punto de referencia, para no saltar a ventanas lejanas alineadas por casualidad.

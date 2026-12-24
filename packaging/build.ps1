@@ -30,7 +30,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
 $MaxExeMB = 15   # presupuesto del ejecutable
-$MaxMsixMB = 20  # NFR-04
+$MaxMsixMB = 20
 $root = Split-Path $PSScriptRoot
 $project = Join-Path $root 'src/SnapTools.App/SnapTools.App.csproj'
 $publish = Join-Path $Output 'publish'
@@ -63,7 +63,7 @@ Remove-Item (Join-Path $Output 'SnapTools-*'), (Join-Path $Output 'SHA256SUMS.tx
 $results = [System.Collections.Generic.List[string]]::new()
 
 # ---------------------------------------------------------------- ZIP portable
-# Con la dirección de descarga se sabe el repositorio en el que la app busca versiones nuevas (ADR-023).
+# Con la dirección de descarga se sabe el repositorio en el que la app busca versiones nuevas.
 $updates = $DownloadUrl -match '^https://github\.com/([\w.-]+/[\w.-]+)/releases/' ? @("-p:UpdateRepository=$($Matches[1])") : @()
 dotnet publish $project -c Release -r win-x64 -o $publish @updates -v q --nologo
 $exe = Join-Path $publish 'SnapTools.exe'
@@ -112,7 +112,7 @@ if (-not $SkipMsix) {
     Remove-Item $msixDir -Recurse -Force
     Set-Signature $msix
     $results.Add($msix)
-    if ((Get-Size $msix) -gt $MaxMsixMB) { Write-Warning "El MSIX ocupa $(Get-Size $msix) MB: el objetivo es $MaxMsixMB (ver ADR-022)" }
+    if ((Get-Size $msix) -gt $MaxMsixMB) { Write-Warning "El MSIX ocupa $(Get-Size $msix) MB: el objetivo es $MaxMsixMB" }
 }
 
 # ---------------------------------------------------------------- SHA-256

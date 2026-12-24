@@ -16,7 +16,7 @@ namespace SnapTools.App;
 
 /// <summary>
 /// Bienvenida del primer arranque (<c>--welcome</c>): dónde está la app, los atajos principales, el
-/// aviso de que el historial guarda las capturas en el equipo (§12.1) y el inicio con Windows.
+/// aviso de que el historial guarda las capturas en el equipo y el inicio con Windows.
 /// </summary>
 public sealed class WelcomeWindow : Window
 {

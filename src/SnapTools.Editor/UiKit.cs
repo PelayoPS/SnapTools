@@ -11,8 +11,8 @@ namespace SnapTools.Editor;
 
 /// <summary>
 /// Piezas comunes a las ventanas de WinUI (editor, configuración, historial y bienvenida). Solo usa
-/// controles verificados con Native AOT (ADR-014) y da a cada uno un nombre para el lector de
-/// pantalla (NFR-09).
+/// controles verificados con Native AOT y da a cada uno un nombre para el lector de
+/// pantalla.
 /// </summary>
 public static class UiKit
 {
@@ -150,7 +150,7 @@ public static class UiKit
     public static bool IsDown(VirtualKey key) =>
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
-    /// <summary>Tema claro, oscuro o el del sistema (QOL-13), también en la barra de título.</summary>
+    /// <summary>Tema claro, oscuro o el del sistema, también en la barra de título.</summary>
     public static void ApplyTheme(Window window, FrameworkElement root, string theme)
     {
         root.RequestedTheme = theme switch

@@ -8,7 +8,7 @@ namespace SnapTools.Effects.Tests;
 
 /// <summary>
 /// Valida que Win2D funciona en el host de tests con el renderizador por software (WARP),
-/// requisito para las pruebas con imágenes de referencia en CI (§9.2 del plan).
+/// requisito para las pruebas con imágenes de referencia en CI.
 /// </summary>
 public class Win2DSmokeTests
 {

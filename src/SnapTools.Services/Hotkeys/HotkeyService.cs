@@ -6,8 +6,8 @@ using SnapTools.Interop;
 namespace SnapTools.Services.Hotkeys;
 
 /// <summary>
-/// Atajos globales con RegisterHotKey sobre una ventana "message-only" (QOL-02).
-/// No usa hooks de teclado de bajo nivel (riesgo de antivirus, R-09).
+/// Atajos globales con RegisterHotKey sobre una ventana "message-only".
+/// No usa hooks de teclado de bajo nivel (riesgo de antivirus).
 /// </summary>
 public sealed class HotkeyService : NativeWindow
 {

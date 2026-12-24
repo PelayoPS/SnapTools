@@ -51,14 +51,14 @@ public readonly record struct ArgbColor(byte A, byte R, byte G, byte B)
 
 public enum DashStyle { Solid, Dash, Dot }
 
-/// <summary>Estilo de flecha que ofrece la herramienta (DRW-03).</summary>
+/// <summary>Estilo de flecha que ofrece la herramienta.</summary>
 public enum ArrowStyle { Filled, Open, Double }
 
 public enum ArrowHead { None, Filled, Open }
 
 public enum ShapeKind { Rectangle, Ellipse }
 
-/// <summary>Contorno, relleno o ambos (DRW-05).</summary>
+/// <summary>Contorno, relleno o ambos.</summary>
 public enum FillMode { Outline, Fill, Both }
 
 /// <summary>Trazo de líneas, flechas, formas y lápiz.</summary>
@@ -68,7 +68,7 @@ public sealed record StrokeStyle(ArgbColor Color, float Width, float Opacity = 1
     public StrokeStyle Scaled(float scale) => scale == 1 ? this : this with { Width = Math.Clamp(Width * scale, 0.5f, 500) };
 }
 
-/// <summary>Estilo de un texto (DRW-06): fuente, tamaño, color, fondo y contorno.</summary>
+/// <summary>Estilo de un texto: fuente, tamaño, color, fondo y contorno.</summary>
 public sealed record TextStyle(
     string FontFamily,
     float FontSize,

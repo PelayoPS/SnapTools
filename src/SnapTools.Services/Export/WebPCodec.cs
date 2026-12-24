@@ -5,7 +5,7 @@ using SnapTools.Core.Localization;
 namespace SnapTools.Services.Export;
 
 /// <summary>
-/// WebP con libwebp 1.6.0 (ADR-008): <c>third_party/libwebp</c>, DLL generada con
+/// WebP con libwebp 1.6.0: <c>third_party/libwebp</c>, DLL generada con
 /// <c>build-dll.ps1</c> a partir de la biblioteca estática oficial. WIC no trae codificador WebP.
 /// </summary>
 public static partial class WebPCodec

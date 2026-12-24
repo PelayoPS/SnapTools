@@ -5,7 +5,7 @@ using SnapTools.Interop;
 namespace SnapTools.Overlay;
 
 /// <summary>
-/// Cuenta atrás del temporizador (CAP-08). No se activa ni roba el foco, para que los menús
+/// Cuenta atrás del temporizador. No se activa ni roba el foco, para que los menús
 /// desplegables que el usuario abra durante la cuenta atrás sigan abiertos, y queda excluida
 /// de la captura (WDA_EXCLUDEFROMCAPTURE).
 /// </summary>

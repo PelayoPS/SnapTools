@@ -34,7 +34,7 @@
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png" />
       <Extensions>
-        <!-- Iniciar con Windows (QOL-12): desactivado hasta que el usuario lo elija. TaskId = PackagedStartup.TaskId. -->
+        <!-- Iniciar con Windows: desactivado hasta que el usuario lo elija. TaskId = PackagedStartup.TaskId. -->
         <desktop:Extension Category="windows.startupTask" Executable="SnapTools.exe" EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="SnapToolsStartup" Enabled="false" DisplayName="SnapTools" />
         </desktop:Extension>

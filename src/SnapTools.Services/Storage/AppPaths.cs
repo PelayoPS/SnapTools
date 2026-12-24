@@ -3,7 +3,7 @@ using SnapTools.Interop;
 namespace SnapTools.Services.Storage;
 
 /// <summary>
-/// Rutas de datos según cómo se distribuye la app (QOL-15, ADR-021):
+/// Rutas de datos según cómo se distribuye la app:
 /// <list type="bullet">
 /// <item><b>Portable</b> (existe "portable.flag" junto al .exe): todo dentro de la carpeta del programa.</item>
 /// <item><b>MSIX</b>: la carpeta LocalState del paquete, que Windows no virtualiza y borra al desinstalar.</item>

@@ -5,7 +5,7 @@ using SnapTools.Core.Imaging;
 namespace SnapTools.Services.Export;
 
 /// <summary>
-/// Nombre de archivo a partir de una plantilla (SAV-05): {fecha}, {hora}, {app}, {titulo_ventana},
+/// Nombre de archivo a partir de una plantilla: {fecha}, {hora}, {app}, {titulo_ventana},
 /// {ancho}, {alto} y {contador}, o sus nombres en inglés ({date}, {time}, {app}, {window_title},
 /// {width}, {height}, {counter}). Los caracteres no válidos se sustituyen por "_" y las colisiones
 /// se resuelven en <see cref="UniquePath"/>: {contador} toma el primer número libre (001, 002…);

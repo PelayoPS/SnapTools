@@ -8,7 +8,7 @@ using Windows.System;
 namespace SnapTools.Editor.Tools;
 
 /// <summary>
-/// Marco de herramientas (T2.5). Recibe el ratón en coordenadas de imagen, puede pintar una
+/// Marco de herramientas. Recibe el ratón en coordenadas de imagen, puede pintar una
 /// vista previa y confirma su resultado como un paso del historial.
 /// </summary>
 internal abstract class EditorTool(EditorCanvas canvas, ToolKind kind)

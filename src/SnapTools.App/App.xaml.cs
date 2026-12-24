@@ -19,7 +19,7 @@ namespace SnapTools.App;
 
 /// <summary>
 /// Proceso de UI (WinUI 3). Solo existe mientras hay una ventana abierta: al cerrarla el proceso
-/// termina y libera toda su memoria (ADR-011).
+/// termina y libera toda su memoria.
 /// </summary>
 public partial class App : Application
 {
@@ -140,7 +140,7 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Abre un archivo en el editor (QOL-10): proyecto .snapt (anotaciones editables), una captura
+    /// Abre un archivo en el editor: proyecto .snapt (anotaciones editables), una captura
     /// del historial (con sus metadatos) o cualquier imagen.
     /// </summary>
     private async Task OpenFileAsync(string path)

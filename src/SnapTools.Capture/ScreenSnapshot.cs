@@ -107,7 +107,7 @@ public sealed class ScreenSnapshot : IDisposable
 public static class ScreenCapturer
 {
     /// <summary>
-    /// Captura todos los monitores con BitBlt (ADR-004). <paramref name="captureBlt"/> incluye
+    /// Captura todos los monitores con BitBlt. <paramref name="captureBlt"/> incluye
     /// ventanas por capas antiguas pero puede ser más lento: se mide en el spike.
     /// </summary>
     public static ScreenSnapshot CaptureAll(bool captureBlt = false, bool includeWindows = true, bool includeCursor = false)
@@ -144,7 +144,7 @@ public static class ScreenCapturer
         return new ScreenSnapshot(captures, windows);
     }
 
-    /// <summary>Pinta el puntero del ratón en su posición (CAP-12); BitBlt no lo incluye.</summary>
+    /// <summary>Pinta el puntero del ratón en su posición; BitBlt no lo incluye.</summary>
     private static unsafe void DrawCursor(nint hdc, PixelRect monitor)
     {
         var info = new CURSORINFO { cbSize = (uint)sizeof(CURSORINFO) };

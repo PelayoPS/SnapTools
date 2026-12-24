@@ -7,7 +7,7 @@ using SnapTools.Core.Imaging;
 namespace SnapTools.Services.Ipc;
 
 /// <summary>
-/// Canal residente → proceso del editor (ADR-011). El residente crea la pipe y lanza el editor
+/// Canal residente → proceso del editor. El residente crea la pipe y lanza el editor
 /// por adelantado; al confirmar la captura envía la imagen, y si se cancela envía "cancelar".
 /// Formato: "STIM" · versión · tipo · ancho · alto · long. JSON · JSON(CaptureInfo) · píxeles BGRA.
 /// </summary>

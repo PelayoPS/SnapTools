@@ -7,7 +7,7 @@ using SnapTools.Core.Imaging;
 namespace SnapTools.Effects;
 
 /// <summary>
-/// Prepara un proyecto <c>.snapt</c> para compartirlo (§12.1 del plan, R-08). El proyecto normal lleva
+/// Prepara un proyecto <c>.snapt</c> para compartirlo. El proyecto normal lleva
 /// la imagen original, sin censurar y sin recortar, para poder seguir editándola; este documento, no:
 /// <list type="bullet">
 /// <item>La imagen base pasa a ser lo ya compuesto hasta la última censura, limitado al recorte.</item>
@@ -25,7 +25,7 @@ public static class RedactionFlattener
         int flattened = DocumentRenderer.LastRedaction(state.Objects) + 1;
 
         var above = state.Objects.Skip(flattened).ToList();
-        // El foco es una sola capa pintada en la posición del más alto (DRW-08). Si esa capa queda por
+        // El foco es una sola capa pintada en la posición del más alto. Si esa capa queda por
         // encima, los focos de abajo siguen haciendo falta: aportan sus huecos y no llevan contenido.
         if (above.Any(o => o is SpotlightObject)) above.InsertRange(0, state.Objects.Take(flattened).Where(o => o is SpotlightObject));
 

@@ -10,7 +10,7 @@ namespace SnapTools.Overlay;
 public sealed record PinActions(Action<PixelBuffer> Copy, Action<PixelBuffer> Save, Action<PixelBuffer> Edit);
 
 /// <summary>
-/// Imagen fijada en pantalla (QOL-07): ventana siempre encima, sin marco, que se arrastra con el
+/// Imagen fijada en pantalla: ventana siempre encima, sin marco, que se arrastra con el
 /// ratón o con las flechas. Rueda = zoom alrededor del cursor; Ctrl+rueda = opacidad; doble clic o
 /// Esc = cerrar; clic derecho = menú (copiar, guardar, editar, opacidad, tamaño real, cerrar). Viven en el
 /// proceso residente: sobreviven al editor y no cargan WinUI.

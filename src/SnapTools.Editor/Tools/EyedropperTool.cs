@@ -8,7 +8,7 @@ using Windows.UI;
 
 namespace SnapTools.Editor.Tools;
 
-/// <summary>Cuentagotas (UI-03): toma el color de la imagen base y vuelve a la herramienta anterior.</summary>
+/// <summary>Cuentagotas: toma el color de la imagen base y vuelve a la herramienta anterior.</summary>
 internal sealed class EyedropperTool(EditorCanvas canvas) : EditorTool(canvas, ToolKind.Eyedropper)
 {
     private Vector2? _hover;

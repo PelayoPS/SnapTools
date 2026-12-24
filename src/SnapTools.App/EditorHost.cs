@@ -65,7 +65,7 @@ internal sealed class EditorHost : IEditorHost, IDisposable
             new(Strings.FormatJpeg, "*.jpg;*.jpeg", ".jpg"),
             new(Strings.FormatWebP, "*.webp", ".webp"),
             new(Strings.FormatBmp, "*.bmp", ".bmp"),
-            new(Strings.FormatProject, "*" + ProjectFile.Extension, ProjectFile.Extension), // SAV-09
+            new(Strings.FormatProject, "*" + ProjectFile.Extension, ProjectFile.Extension),
         ];
         var folder = Directory.Exists(Settings.LastSaveAsFolder) ? Settings.LastSaveAsFolder! : QuickSave.Folder(Settings);
         Directory.CreateDirectory(folder);
@@ -79,7 +79,7 @@ internal sealed class EditorHost : IEditorHost, IDisposable
 
         if (ProjectFile.IsProject(chosen.Path))
         {
-            // El proyecto lleva la imagen original para poder quitar la censura después (§12.1, R-08).
+            // El proyecto lleva la imagen original para poder quitar la censura después.
             var project = document;
             if (document.State.HasRedactions)
             {
@@ -145,7 +145,7 @@ internal sealed class EditorHost : IEditorHost, IDisposable
         return Strings.OcrCopied(text.Length);
     }
 
-    // ---------------------------------------------------------------- Recuperación (NFR-08)
+    // ---------------------------------------------------------------- Recuperación
 
     private readonly Lock _recoveryLock = new();
     private (PixelBuffer Image, CaptureInfo Info, DocumentState State)? _recoveryQueued;

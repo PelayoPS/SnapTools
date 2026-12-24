@@ -11,8 +11,8 @@ using SnapTools.Services.History;
 
 namespace SnapTools.Effects.Tests;
 
-/// <summary>Fase 4: foco, contador, decodificar imágenes, DIB del portapapeles e historial en disco.</summary>
-public class Phase4Tests
+/// <summary>Foco, contador, decodificar imágenes, DIB del portapapeles e historial en disco.</summary>
+public class ImageToolsTests
 {
     private static EditorDocument Gray(int w = 100, int h = 80)
     {

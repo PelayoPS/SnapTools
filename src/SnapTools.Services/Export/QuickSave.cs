@@ -5,8 +5,8 @@ using SnapTools.Services.Storage;
 namespace SnapTools.Services.Export;
 
 /// <summary>
-/// Guardado rápido en la carpeta de capturas con la plantilla de nombre y el formato elegido
-/// (SAV-02, SAV-04, SAV-05). Escritura atómica: archivo temporal + rename.
+/// Guardado rápido en la carpeta de capturas con la plantilla de nombre y el formato elegido.
+/// Escritura atómica: archivo temporal + rename.
 /// </summary>
 public static class QuickSave
 {

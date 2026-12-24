@@ -10,7 +10,7 @@ using Windows.UI;
 namespace SnapTools.Editor.Tools;
 
 /// <summary>
-/// Recorte no destructivo (EDT-01, T2.10). Mientras la herramienta está activa se ve la imagen
+/// Recorte no destructivo. Mientras la herramienta está activa se ve la imagen
 /// entera con la zona exterior oscurecida; Enter aplica el recorte (deshacible), Esc lo cancela.
 /// Proporciones fijas (libre, 1:1, 4:3, 16:9) y tamaño exacto en píxeles.
 /// </summary>
@@ -137,7 +137,7 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
         RectChanged?.Invoke();
     }
 
-    /// <summary>Tamaño exacto en píxeles (EDT-01), anclado a la esquina superior izquierda.</summary>
+    /// <summary>Tamaño exacto en píxeles, anclado a la esquina superior izquierda.</summary>
     public void SetSize(int width, int height)
     {
         var image = ImageRect;

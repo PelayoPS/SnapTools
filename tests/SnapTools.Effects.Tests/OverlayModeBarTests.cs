@@ -7,7 +7,7 @@ using SnapTools.Overlay;
 
 namespace SnapTools.Effects.Tests;
 
-/// <summary>Barra de modos del overlay (OVL-09), con el ratón y con las teclas 1 a 5.</summary>
+/// <summary>Barra de modos del overlay, con el ratón y con las teclas 1 a 5.</summary>
 [Collection(HiddenDesktop.Collection)]
 public sealed class OverlayModeBarTests
 {

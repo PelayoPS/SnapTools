@@ -4,8 +4,8 @@ using SnapTools.Core.Geometry;
 namespace SnapTools.Core.Document;
 
 /// <summary>
-/// Presentación de la imagen exportada (BRD-01…03): borde, esquinas redondeadas y sombra.
-/// Se aplica después del recorte (§5.3: esquinas → borde → sombra). El borde y la sombra quedan
+/// Presentación de la imagen exportada: borde, esquinas redondeadas y sombra.
+/// Se aplica después del recorte (esquinas → borde → sombra). El borde y la sombra quedan
 /// <b>fuera</b> de la captura, así que nunca tapan contenido; la imagen exportada crece.
 /// </summary>
 public sealed record Presentation(

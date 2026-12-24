@@ -7,7 +7,7 @@ namespace SnapTools.Core.Document;
 
 /// <summary>
 /// Estado editable del documento: objetos en orden Z (el último está encima) y recorte no
-/// destructivo (EDT-01) y presentación (borde, esquinas, sombra). Inmutable: cada operación
+/// destructivo y presentación (borde, esquinas, sombra). Inmutable: cada operación
 /// devuelve un estado nuevo.
 /// </summary>
 public sealed record DocumentState(ImmutableList<Annotation> Objects, PixelRect? Crop, Presentation Presentation)
@@ -16,7 +16,7 @@ public sealed record DocumentState(ImmutableList<Annotation> Objects, PixelRect?
 
     /// <summary>
     /// Imagen base de este estado; null = la original del documento. Cambia al rotar, voltear o
-    /// redimensionar (EDT-02/03), así que también se deshace. Nunca se modifica: se sustituye.
+    /// redimensionar, así que también se deshace. Nunca se modifica: se sustituye.
     /// </summary>
     public PixelBuffer? Image { get; init; }
 

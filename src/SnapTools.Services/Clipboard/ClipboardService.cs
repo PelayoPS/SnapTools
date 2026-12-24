@@ -5,7 +5,7 @@ using SnapTools.Interop;
 namespace SnapTools.Services.Clipboard;
 
 /// <summary>
-/// Portapapeles (SAV-03). Publica la imagen como DIBV5 (lo entienden casi todas las apps y
+/// Portapapeles. Publica la imagen como DIBV5 (lo entienden casi todas las apps y
 /// Windows sintetiza CF_DIB/CF_BITMAP) y como "PNG" con renderizado diferido: el PNG solo se
 /// codifica si una app lo pide al pegar (WM_RENDERFORMAT), así copiar es instantáneo.
 /// </summary>
@@ -67,7 +67,7 @@ public sealed unsafe class ClipboardService : NativeWindow
         }
     }
 
-    /// <summary>Contenido de imagen del portapapeles (QOL-11): píxeles propios, bytes codificados o un archivo.</summary>
+    /// <summary>Contenido de imagen del portapapeles: píxeles propios, bytes codificados o un archivo.</summary>
     public sealed record ClipboardImage(PixelBuffer? Pixels, byte[]? Encoded, string? FilePath);
 
     /// <summary>

@@ -7,7 +7,7 @@ using Windows.System;
 namespace SnapTools.Editor.Tools;
 
 /// <summary>
-/// Lápiz y resaltador (T2.7). Se descartan los puntos a menos de 1,5 píxeles de pantalla del
+/// Lápiz y resaltador. Se descartan los puntos a menos de 1,5 píxeles de pantalla del
 /// anterior; el suavizado lo hace el renderizador. Resaltador con Mayús: línea recta.
 /// </summary>
 internal sealed class PenTool(EditorCanvas canvas, ToolKind kind) : EditorTool(canvas, kind)

@@ -7,7 +7,7 @@ using SnapTools.Interop;
 namespace SnapTools.Overlay;
 
 /// <summary>
-/// Ventana del overlay para un monitor (ADR-001). Pinta con GDI (ADR-002) sobre un back buffer:
+/// Ventana del overlay para un monitor. Pinta con GDI sobre un back buffer:
 /// imagen oscurecida → zona seleccionada sin oscurecer → borde y tiradores → etiqueta → lupa → pistas.
 /// Solo repinta el rectángulo invalidado (rcPaint).
 /// </summary>
@@ -59,7 +59,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         CreateHandle(ClassName, WS_EX.TOPMOST | WS_EX.TOOLWINDOW, WS.POPUP, b.X, b.Y, b.Width, b.Height,
             cursorId: 0, classStyle: CS_DBLCLKS);
         SetAccessibleName(owner.AccessibleName());
-        // Las ventanas propias nunca aparecen en las capturas (OVL-08).
+        // Las ventanas propias nunca aparecen en las capturas.
         User32.SetWindowDisplayAffinity(Handle, WDA.EXCLUDEFROMCAPTURE);
     }
 
@@ -163,17 +163,17 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
             if (_owner.HasSelection && !_owner.IsCreating) DrawHandles(local);
         }
 
-        // 3. Etiqueta W × H (OVL-01).
+        // 3. Etiqueta W × H.
         if (_owner.HasSelection) DrawLabel(ToLocal(_owner.LabelRect()), $"{_owner.Selection.Width} × {_owner.Selection.Height}");
 
-        // 3b. Barra de acciones rápidas (OVL-07), con el nombre del botón que hay bajo el cursor.
+        // 3b. Barra de acciones rápidas, con el nombre del botón que hay bajo el cursor.
         DrawIconBar(_owner.QuickBar(), i => SelectionOverlay.QuickButtons[i].Glyph);
         if (_owner.QuickHover is >= 0 and var quick) DrawLabel(ToLocal(_owner.QuickTipRect()), SelectionOverlay.QuickButtons[quick].Tip(), centered: true);
 
-        // 4. Lupa (OVL-02/03), solo en el monitor del cursor.
+        // 4. Lupa, solo en el monitor del cursor.
         if (Bounds.Contains(_owner.Cursor)) DrawMagnifier();
 
-        // 5. Barra de modos (OVL-09) y pistas de teclado.
+        // 5. Barra de modos y pistas de teclado.
         DrawIconBar(_owner.ModeBar(), i => _owner.ModeButtons[i].Glyph, active: (int)_owner.Mode);
         var hint = _owner.HintRect();
         if (!hint.IsEmpty && !hint.Contains(_owner.Cursor)) DrawLabel(ToLocal(hint), _owner.HintText(), centered: true);

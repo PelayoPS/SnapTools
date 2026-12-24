@@ -1,7 +1,7 @@
 namespace SnapTools.Core.Geometry;
 
 /// <summary>
-/// Rectángulo en píxeles físicos (ADR-003). En captura y overlay usa coordenadas del
+/// Rectángulo en píxeles físicos. En captura y overlay usa coordenadas del
 /// escritorio virtual (pueden ser negativas); en el editor, coordenadas de la imagen.
 /// </summary>
 public readonly record struct PixelRect(int X, int Y, int Width, int Height)

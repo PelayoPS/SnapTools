@@ -1,11 +1,11 @@
 namespace SnapTools.Core.Imaging;
 
-/// <summary>Operación de orientación de la imagen (EDT-02).</summary>
+/// <summary>Operación de orientación de la imagen.</summary>
 public enum OrientationOp { RotateRight, RotateLeft, Rotate180, FlipHorizontal, FlipVertical }
 
 /// <summary>
-/// Operaciones de imagen en CPU sobre BGRA premultiplicado: rotar, voltear y redimensionar
-/// (EDT-02/03). Siempre devuelven una imagen nueva.
+/// Operaciones de imagen en CPU sobre BGRA premultiplicado: rotar, voltear y redimensionar.
+/// Siempre devuelven una imagen nueva.
 /// </summary>
 public static class ImageOps
 {
@@ -149,7 +149,7 @@ public static class ImageOps
     }
 
     /// <summary>
-    /// Añade una sombra suave alrededor (CAP-05, capturas de ventana): márgenes transparentes con
+    /// Añade una sombra suave alrededor (capturas de ventana): márgenes transparentes con
     /// la silueta desenfocada (tres pasadas de caja ≈ gaussiana) y la imagen encima.
     /// </summary>
     public static PixelBuffer DropShadow(PixelBuffer image, int blur = 24, int offsetY = 8, float opacity = 0.45f)

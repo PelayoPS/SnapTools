@@ -5,7 +5,7 @@ using SnapTools.Services.Ipc;
 
 namespace SnapTools.Effects.Tests;
 
-/// <summary>Canal por el que el residente pasa la captura al proceso del editor (ADR-011).</summary>
+/// <summary>Canal por el que el residente pasa la captura al proceso del editor.</summary>
 public sealed class ImageChannelTests
 {
     /// <summary>Lo que espera el editor de verdad: el usuario puede tardar en elegir la región.</summary>

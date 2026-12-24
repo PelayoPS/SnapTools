@@ -20,7 +20,7 @@ using static SnapTools.Editor.UiKit;
 namespace SnapTools.App;
 
 /// <summary>
-/// Ventana principal (QOL-20, <c>--main</c>): lo que se ve al abrir SnapTools. Elige qué capturar y con qué
+/// Ventana principal (<c>--main</c>): lo que se ve al abrir SnapTools. Elige qué capturar y con qué
 /// retardo, y deja a mano el historial y la configuración. La captura la hace el residente.
 /// </summary>
 public sealed class MainWindow : Window
@@ -125,7 +125,7 @@ public sealed class MainWindow : Window
         Refresh();
     }
 
-    /// <summary>Botón con una lista de la que se elige uno. La marca es un icono normal (ADR-014).</summary>
+    /// <summary>Botón con una lista de la que se elige uno. La marca es un icono normal: con AOT, los elementos de radio de WinUI cierran la app.</summary>
     private static Button Choice<T>(IReadOnlyList<T> options, Func<T, string?> glyph, Func<T, string> name, Func<T, bool> isCurrent, Action<T> choose)
     {
         var menu = new MenuFlyout();

@@ -3,7 +3,7 @@ using System.Numerics;
 namespace SnapTools.Core.Document;
 
 /// <summary>
-/// Zoom y desplazamiento del lienzo (UI-05). <see cref="Zoom"/> son píxeles físicos de pantalla por
+/// Zoom y desplazamiento del lienzo. <see cref="Zoom"/> son píxeles físicos de pantalla por
 /// píxel de imagen: 100 % muestra la captura nítida, aunque Windows esté escalado al 150 %.
 /// <see cref="Pan"/> y <see cref="Size"/> van en DIPs (unidades de XAML).
 /// </summary>

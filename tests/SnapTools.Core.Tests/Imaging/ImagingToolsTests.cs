@@ -3,7 +3,7 @@ using SnapTools.Core.Imaging;
 
 namespace SnapTools.Core.Tests.Imaging;
 
-public class Phase4ImagingTests
+public class ImagingToolsTests
 {
     [Fact]
     public void Raw_image_file_round_trips_and_rejects_garbage()

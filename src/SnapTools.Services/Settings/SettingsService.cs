@@ -5,7 +5,7 @@ using SnapTools.Core.Settings;
 namespace SnapTools.Services.Settings;
 
 /// <summary>
-/// Carga y guarda settings.json (JSON con source generators, ADR-007). Escritura atómica
+/// Carga y guarda settings.json (JSON con source generators). Escritura atómica
 /// (temporal + rename) y recarga en caliente cuando el usuario edita el archivo a mano.
 /// El residente, los editores y la ventana de configuración comparten el archivo: cada cambio se
 /// aplica sobre lo último que haya guardado cualquiera de ellos.

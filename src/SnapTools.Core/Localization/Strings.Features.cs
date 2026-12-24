@@ -1,6 +1,6 @@
 namespace SnapTools.Core.Localization;
 
-/// <summary>Textos de la Fase 4 (historial, fijar, OCR, barra rápida, contador, foco…).</summary>
+/// <summary>Textos de las funciones (historial, fijar, OCR, barra rápida, contador, foco…).</summary>
 public static partial class Strings
 {
     // Editor: herramientas nuevas
@@ -40,7 +40,7 @@ public static partial class Strings
         "El reconocimiento de texto no está disponible: instala un idioma con OCR en Configuración › Hora e idioma › Idioma");
     public static string OcrTitle => T("Text recognition", "Reconocimiento de texto");
 
-    // Barra rápida del overlay (OVL-07)
+    // Barra rápida del overlay
     public static string QuickCopy => T("Copy (Ctrl+C)", "Copiar (Ctrl+C)");
     public static string QuickSave => T("Save (Ctrl+S)", "Guardar (Ctrl+S)");
     public static string QuickEdit => T("Edit (E)", "Editar (E)");
@@ -48,14 +48,14 @@ public static partial class Strings
     public static string QuickPin => T("Pin (P)", "Fijar (P)");
     public static string QuickCancel => T("Cancel (Esc)", "Cancelar (Esc)");
 
-    // Notificación con acciones (QOL-05)
+    // Notificación con acciones
     public static string NotifyOpen => T("Open", "Abrir");
     public static string NotifyEdit => T("Edit", "Editar");
     public static string NotifyFolder => T("Folder", "Carpeta");
     public static string NotifySaved => T("Capture saved", "Captura guardada");
     public static string NotifyCopied => T("Capture copied", "Captura copiada");
 
-    // Fijar (QOL-07)
+    // Fijar
     public static string PinCopy => T("Copy", "Copiar");
     public static string PinSave => T("Save to folder", "Guardar en la carpeta");
     public static string PinEdit => T("Open in editor", "Abrir en el editor");
@@ -75,7 +75,7 @@ public static partial class Strings
     public static string History => T("History…", "Historial…");
     public static string ExtractTextFromScreen => T("Extract text from screen", "Extraer texto de la pantalla");
 
-    // Historial (QOL-06)
+    // Historial
     public static string HistoryTitle => T("SnapTools · History", "SnapTools · Historial");
     public static string HistorySearch => T("Search by app, window title or date", "Buscar por app, título de ventana o fecha");
     public static string HistoryEmpty => T("No captures yet", "Todavía no hay capturas");
@@ -89,7 +89,7 @@ public static partial class Strings
     public static string HistoryClearConfirm => T("Delete all captures from the history? This cannot be undone.",
         "¿Eliminar todas las capturas del historial? No se puede deshacer.");
 
-    // Recuperación (NFR-08)
+    // Recuperación
     public static string RecoveryTitle => T("SnapTools · Recover", "SnapTools · Recuperar");
     public static string RecoveryFound(int n) => T(
         n == 1 ? "An edit was not closed properly. Do you want to recover it?" : $"{n} edits were not closed properly. Do you want to recover them?",

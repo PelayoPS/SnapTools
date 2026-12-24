@@ -5,7 +5,7 @@ using SnapTools.Services.Export;
 
 namespace SnapTools.App;
 
-/// <summary>Diálogo "Abrir" para imágenes y proyectos (QOL-10), común a la bandeja y al editor.</summary>
+/// <summary>Diálogo "Abrir" para imágenes y proyectos, común a la bandeja y al editor.</summary>
 internal static class ImageFileDialog
 {
     /// <param name="folder">Carpeta inicial; si no existe, decide Windows.</param>

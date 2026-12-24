@@ -21,10 +21,10 @@ using static SnapTools.Editor.UiKit;
 namespace SnapTools.App;
 
 /// <summary>
-/// Historial de capturas (QOL-06, T4.1): miniaturas con búsqueda por app, título o fecha. Clic o
+/// Historial de capturas: miniaturas con búsqueda por app, título o fecha. Clic o
 /// Intro = abrir en el editor; clic derecho o la tecla Menú = copiar, mostrar en la carpeta o
 /// eliminar. Proceso de UI propio (<c>--history</c>, una sola instancia). Solo controles verificados
-/// con AOT (ADR-014).
+/// con AOT.
 /// </summary>
 public sealed partial class HistoryWindow : Window
 {

@@ -6,7 +6,7 @@ namespace SnapTools.Core.Document;
 
 /// <summary>
 /// Objeto dibujado sobre la captura. Inmutable: cada edición produce una instancia nueva con el
-/// mismo <see cref="Id"/>, lo que hace el deshacer/rehacer trivial y seguro (§5.2 del plan).
+/// mismo <see cref="Id"/>, lo que hace el deshacer/rehacer trivial y seguro.
 /// Coordenadas en píxeles de la imagen base.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -37,7 +37,7 @@ public abstract record Annotation(int Id)
     public abstract Annotation Transform(RectF from, RectF to);
 
     /// <summary>
-    /// Proyecta la geometría con <paramref name="map"/> (rotar, voltear, redimensionar la imagen, EDT-02/03)
+    /// Proyecta la geometría con <paramref name="map"/> (rotar, voltear, redimensionar la imagen)
     /// y escala grosores y tamaños por <paramref name="scale"/>. El texto no se gira: conserva su orientación.
     /// </summary>
     public abstract Annotation Remap(Func<Vector2, Vector2> map, float scale);
@@ -49,7 +49,7 @@ public abstract record Annotation(int Id)
     protected static RectF MapRect(RectF r, Func<Vector2, Vector2> map) => RectF.FromPoints(map(r.TopLeft), map(r.BottomRight));
 }
 
-/// <summary>Lápiz o resaltador (DRW-01, DRW-02).</summary>
+/// <summary>Lápiz o resaltador.</summary>
 public sealed record StrokeObject(int Id, ImmutableArray<Vector2> Points, StrokeStyle Style, bool Highlighter) : Annotation(Id)
 {
     [JsonIgnore]
@@ -72,7 +72,7 @@ public sealed record StrokeObject(int Id, ImmutableArray<Vector2> Points, Stroke
     public override long EstimatedBytes => 128 + Points.Length * 8L;
 }
 
-/// <summary>Línea o flecha (DRW-03, DRW-04): una línea con puntas opcionales en cada extremo.</summary>
+/// <summary>Línea o flecha: una línea con puntas opcionales en cada extremo.</summary>
 public sealed record LineObject(int Id, Vector2 Start, Vector2 End, StrokeStyle Style, ArrowHead StartHead = ArrowHead.None, ArrowHead EndHead = ArrowHead.None)
     : Annotation(Id)
 {
@@ -99,7 +99,7 @@ public sealed record LineObject(int Id, Vector2 Start, Vector2 End, StrokeStyle 
         this with { Start = map(Start), End = map(End), Style = Style.Scaled(scale) };
 }
 
-/// <summary>Rectángulo o elipse (DRW-05).</summary>
+/// <summary>Rectángulo o elipse.</summary>
 public sealed record ShapeObject(int Id, ShapeKind Kind, RectF Rect, StrokeStyle Style, FillMode Fill, ArgbColor FillColor) : Annotation(Id)
 {
     [JsonIgnore]
@@ -132,7 +132,7 @@ public sealed record ShapeObject(int Id, ShapeKind Kind, RectF Rect, StrokeStyle
 }
 
 /// <summary>
-/// Texto (DRW-06). <see cref="Size"/> lo mide el editor con el motor de texto real al confirmar,
+/// Texto. <see cref="Size"/> lo mide el editor con el motor de texto real al confirmar,
 /// porque Core no tiene acceso a las fuentes.
 /// </summary>
 public sealed record TextObject(int Id, Vector2 Position, string Text, TextStyle Style, Vector2 Size) : Annotation(Id)
@@ -177,12 +177,12 @@ public sealed record TextObject(int Id, Vector2 Position, string Text, TextStyle
     public override long EstimatedBytes => 128 + Text.Length * 2L;
 }
 
-/// <summary>Tipo de censura (CEN-01…03).</summary>
+/// <summary>Tipo de censura.</summary>
 public enum RedactionKind { Pixelate, Blur, Solid }
 
 /// <summary>
-/// Censura de un área (CEN-01…04). Actúa sobre <b>todo lo pintado debajo</b> de ella en orden Z
-/// (§5.3 del plan) y al exportar los píxeles originales de la zona se sustituyen: el resultado no
+/// Censura de un área. Actúa sobre <b>todo lo pintado debajo</b> de ella en orden Z
+/// y al exportar los píxeles originales de la zona se sustituyen: el resultado no
 /// conserva la información de partida. <see cref="Strength"/> es el tamaño de bloque del pixelado
 /// o el radio del desenfoque, en píxeles de la imagen.
 /// </summary>
@@ -219,7 +219,7 @@ public sealed record RedactionObject(int Id, RectF Rect, RedactionKind Kind, flo
 }
 
 /// <summary>
-/// Contador numerado (DRW-07): círculo con un número, para tutoriales paso a paso. El número lo
+/// Contador numerado: círculo con un número, para tutoriales paso a paso. El número lo
 /// asigna la herramienta (siguiente libre) y se puede cambiar.
 /// </summary>
 public sealed record CounterObject(int Id, Vector2 Center, int Number, float Radius, ArgbColor Fill, ArgbColor TextColor) : Annotation(Id)
@@ -251,7 +251,7 @@ public sealed record CounterObject(int Id, Vector2 Center, int Number, float Rad
 }
 
 /// <summary>
-/// Foco (DRW-08): oscurece toda la imagen salvo las zonas de foco. Todos los focos del documento
+/// Foco: oscurece toda la imagen salvo las zonas de foco. Todos los focos del documento
 /// forman una única capa oscura, pintada en la posición del foco más alto en orden Z; lo que se
 /// dibuja encima queda iluminado.
 /// </summary>

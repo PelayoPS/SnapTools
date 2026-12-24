@@ -1,7 +1,7 @@
 namespace SnapTools.Core.Geometry;
 
 /// <summary>
-/// Objetivos que se pueden recorrer con el teclado en el overlay (NFR-09): de una lista de ventanas
+/// Objetivos que se pueden recorrer con el teclado en el overlay: de una lista de ventanas
 /// en orden Z, las que se ven de verdad en la pantalla congelada.
 /// </summary>
 public static class VisibleTargets

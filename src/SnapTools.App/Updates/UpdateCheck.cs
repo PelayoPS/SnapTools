@@ -11,7 +11,7 @@ using HttpClient = Windows.Web.Http.HttpClient; // la de Windows: no engorda el 
 namespace SnapTools.App.Updates;
 
 /// <summary>
-/// Busca versiones nuevas en GitHub (QOL-17, ADR-023). La única conexión de SnapTools la hace un proceso aparte
+/// Busca versiones nuevas en GitHub. La única conexión de SnapTools la hace un proceso aparte
 /// (<c>--check-updates</c>) que dura lo que la consulta. No envía nada: pide la lista pública de versiones.
 /// </summary>
 internal static class UpdateCheck

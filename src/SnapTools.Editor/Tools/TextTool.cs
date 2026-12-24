@@ -14,7 +14,7 @@ using Windows.System;
 namespace SnapTools.Editor.Tools;
 
 /// <summary>
-/// Texto con edición en el sitio (DRW-06, T2.8): un <see cref="TextBox"/> sin bordes sobre el
+/// Texto con edición en el sitio: un <see cref="TextBox"/> sin bordes sobre el
 /// lienzo, con la fuente escalada al zoom. Al confirmar se mide con el motor de texto real (el
 /// mismo que pinta) y se crea o actualiza el <see cref="TextObject"/>.
 /// Confirmar: clic fuera, Esc o Ctrl+Enter. Un texto vacío se elimina.

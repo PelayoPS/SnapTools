@@ -27,7 +27,7 @@ public static class ToolKindExtensions
     public static bool IsRememberable(this ToolKind tool) => tool is not (ToolKind.Eyedropper or ToolKind.Crop or ToolKind.Eraser);
 }
 
-/// <summary>Estilo recordado de una herramienta (UI-04). Cada herramienta usa solo los campos que le afectan.</summary>
+/// <summary>Estilo recordado de una herramienta. Cada herramienta usa solo los campos que le afectan.</summary>
 public sealed class ToolStyleSettings
 {
     public string Color { get; set; } = "#E81123";
@@ -89,7 +89,7 @@ public sealed class EditorSettings
 
     public ToolKind LastTool { get; set; } = ToolKind.Arrow;
 
-    /// <summary>Últimos valores de borde y sombra (BRD-01…03), para volver a activarlos con un clic.</summary>
+    /// <summary>Últimos valores de borde y sombra, para volver a activarlos con un clic.</summary>
     public PresentationSettings Presentation { get; set; } = new();
 
     public ToolStyleSettings StyleFor(ToolKind tool)
@@ -102,7 +102,7 @@ public sealed class EditorSettings
         return style;
     }
 
-    /// <summary>Pone el color al principio de los recientes, sin duplicados (UI-03).</summary>
+    /// <summary>Pone el color al principio de los recientes, sin duplicados.</summary>
     public void AddRecentColor(ArgbColor color)
     {
         var text = color.ToString();

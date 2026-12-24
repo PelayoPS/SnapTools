@@ -12,7 +12,7 @@ using SnapTools.Services.Export;
 namespace SnapTools.App.Spike;
 
 /// <summary>
-/// Mediciones de la fase 0 (T0.5-T0.7). Uso: SnapTools.exe --spike [--out informe.md]
+/// Mediciones de rendimiento. Uso: SnapTools.exe --spike [--out informe.md]
 /// Muestra el overlay varias veces durante ~0,3 s y abre/cierra una ventana del editor.
 /// </summary>
 internal static class SpikeRunner
@@ -69,8 +69,8 @@ internal static class SpikeRunner
             report.AppendLine($"- Enumeración de ventanas ({count} ventanas): {Stats(times)}");
         }
 
-        // --- Captura de ventana + PNG (hito de la fase 0: < 200 ms) ---
-        Log.Debug("Spike: Captura de ventana + PNG (hito de la fase 0: < 200 ms)");
+        // --- Captura de ventana + PNG (objetivo: < 200 ms) ---
+        Log.Debug("Spike: Captura de ventana + PNG (objetivo: < 200 ms)");
         report.AppendLine();
         report.AppendLine("## Captura de ventana → PNG (PrintWindow + WIC)");
         var target = WindowEnumerator.Snapshot().FirstOrDefault(w => !string.IsNullOrEmpty(w.Title));

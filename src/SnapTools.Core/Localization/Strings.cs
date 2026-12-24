@@ -4,8 +4,8 @@ using SnapTools.Core.Settings;
 namespace SnapTools.Core.Localization;
 
 /// <summary>
-/// Todos los textos de la app, en español e inglés (QOL-14). No se usan los .resw de WinUI porque el
-/// proceso residente no carga Windows App SDK (ADR-011) y así los dos procesos comparten los mismos.
+/// Todos los textos de la app, en español e inglés. No se usan los .resw de WinUI porque el
+/// proceso residente no carga Windows App SDK y así los dos procesos comparten los mismos.
 /// </summary>
 public static partial class Strings
 {
@@ -51,14 +51,14 @@ public static partial class Strings
         "Enter: confirm · Ctrl+C: copy · Arrows: move (Shift ×10) · Ctrl+arrows: resize · Tab: next window · Right click: clear",
         "Intro: confirmar · Ctrl+C: copiar · Flechas: mover (Mayús ×10) · Ctrl+flechas: tamaño · Tab: otra ventana · Clic derecho: deshacer");
 
-    // Barra de modos del overlay (OVL-09): se leen debajo de la barra, con la tecla entre paréntesis
+    // Barra de modos del overlay: se leen debajo de la barra, con la tecla entre paréntesis
     public static string ModeRegion => T("Capture a region (1)", "Capturar una región (1)");
     public static string ModeWindow => T("Capture a window (2)", "Capturar una ventana (2)");
     public static string ModeScreen => T("Capture this whole monitor (3)", "Capturar este monitor completo (3)");
     public static string ModeAllScreens => T("Capture all monitors (4)", "Capturar todos los monitores (4)");
     public static string ModeTimer(int s) => T($"Wait {s} s, then choose what to capture (5)", $"Esperar {s} s y después elegir qué capturar (5)");
 
-    // Ventana principal (QOL-20)
+    // Ventana principal
     public static string MainTitle => "SnapTools";
     public static string MainHint(string keys) => T($"Press {keys} to start a capture", $"Pulsa {keys} para empezar una captura");
     public static string MainHintNoShortcut => T("Choose New to start a capture", "Elige Nueva para empezar una captura");
@@ -156,7 +156,7 @@ public static partial class Strings
     public static string SaveFailed(string error) => T($"Could not save: {error}", $"No se pudo guardar: {error}");
     public static string ColorPicked(string hex) => T($"Color {hex}", $"Color {hex}");
 
-    // Fase 3: censura, presentación y exportación
+    // Censura, presentación y exportación
     public static string RedactPixelate => T("Pixelate", "Pixelar");
     public static string RedactBlur => T("Blur", "Desenfocar");
     public static string RedactSolid => T("Solid box", "Caja sólida");
@@ -182,7 +182,7 @@ public static partial class Strings
     public static string FormatBmp => T("Bitmap image", "Imagen de mapa de bits");
     public static string Settings => T("Settings…", "Configuración…");
 
-    // Ventana de configuración (T3.9)
+    // Ventana de configuración
     public static string SettingsTitle => T("SnapTools settings", "Configuración de SnapTools");
     public static string SectionGeneral => T("General", "General");
     public static string SectionHotkeys => T("Hotkeys", "Atajos");

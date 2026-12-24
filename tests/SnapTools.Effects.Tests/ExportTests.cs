@@ -11,7 +11,7 @@ using Windows.Graphics.Imaging;
 
 namespace SnapTools.Effects.Tests;
 
-/// <summary>Presentación (borde, esquinas, sombra) y exportación (SAV-04, SAV-05, SAV-10, NFR-11).</summary>
+/// <summary>Presentación (borde, esquinas, sombra) y exportación.</summary>
 public class ExportTests
 {
     private static EditorDocument Gray(int w = 60, int h = 40)
@@ -76,7 +76,7 @@ public class ExportTests
         decoded.Data.ShouldBe(rendered.Data);
     }
 
-    /// <summary>NFR-11: exportar un 4K a PNG en menos de 500 ms (render + codificación).</summary>
+    /// <summary>Exportar un 4K a PNG en menos de 500 ms (render + codificación).</summary>
     [Fact]
     public async Task Png_export_4k_under_500_ms()
     {

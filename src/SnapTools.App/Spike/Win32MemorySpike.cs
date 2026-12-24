@@ -8,7 +8,7 @@ using SnapTools.Services.Tray;
 namespace SnapTools.App.Spike;
 
 /// <summary>
-/// T0.7 caso (a): memoria con solo bandeja + atajos + overlay en Win32 puro, sin inicializar WinUI.
+/// Memoria con solo bandeja + atajos + overlay en Win32 puro, sin inicializar WinUI.
 /// Uso: SnapTools.exe --spike-win32 --out informe.txt
 /// </summary>
 internal static class Win32MemorySpike

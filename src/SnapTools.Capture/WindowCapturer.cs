@@ -7,9 +7,9 @@ namespace SnapTools.Capture;
 
 /// <summary>
 /// Captura directa de una ventana con PrintWindow (PW_RENDERFULLCONTENT funciona con
-/// contenido acelerado por GPU), aunque esté tapada por otras (CAP-07). Ni PrintWindow ni WGC
+/// contenido acelerado por GPU), aunque esté tapada por otras. Ni PrintWindow ni WGC
 /// obtienen imagen de una ventana minimizada: se restaura sin activarla, se captura y se vuelve a
-/// minimizar (ADR-017).
+/// minimizar.
 /// </summary>
 public static class WindowCapturer
 {

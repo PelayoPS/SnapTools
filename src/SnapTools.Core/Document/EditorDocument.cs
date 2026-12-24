@@ -42,7 +42,7 @@ public sealed class EditorDocument
 
     public int NewId() => _nextId++;
 
-    /// <summary>Color de la imagen base en un punto (cuentagotas, UI-03).</summary>
+    /// <summary>Color de la imagen base en un punto (cuentagotas).</summary>
     public ArgbColor? SampleColor(int x, int y) =>
         x >= 0 && y >= 0 && x < BaseImage.Width && y < BaseImage.Height
             ? Unpremultiply(BaseImage.GetPixel(x, y))

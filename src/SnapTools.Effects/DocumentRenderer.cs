@@ -11,7 +11,7 @@ using Windows.UI;
 namespace SnapTools.Effects;
 
 /// <summary>
-/// Pipeline de renderizado (§5.3 del plan), único para el lienzo y la exportación:
+/// Pipeline de renderizado, único para el lienzo y la exportación:
 /// <list type="number">
 /// <item>Imagen base.</item>
 /// <item>Objetos en orden Z. Una censura actúa sobre todo lo pintado debajo: se compone en un
@@ -19,7 +19,7 @@ namespace SnapTools.Effects;
 /// <item>Recorte.</item>
 /// <item>Presentación: esquinas → borde → sombra.</item>
 /// </list>
-/// La exportación pinta en un bitmap nuevo: la imagen original nunca se escribe (CEN-04).
+/// La exportación pinta en un bitmap nuevo: la imagen original nunca se escribe.
 /// </summary>
 public static class DocumentRenderer
 {
@@ -47,7 +47,7 @@ public static class DocumentRenderer
     }
 
     /// <summary>
-    /// Pinta los objetos [from, to). El foco (DRW-08) se pinta una sola vez, en la posición del foco
+    /// Pinta los objetos [from, to). El foco se pinta una sola vez, en la posición del foco
     /// más alto: una capa oscura sobre la imagen con agujeros en todas las zonas de foco.
     /// </summary>
     internal static void DrawObjects(CanvasDrawingSession ds, IReadOnlyList<Annotation> objects, int from, int to, Rect imageBounds)

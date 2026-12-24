@@ -11,7 +11,7 @@ public sealed record TrayMenuItem(string? Text, Action? OnClick = null, bool Ena
 }
 
 /// <summary>
-/// Icono en el área de notificación (QOL-01) con menú Win32 nativo, que abre al instante.
+/// Icono en el área de notificación con menú Win32 nativo, que abre al instante.
 /// Usa una ventana oculta de nivel superior (no "message-only") para recibir el mensaje
 /// "TaskbarCreated" y volver a añadir el icono si el Explorador se reinicia.
 /// </summary>

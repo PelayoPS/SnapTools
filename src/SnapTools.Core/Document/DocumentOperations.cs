@@ -5,7 +5,7 @@ using SnapTools.Core.Imaging;
 namespace SnapTools.Core.Document;
 
 /// <summary>
-/// Operaciones sobre la imagen entera (EDT-02/03) que también mueven las anotaciones y el recorte.
+/// Operaciones sobre la imagen entera que también mueven las anotaciones y el recorte.
 /// Devuelven un estado nuevo, deshacible como cualquier otra edición.
 /// </summary>
 public static class DocumentOperations

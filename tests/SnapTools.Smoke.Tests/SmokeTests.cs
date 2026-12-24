@@ -22,7 +22,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         }
     });
 
-    /// <summary>T5.2: a todo lo que se llega con el teclado hay que poder ponerle nombre un lector de pantalla.</summary>
+    /// <summary>A todo lo que se llega con el teclado hay que poder ponerle nombre un lector de pantalla.</summary>
     [Theory]
     [InlineData("--main", 5)]
     [InlineData("--welcome", 4)]
@@ -38,13 +38,13 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
             .Where(e => string.IsNullOrWhiteSpace(e.Current.Name))
             .Select(e => $"{e.Current.ControlType.ProgrammaticName} en {e.Current.BoundingRectangle}")
             .ShouldBeEmpty();
-        Native.CountSockets(process.Id).ShouldBe(0); // NFR-07
+        Native.CountSockets(process.Id).ShouldBe(0);
 
         app.Close(process, window);
         app.ShouldHaveNoErrors();
     });
 
-    /// <summary>Solo con el teclado (NFR-09): elegir un objeto, borrarlo, deshacer y guardar.</summary>
+    /// <summary>Solo con el teclado: elegir un objeto, borrarlo, deshacer y guardar.</summary>
     [Fact]
     public void Editor_works_with_the_keyboard_alone() => app.Run(() =>
     {
@@ -80,7 +80,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         app.ShouldHaveNoErrors();
     });
 
-    /// <summary>QOL-19: el editor se quita de en medio para capturar y vuelve si se cancela.</summary>
+    /// <summary>El editor se quita de en medio para capturar y vuelve si se cancela.</summary>
     [Fact]
     public void New_capture_from_the_editor_can_be_cancelled() => app.Run(() =>
     {
@@ -103,7 +103,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         app.ShouldHaveNoErrors();
     });
 
-    /// <summary>QOL-20: al abrir la app sale su ventana, una sola; se aparta para capturar y vuelve si se cancela.</summary>
+    /// <summary>Al abrir la app sale su ventana, una sola; se aparta para capturar y vuelve si se cancela.</summary>
     [Fact]
     public void Opening_the_app_shows_its_main_window() => app.Run(() =>
     {
@@ -147,7 +147,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         app.ShouldHaveNoErrors();
     });
 
-    /// <summary>QOL-21: cerrar la ventana deja la app en la bandeja y lo dice una vez, o la cierra si así se ha elegido.</summary>
+    /// <summary>Cerrar la ventana deja la app en la bandeja y lo dice una vez, o la cierra si así se ha elegido.</summary>
     [Fact]
     public void Closing_the_main_window_keeps_the_app_in_the_tray_or_exits() => app.Run(() =>
     {
@@ -201,7 +201,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
     }
 
-    /// <summary>QOL-17: avisa una vez de la versión nueva, se puede desactivar y el residente nunca se conecta.</summary>
+    /// <summary>Avisa una vez de la versión nueva, se puede desactivar y el residente nunca se conecta.</summary>
     [Fact]
     public void New_versions_are_announced_once_unless_disabled() => app.Run(() =>
     {
@@ -252,7 +252,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         app.ShouldHaveNoErrors();
     });
 
-    /// <summary>NFR-03 y NFR-07: menos de 40 MB en reposo y ninguna conexión de red.</summary>
+    /// <summary>Menos de 40 MB en reposo y ninguna conexión de red.</summary>
     [Fact]
     public void Resident_is_light_offline_and_exits_on_command() => app.Run(() =>
     {

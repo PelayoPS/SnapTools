@@ -6,7 +6,7 @@ using SnapTools.Core.Diagnostics;
 namespace SnapTools.Services.Ipc;
 
 /// <summary>
-/// Instancia única del proceso residente (ADR-010): mutex con nombre por sesión y una named pipe
+/// Instancia única del proceso residente: mutex con nombre por sesión y una named pipe
 /// por la que un segundo lanzamiento (p. ej. "SnapTools.exe --capture region") envía sus argumentos.
 /// La pipe es CurrentUserOnly: ningún otro usuario de la máquina puede enviar órdenes.
 /// </summary>

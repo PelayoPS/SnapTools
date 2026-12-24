@@ -9,7 +9,7 @@ using SnapTools.Services.Storage;
 namespace SnapTools.App.Resident;
 
 /// <summary>
-/// Lanzamiento especulativo del proceso de UI (ADR-011): se arranca mientras el usuario selecciona
+/// Lanzamiento especulativo del proceso de UI: se arranca mientras el usuario selecciona
 /// la región, para que al confirmar el editor ya esté caliente. Si se cancela, el proceso se cierra.
 /// </summary>
 internal sealed class EditorLauncher : IDisposable

@@ -31,7 +31,7 @@ internal readonly record struct Modifiers(bool Shift, bool Ctrl, bool Alt)
 
 /// <summary>
 /// Lienzo del editor: Win2D (<see cref="CanvasControl"/>) + una capa XAML encima para editar texto
-/// en el sitio. Gestiona zoom/desplazamiento (UI-05), selección (UI-02) y delega el ratón en la
+/// en el sitio. Gestiona zoom/desplazamiento, selección y delega el ratón en la
 /// herramienta activa.
 /// </summary>
 internal sealed partial class EditorCanvas : Grid
@@ -317,7 +317,7 @@ internal sealed partial class EditorCanvas : Grid
     /// <summary>Tolerancia de clic en píxeles de imagen, constante en pantalla.</summary>
     public float Tolerance(float dips = 5) => View.ToDocumentLength(dips);
 
-    // ---------------------------------------------------------------- Vista (UI-05)
+    // ---------------------------------------------------------------- Vista
 
     /// <summary>
     /// Zona visible del documento: la imagen entera al recortar; si no, la zona exportada con su
@@ -518,7 +518,7 @@ internal sealed partial class EditorCanvas : Grid
         _compositor = new RedactionCompositor(sender);
     }
 
-    // Estadísticas de fotogramas (NFR-02: 60 fps al dibujar). Se registran al cerrar el editor.
+    // Estadísticas de fotogramas (60 fps al dibujar). Se registran al cerrar el editor.
     private int _frames, _slowFrames, _strokeFrames;
     private double _drawMsTotal, _drawMsMax, _strokeMsTotal;
     private long _strokeStart;

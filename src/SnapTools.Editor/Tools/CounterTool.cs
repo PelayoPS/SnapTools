@@ -6,7 +6,7 @@ using Windows.System;
 namespace SnapTools.Editor.Tools;
 
 /// <summary>
-/// Contador numerado (DRW-07, T4.11): cada clic coloca el siguiente número. Se ve una vista previa
+/// Contador numerado: cada clic coloca el siguiente número. Se ve una vista previa
 /// bajo el cursor. Para cambiar un número basta con seleccionarlo y usar el campo «Número».
 /// </summary>
 internal sealed class CounterTool(EditorCanvas canvas) : EditorTool(canvas, ToolKind.Counter)

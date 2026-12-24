@@ -3,7 +3,7 @@ using SnapTools.Core.Diagnostics;
 namespace SnapTools.Services.Storage;
 
 /// <summary>
-/// Archivos temporales (§12.2 del plan): imágenes que el editor pasa al residente para fijarlas y
+/// Archivos temporales: imágenes que el editor pasa al residente para fijarlas y
 /// las que se arrastran a otra aplicación. Son capturas sin cifrar, así que se limpian al arrancar
 /// y al salir.
 /// </summary>

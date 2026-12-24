@@ -15,7 +15,7 @@ public enum HotkeyAction
     OpenHistory,
 }
 
-/// <summary>Qué hacer al confirmar una captura (QOL-04).</summary>
+/// <summary>Qué hacer al confirmar una captura.</summary>
 public enum AfterCaptureAction
 {
     OpenEditor,
@@ -24,7 +24,7 @@ public enum AfterCaptureAction
     CopyAndSave,
 }
 
-/// <summary>Formato de exportación (SAV-04).</summary>
+/// <summary>Formato de exportación.</summary>
 public enum ExportFormat { Png, Jpeg, WebP, Bmp }
 
 /// <summary>
@@ -40,7 +40,7 @@ public sealed class AppSettings
     /// <summary>"system", "es" o "en".</summary>
     public string Language { get; set; } = "system";
 
-    /// <summary>"system", "light" o "dark" (QOL-13).</summary>
+    /// <summary>"system", "light" o "dark".</summary>
     public string Theme { get; set; } = "system";
 
     public EditorSettings Editor { get; set; } = new();
@@ -62,15 +62,15 @@ public sealed class AppSettings
 
     public int WebPQuality { get; set; } = 90;
 
-    /// <summary>Última carpeta usada en "Guardar como…" (SAV-02).</summary>
+    /// <summary>Última carpeta usada en "Guardar como…".</summary>
     public string? LastSaveAsFolder { get; set; }
 
-    /// <summary>Guardar también una copia en la carpeta al capturar, sea cual sea la acción (SAV-06).</summary>
+    /// <summary>Guardar también una copia en la carpeta al capturar, sea cual sea la acción.</summary>
     public bool AutoSave { get; set; }
 
     public int TimerSeconds { get; set; } = 3;
 
-    /// <summary>Lo elegido en la ventana principal (QOL-20): qué capturar y cuántos segundos esperar antes.</summary>
+    /// <summary>Lo elegido en la ventana principal: qué capturar y cuántos segundos esperar antes.</summary>
     public CaptureKind MainCaptureKind { get; set; } = CaptureKind.Region;
 
     public int MainDelaySeconds { get; set; }
@@ -88,13 +88,13 @@ public sealed class AppSettings
     /// <summary>Ya se ha mostrado la ventana de bienvenida (primer arranque).</summary>
     public bool WelcomeShown { get; set; }
 
-    /// <summary>Al cerrar la ventana principal, seguir en la bandeja para que funcionen los atajos (QOL-21).</summary>
+    /// <summary>Al cerrar la ventana principal, seguir en la bandeja para que funcionen los atajos.</summary>
     public bool KeepInTray { get; set; } = true;
 
     /// <summary>Ya se ha avisado de que SnapTools sigue en la bandeja.</summary>
     public bool TrayNoticeShown { get; set; }
 
-    /// <summary>Buscar una vez por semana si hay una versión nueva en GitHub (QOL-17).</summary>
+    /// <summary>Buscar una vez por semana si hay una versión nueva en GitHub.</summary>
     public bool CheckForUpdates { get; set; } = true;
 
     /// <summary>Última consulta que tuvo respuesta (UTC) y la versión nueva que encontró, si la había.</summary>
@@ -102,25 +102,25 @@ public sealed class AppSettings
 
     public string? AvailableUpdate { get; set; }
 
-    /// <summary>Barra de modos arriba, mientras se elige qué capturar (OVL-09).</summary>
+    /// <summary>Barra de modos arriba, mientras se elige qué capturar.</summary>
     public bool ShowModeBar { get; set; } = true;
 
-    /// <summary>Barra de acciones rápidas al terminar de seleccionar (OVL-07).</summary>
+    /// <summary>Barra de acciones rápidas al terminar de seleccionar.</summary>
     public bool ShowQuickBar { get; set; } = true;
 
-    /// <summary>Incluir el puntero del ratón en la captura (CAP-12).</summary>
+    /// <summary>Incluir el puntero del ratón en la captura.</summary>
     public bool IncludeCursor { get; set; }
 
-    /// <summary>Imán a los bordes de ventanas y controles al seleccionar (OVL-05).</summary>
+    /// <summary>Imán a los bordes de ventanas y controles al seleccionar.</summary>
     public bool SnapToEdges { get; set; } = true;
 
-    /// <summary>Sombra alrededor de las capturas de ventana (CAP-05).</summary>
+    /// <summary>Sombra alrededor de las capturas de ventana.</summary>
     public bool WindowShadow { get; set; }
 
-    /// <summary>Última región capturada, en coordenadas virtuales, para repetirla (CAP-09).</summary>
+    /// <summary>Última región capturada, en coordenadas virtuales, para repetirla.</summary>
     public int[]? LastRegion { get; set; }
 
-    /// <summary>Historial de capturas (QOL-06).</summary>
+    /// <summary>Historial de capturas.</summary>
     public bool HistoryEnabled { get; set; } = true;
 
     public int HistoryMaxItems { get; set; } = 200;

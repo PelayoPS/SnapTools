@@ -7,7 +7,7 @@ public enum LogLevel { Debug, Info, Warn, Error }
 
 /// <summary>
 /// Registro local mínimo: archivo rotativo + salida de depuración. Nunca registra contenido
-/// de capturas, texto de OCR ni títulos de ventana a nivel Info (ver §12.1 del plan).
+/// de capturas, texto de OCR ni títulos de ventana a nivel Info.
 /// </summary>
 public static class Log
 {
@@ -63,7 +63,7 @@ public static class Log
     }
 }
 
-/// <summary>Medición de tiempos para los presupuestos de rendimiento (§11 del plan).</summary>
+/// <summary>Medición de tiempos para los presupuestos de rendimiento.</summary>
 public readonly struct PerfTimer
 {
     private readonly long _start;

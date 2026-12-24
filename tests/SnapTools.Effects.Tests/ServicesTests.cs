@@ -8,14 +8,14 @@ using SnapTools.Services.Storage;
 
 namespace SnapTools.Effects.Tests;
 
-/// <summary>Fase 5: inicio con Windows, modo portable, temporales y nombres de archivo.</summary>
-public sealed class Phase5ServicesTests : IDisposable
+/// <summary>Inicio con Windows, modo portable, temporales y nombres de archivo.</summary>
+public sealed class ServicesTests : IDisposable
 {
     /// <summary>Clave propia de cada test: nunca se toca la clave Run real.</summary>
     private readonly string _registryRoot = @"Software\SnapTools.Tests\" + Guid.NewGuid().ToString("N");
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "snaptools-fase5-" + Guid.NewGuid().ToString("N"));
 
-    public Phase5ServicesTests() => Directory.CreateDirectory(_folder);
+    public ServicesTests() => Directory.CreateDirectory(_folder);
 
     public void Dispose()
     {
@@ -29,7 +29,7 @@ public sealed class Phase5ServicesTests : IDisposable
         return key?.GetValue(RunKeyStartup.ValueName) as string;
     }
 
-    // ---------------------------------------------------------------- Iniciar con Windows (QOL-12)
+    // ---------------------------------------------------------------- Iniciar con Windows
 
     [Fact]
     public async Task Startup_is_registered_and_removed()
@@ -94,7 +94,7 @@ public sealed class Phase5ServicesTests : IDisposable
     public void Executable_is_read_from_the_command(string command, string expected) =>
         RunKeyStartup.ExecutableOf(command).ShouldBe(expected);
 
-    // ---------------------------------------------------------------- Modo portable (QOL-15)
+    // ---------------------------------------------------------------- Modo portable
 
     [Theory]
     [InlineData(@"E:\SnapTools\Capturas", @"Capturas")]
@@ -120,7 +120,7 @@ public sealed class Phase5ServicesTests : IDisposable
         AppPaths.IsWritable(Path.Combine(_folder, "no|válida")).ShouldBeFalse();
     }
 
-    // ---------------------------------------------------------------- Temporales (§12.2)
+    // ---------------------------------------------------------------- Temporales
 
     [Fact]
     public void Old_temporary_images_are_deleted_and_recent_ones_kept()
@@ -174,7 +174,7 @@ public sealed class Phase5ServicesTests : IDisposable
         TempFiles.Contains(@"C:\Windows\win.ini").ShouldBeFalse();
     }
 
-    // ---------------------------------------------------------------- Nombres de archivo (SAV-05)
+    // ---------------------------------------------------------------- Nombres de archivo
 
     [Fact]
     public void Template_accepts_english_and_spanish_tokens()

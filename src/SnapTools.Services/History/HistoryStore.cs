@@ -8,7 +8,7 @@ using SnapTools.Services.Storage;
 namespace SnapTools.Services.History;
 
 /// <summary>
-/// Historial en disco (QOL-06): por cada captura un PNG, una miniatura y un JSON con los
+/// Historial en disco: por cada captura un PNG, una miniatura y un JSON con los
 /// metadatos, en <c>%LOCALAPPDATA%\SnapTools\history</c> (local: no viaja con el perfil
 /// itinerante). Al añadir se borran las más antiguas si se superan los límites.
 /// </summary>

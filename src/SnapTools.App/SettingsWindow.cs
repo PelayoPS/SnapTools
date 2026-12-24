@@ -24,9 +24,9 @@ using static SnapTools.Editor.UiKit;
 namespace SnapTools.App;
 
 /// <summary>
-/// Ventana de configuración (T3.9, QOL-02). Corre en el proceso de UI (<c>--settings</c>) y
+/// Ventana de configuración. Corre en el proceso de UI (<c>--settings</c>) y
 /// escribe settings.json; el residente vigila el archivo y aplica los cambios (atajos incluidos)
-/// sin reiniciar. Solo usa controles verificados con Native AOT (ADR-014): sin NavigationView,
+/// sin reiniciar. Solo usa controles verificados con Native AOT: sin NavigationView,
 /// ToggleSwitch ni NumberBox.
 /// </summary>
 public sealed class SettingsWindow : Window
@@ -141,7 +141,7 @@ public sealed class SettingsWindow : Window
         AddNumber(Strings.WebPQualityOption, s.WebPQuality, 1, 100, (x, v) => x.WebPQuality = v);
         AddCheck(Strings.AutoSaveOption, s.AutoSave, (x, v) => x.AutoSave = v);
 
-        // ---------------------------------------------------------------- Historial (QOL-06)
+        // ---------------------------------------------------------------- Historial
         Section(Strings.SettingsHistory);
         AddCheck(Strings.HistoryEnabled, s.HistoryEnabled, (x, v) => x.HistoryEnabled = v);
         _page.Children.Add(Hint(Strings.HistoryPrivacy));
@@ -167,7 +167,7 @@ public sealed class SettingsWindow : Window
             TextButton(Strings.ShowWelcome, () => UiProcess.Start(UiProcess.Welcome))));
     }
 
-    /// <summary>Búsqueda semanal de versiones nuevas y botón para buscar ahora (QOL-17).</summary>
+    /// <summary>Búsqueda semanal de versiones nuevas y botón para buscar ahora.</summary>
     private void AddUpdates()
     {
         AddCheck(Strings.CheckForUpdates, Settings.CheckForUpdates, (x, v) => x.CheckForUpdates = v);

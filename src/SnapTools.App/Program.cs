@@ -6,7 +6,7 @@ using SnapTools.App.Updates;
 namespace SnapTools.App;
 
 /// <summary>
-/// Punto de entrada (ADR-011). Un único ejecutable con dos papeles:
+/// Punto de entrada. Un único ejecutable con dos papeles:
 /// <list type="bullet">
 /// <item>sin argumentos o con <c>--capture …</c>: proceso <b>residente</b> Win32 puro (bandeja, atajos, overlay);</item>
 /// <item><c>--editor --pipe NOMBRE</c>: proceso de <b>UI</b> con WinUI 3, que recibe la imagen por la pipe;</item>

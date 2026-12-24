@@ -8,7 +8,7 @@ namespace SnapTools.App;
 
 /// <summary>
 /// Habla con los demás procesos de SnapTools y les cede el primer plano. Cada ventana de WinUI vive en su
-/// propio proceso (ADR-011): si una falla, las demás siguen.
+/// propio proceso: si una falla, las demás siguen.
 /// </summary>
 internal static class UiProcess
 {

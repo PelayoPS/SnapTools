@@ -3,7 +3,7 @@ using SnapTools.Core.Geometry;
 namespace SnapTools.Core.Imaging;
 
 /// <summary>
-/// Imagen en memoria en formato BGRA8 premultiplicado (ADR-005), filas de arriba abajo,
+/// Imagen en memoria en formato BGRA8 premultiplicado, filas de arriba abajo,
 /// sin relleno entre filas (stride = ancho × 4).
 /// </summary>
 public sealed class PixelBuffer

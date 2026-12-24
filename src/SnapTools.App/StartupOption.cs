@@ -9,7 +9,7 @@ using SnapTools.Services.Startup;
 namespace SnapTools.App;
 
 /// <summary>
-/// Casilla "Iniciar con Windows" (QOL-12). El estado lo da Windows, así que se consulta cada vez; si
+/// Casilla "Iniciar con Windows". El estado lo da Windows, así que se consulta cada vez; si
 /// no deja cambiarlo (directiva, o desactivado en el Administrador de tareas), se explica por qué.
 /// </summary>
 internal static class StartupOption

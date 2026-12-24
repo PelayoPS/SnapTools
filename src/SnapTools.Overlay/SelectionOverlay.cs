@@ -45,7 +45,7 @@ public sealed class SelectionOverlay : IDisposable
     public event Action<OverlayResult>? Completed;
     public event Action<double>? FirstFrameShown;
 
-    /// <summary>Tecla C sin Ctrl: color "#RRGGBB" del píxel bajo el cursor (OVL-03).</summary>
+    /// <summary>Tecla C sin Ctrl: color "#RRGGBB" del píxel bajo el cursor.</summary>
     public event Action<string>? ColorPicked;
 
     public bool IsOpen => _windows.Count > 0;
@@ -64,7 +64,7 @@ public sealed class SelectionOverlay : IDisposable
     private bool IsDragging => _drag is DragKind.Create or DragKind.Move or DragKind.Resize;
     internal ScreenSnapshot Snapshot => _snapshot ?? throw new InvalidOperationException("Overlay cerrado");
 
-    /// <summary>Barra de modos (OVL-09). Empieza por los dos modos, en el orden de <see cref="OverlayMode"/>.</summary>
+    /// <summary>Barra de modos. Empieza por los dos modos, en el orden de <see cref="OverlayMode"/>.</summary>
     private static readonly ModeButton[] s_modeButtons =
     [
         new(ModeCommand.Region, "\uF407", _ => Strings.ModeRegion),
@@ -80,7 +80,7 @@ public sealed class SelectionOverlay : IDisposable
     /// <summary>Botón de la barra de modos bajo el cursor.</summary>
     internal ModeButton? ModeHover => ModeBar().IndexAt(Cursor) is >= 0 and var index ? ModeButtons[index] : null;
 
-    /// <summary>Botones de la barra rápida (OVL-07): acción, icono (Segoe MDL2) y texto de ayuda.</summary>
+    /// <summary>Botones de la barra rápida: acción, icono (Segoe MDL2) y texto de ayuda.</summary>
     internal static readonly (OverlayAction Action, string Glyph, Func<string> Tip)[] QuickButtons =
     [
         (OverlayAction.Copy, "\uE8C8", () => Strings.QuickCopy),
@@ -285,7 +285,7 @@ public sealed class SelectionOverlay : IDisposable
         }
     }
 
-    // ---------------------------------------------------------------- Teclado (OVL-04, OVL-06)
+    // ---------------------------------------------------------------- Teclado
 
     internal void OnKeyDown(int vk)
     {
@@ -369,7 +369,7 @@ public sealed class SelectionOverlay : IDisposable
         Announce(AccessibleName());
     }
 
-    /// <summary>Botón o tecla de la barra de modos (OVL-09).</summary>
+    /// <summary>Botón o tecla de la barra de modos.</summary>
     private void Run(ModeCommand command)
     {
         switch (command)
@@ -403,8 +403,8 @@ public sealed class SelectionOverlay : IDisposable
     };
 
     /// <summary>
-    /// Tab y Mayús+Tab recorren las ventanas visibles, de la más alta a la más baja, y los monitores
-    /// (NFR-09). En modo región quedan como selección ajustable con las flechas; en modo ventana, resaltadas.
+    /// Tab y Mayús+Tab recorren las ventanas visibles, de la más alta a la más baja, y los monitores.
+    /// En modo región quedan como selección ajustable con las flechas; en modo ventana, resaltadas.
     /// </summary>
     private void CycleTarget(bool backwards)
     {
@@ -444,7 +444,7 @@ public sealed class SelectionOverlay : IDisposable
         return targets;
     }
 
-    // ---------------------------------------------------------------- Lector de pantalla (NFR-09)
+    // ---------------------------------------------------------------- Lector de pantalla
 
     /// <summary>Qué hace el overlay y con qué teclas: es lo que se oye al abrirse.</summary>
     internal string AccessibleName() => Mode == OverlayMode.Window ? Strings.OverlayNameWindow : Strings.OverlayNameRegion;
@@ -516,7 +516,7 @@ public sealed class SelectionOverlay : IDisposable
         return new PixelRect(x, y, Math.Min(r.Width, bounds.Width), Math.Min(r.Height, bounds.Height));
     }
 
-    // ---------------------------------------------------------------- Imán (OVL-05)
+    // ---------------------------------------------------------------- Imán
 
     /// <summary>Activo según la opción; Alt lo desactiva mientras se mantiene pulsada.</summary>
     private bool SnapActive => Options.SnapToEdges && User32.GetKeyState(VK.MENU) >= 0;
@@ -605,7 +605,7 @@ public sealed class SelectionOverlay : IDisposable
         var monitor = Snapshot.MonitorAt(Cursor).Monitor;
         double s = monitor.Scale;
         int box = MagnifierCells * MagnifierCellSize();
-        int infoH = (int)(66 * s); // tres líneas: coordenadas, HEX y RGB (OVL-03)
+        int infoH = (int)(66 * s); // tres líneas: coordenadas, HEX y RGB
         int w = box, h = box + infoH, off = (int)(24 * s);
         int x = Cursor.X + off, y = Cursor.Y + off;
         if (x + w > monitor.Bounds.Right) x = Cursor.X - off - w;
@@ -613,7 +613,7 @@ public sealed class SelectionOverlay : IDisposable
         return new PixelRect(x, y, w, h);
     }
 
-    // ---------------------------------------------------------------- Barra de modos (OVL-09) y barra rápida (OVL-07)
+    // ---------------------------------------------------------------- Barra de modos y barra rápida
 
     /// <summary>Arriba, en el centro del monitor del cursor. Solo mientras no hay nada elegido: nunca tapa la selección.</summary>
     internal IconBar ModeBar()

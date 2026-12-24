@@ -20,8 +20,8 @@ internal enum CaptureCommand { Region, Window, Screen, AllScreens, Timer, Repeat
 
 /// <summary>
 /// Orquesta una captura: pantalla congelada → overlay (o captura directa) → acción: la
-/// post-captura configurada (QOL-04) o la elegida en la barra rápida (OVL-07): copiar, guardar,
-/// editar, extraer texto (QOL-08) o fijar (QOL-07). Cada captura entra en el historial (QOL-06).
+/// post-captura configurada o la elegida en la barra rápida: copiar, guardar,
+/// editar, extraer texto o fijar. Cada captura entra en el historial.
 /// </summary>
 internal sealed class CaptureController(
     SettingsService settings,
@@ -30,8 +30,8 @@ internal sealed class CaptureController(
     EditorLauncher editor) : IDisposable
 {
     /// <summary>Lo que se ha pedido al abrir el overlay. Se conserva mientras corre el temporizador.</summary>
-    /// <param name="Ocr">La región es para copiar su texto (QOL-08).</param>
-    /// <param name="Caller">Ventana que la ha pedido y se ha minimizado (QOL-19, QOL-20): vuelve si no se abre el editor.</param>
+    /// <param name="Ocr">La región es para copiar su texto.</param>
+    /// <param name="Caller">Ventana que la ha pedido y se ha minimizado: vuelve si no se abre el editor.</param>
     /// <param name="CloseCaller">Es la ventana principal: el editor ocupa su lugar y ella se cierra.</param>
     private sealed record Request(OverlayMode Mode = OverlayMode.Region, bool Ocr = false, nint Caller = 0, bool CloseCaller = false);
 
@@ -137,7 +137,7 @@ internal sealed class CaptureController(
             ShowModeBar: s.ShowModeBar,
             TimerSeconds: s.TimerSeconds), trigger);
 
-        // Con el overlay ya visible, arrancamos el editor en paralelo (ADR-011).
+        // Con el overlay ya visible, arrancamos el editor en paralelo.
         if (s.AfterCapture == AfterCaptureAction.OpenEditor && !ocr)
         {
             try { editor.Prepare(); }
@@ -172,7 +172,7 @@ internal sealed class CaptureController(
             var info = InfoFor(snapshot, result.Region, result.Kind, result.Window, image);
             snapshot.Dispose();
             snapshot = null!;
-            // La región de un OCR no es una captura que se quiera repetir (CAP-09).
+            // La región de un OCR no es una captura que se quiera repetir.
             if (result.Kind == CaptureKind.Region && !ocr) RememberRegion(result.Region);
 
             if (isWindow && action != OverlayAction.Ocr) image = await AddShadowAsync(image);
@@ -222,7 +222,7 @@ internal sealed class CaptureController(
         _ = DeliverAndRecordAsync(image, info, settings.Current.AfterCapture);
     }
 
-    // ---------------------------------------------------------------- Repetir región (CAP-09)
+    // ---------------------------------------------------------------- Repetir región
 
     private void RememberRegion(PixelRect r)
     {
@@ -259,7 +259,7 @@ internal sealed class CaptureController(
             window is null ? null : WindowEnumerator.GetProcessName(window.ProcessId), window?.Title, image.SourceDpi);
     }
 
-    // ---------------------------------------------------------------- Ventana de la lista (CAP-07)
+    // ---------------------------------------------------------------- Ventana de la lista
 
     public async Task CaptureWindowAsync(WindowInfo window)
     {
@@ -276,7 +276,7 @@ internal sealed class CaptureController(
         }
     }
 
-    /// <summary>Sombra opcional de las capturas de ventana (CAP-05), fuera del hilo que atiende los atajos y la bandeja.</summary>
+    /// <summary>Sombra opcional de las capturas de ventana, fuera del hilo que atiende los atajos y la bandeja.</summary>
     private async Task<PixelBuffer> AddShadowAsync(PixelBuffer image) =>
         settings.Current.WindowShadow ? await Task.Run(() => ImageOps.DropShadow(image)) : image;
 
@@ -315,7 +315,7 @@ internal sealed class CaptureController(
                 break;
         }
 
-        // Guardado automático (SAV-06): una copia en la carpeta aunque la acción no sea guardar.
+        // Guardado automático: una copia en la carpeta aunque la acción no sea guardar.
         if (settings.Current.AutoSave && action is AfterCaptureAction.OpenEditor or AfterCaptureAction.CopyToClipboard)
         {
             try
@@ -371,7 +371,7 @@ internal sealed class CaptureController(
     private static void ShowInFolder(string path) =>
         Shell32.ShellExecuteW(0, "open", "explorer.exe", $"/select,\"{path}\"", null, SW.SHOWNORMAL);
 
-    // ---------------------------------------------------------------- Fijar (QOL-07)
+    // ---------------------------------------------------------------- Fijar
 
     public void Pin(PixelBuffer image, PixelRect? screenRect, CaptureInfo info)
     {
@@ -382,7 +382,7 @@ internal sealed class CaptureController(
         Log.Info($"Imagen fijada ({image.Width}×{image.Height}); fijadas: {PinWindow.Count}");
     }
 
-    // ---------------------------------------------------------------- OCR (QOL-08)
+    // ---------------------------------------------------------------- OCR
 
     private async Task RecognizeAsync(PixelBuffer image)
     {
@@ -407,7 +407,7 @@ internal sealed class CaptureController(
         ActionToast.Show(Strings.OcrCopied(text.Length), preview.ReplaceLineEndings(" ⏎ "), null, []);
     }
 
-    // ---------------------------------------------------------------- Historial (QOL-06)
+    // ---------------------------------------------------------------- Historial
 
     private void AddToHistory(PixelBuffer image, CaptureInfo info)
     {

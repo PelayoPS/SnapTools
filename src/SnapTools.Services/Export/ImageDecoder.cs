@@ -6,7 +6,7 @@ using Windows.Storage.Streams;
 namespace SnapTools.Services.Export;
 
 /// <summary>
-/// Abre imágenes existentes (QOL-10, QOL-11): PNG, JPG, BMP, GIF, TIFF, ICO, HEIC… con WIC y WebP
+/// Abre imágenes existentes: PNG, JPG, BMP, GIF, TIFF, ICO, HEIC… con WIC y WebP
 /// con libwebp. Devuelve BGRA premultiplicado, con la orientación EXIF aplicada.
 /// </summary>
 public static class ImageDecoder

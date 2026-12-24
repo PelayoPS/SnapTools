@@ -35,7 +35,7 @@ internal sealed record Palette
     public required uint AccentText { get; init; }
     public required uint AccentHoverText { get; init; }
 
-    /// <summary>Con un tema de contraste solo se usan los colores que ha elegido el usuario (NFR-09).</summary>
+    /// <summary>Con un tema de contraste solo se usan los colores que ha elegido el usuario.</summary>
     private static Palette HighContrast()
     {
         uint window = Accessibility.SystemColor(COLOR.WINDOW), text = Accessibility.SystemColor(COLOR.WINDOWTEXT);

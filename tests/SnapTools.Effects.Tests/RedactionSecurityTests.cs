@@ -12,7 +12,7 @@ using Windows.Graphics.Imaging;
 namespace SnapTools.Effects.Tests;
 
 /// <summary>
-/// Prueba de seguridad de la censura (§9.4 del plan, CEN-04): para cada tipo de censura y cada
+/// Prueba de seguridad de la censura: para cada tipo de censura y cada
 /// formato, el archivo exportado no conserva los píxeles originales de la zona censurada.
 /// </summary>
 public class RedactionSecurityTests

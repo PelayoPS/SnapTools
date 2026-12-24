@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace SnapTools.Interop;
 
 /// <summary>
-/// Diálogos y acciones de Shell sin WinRT ni COM manual (SAV-01, SAV-11): funcionan igual en el
+/// Diálogos y acciones de Shell sin WinRT ni COM manual: funcionan igual en el
 /// proceso residente (Win32 puro) y en el editor, y son compatibles con Native AOT.
 /// </summary>
 public static unsafe partial class ShellDialogs
@@ -124,7 +124,7 @@ public static unsafe partial class ShellDialogs
         }
     }
 
-    /// <summary>Diálogo nativo "Abrir" (QOL-10). Devuelve la ruta elegida o null si se cancela.</summary>
+    /// <summary>Diálogo nativo "Abrir". Devuelve la ruta elegida o null si se cancela.</summary>
     public static string? OpenFile(nint owner, string title, string? initialFolder, IReadOnlyList<FileFilter> filters)
     {
         var filterText = string.Concat(filters.Select(f => $"{f.Name} ({f.Pattern})\0{f.Pattern}\0")) + "\0";
@@ -150,7 +150,7 @@ public static unsafe partial class ShellDialogs
         }
     }
 
-    /// <summary>Abre el Explorador con el archivo seleccionado (SAV-11).</summary>
+    /// <summary>Abre el Explorador con el archivo seleccionado.</summary>
     public static void ShowInFolder(string path)
     {
         CoInitializeEx(0, 0x2); // STA; si ya estaba inicializado devuelve S_FALSE o RPC_E_CHANGED_MODE.
@@ -170,7 +170,7 @@ public static unsafe partial class ShellDialogs
         }
     }
 
-    /// <summary>Diálogo "Abrir con…" de Windows (SAV-11).</summary>
+    /// <summary>Diálogo "Abrir con…" de Windows.</summary>
     public static void OpenWith(nint owner, string path)
     {
         fixed (char* pFile = path)

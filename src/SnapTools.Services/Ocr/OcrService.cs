@@ -6,7 +6,7 @@ using Windows.Media.Ocr;
 namespace SnapTools.Services.Ocr;
 
 /// <summary>
-/// Reconocimiento de texto con el motor de Windows (QOL-08), sin red ni dependencias. Usa los
+/// Reconocimiento de texto con el motor de Windows, sin red ni dependencias. Usa los
 /// idiomas del perfil del usuario; si ninguno tiene OCR instalado, <see cref="IsAvailable"/> es false.
 /// </summary>
 public static class OcrService

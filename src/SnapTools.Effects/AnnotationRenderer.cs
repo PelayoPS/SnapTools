@@ -10,8 +10,8 @@ using Windows.UI;
 namespace SnapTools.Effects;
 
 /// <summary>
-/// Dibuja los objetos del documento con Win2D. Lo usan el lienzo y la exportación (NFR-11:
-/// lo que se ve es lo que se exporta). Las coordenadas son píxeles de la imagen: quien llama
+/// Dibuja los objetos del documento con Win2D. Lo usan el lienzo y la exportación:
+/// lo que se ve es lo que se exporta. Las coordenadas son píxeles de la imagen: quien llama
 /// fija la transformación de la sesión.
 /// </summary>
 public static class AnnotationRenderer
@@ -45,7 +45,7 @@ public static class AnnotationRenderer
         }
     }
 
-    // ---------------------------------------------------------------- Contador (DRW-07)
+    // ---------------------------------------------------------------- Contador
 
     private static readonly ConditionalWeakTable<CounterObject, CanvasTextLayout> s_counterCache = new();
 
@@ -122,7 +122,7 @@ public static class AnnotationRenderer
     }
 
     /// <summary>
-    /// Resaltador (DRW-02): mezcla "mínimo" (oscurecer). El texto oscuro de debajo sigue igual de
+    /// Resaltador: mezcla "mínimo" (oscurecer). El texto oscuro de debajo sigue igual de
     /// oscuro y el fondo claro toma el color, como un rotulador real. La opacidad aclara el color
     /// hacia el blanco en lugar de usar transparencia.
     /// </summary>
@@ -141,7 +141,7 @@ public static class AnnotationRenderer
         return new ArgbColor(255, Lerp(style.Color.R), Lerp(style.Color.G), Lerp(style.Color.B));
     }
 
-    /// <summary>Suavizado del trazo a mano alzada (DRW-01): spline Catmull-Rom convertida a Béziers cúbicas.</summary>
+    /// <summary>Suavizado del trazo a mano alzada: spline Catmull-Rom convertida a Béziers cúbicas.</summary>
     public static CanvasGeometry BuildSmoothPath(ICanvasResourceCreator device, ReadOnlySpan<Vector2> pts)
     {
         using var builder = new CanvasPathBuilder(device);

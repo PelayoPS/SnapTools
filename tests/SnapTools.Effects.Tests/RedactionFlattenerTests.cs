@@ -10,7 +10,7 @@ using SnapTools.Core.Imaging;
 namespace SnapTools.Effects.Tests;
 
 /// <summary>
-/// "Guardar proyecto con la censura aplicada" (§12.1, R-08): el archivo que se comparte no lleva nada
+/// "Guardar proyecto con la censura aplicada": el archivo que se comparte no lleva nada
 /// de lo censurado ni de lo recortado, y al abrirlo se ve igual que el original.
 /// </summary>
 public class RedactionFlattenerTests

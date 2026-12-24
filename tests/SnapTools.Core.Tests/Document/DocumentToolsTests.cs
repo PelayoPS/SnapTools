@@ -7,8 +7,8 @@ using SnapTools.Core.Imaging;
 
 namespace SnapTools.Core.Tests.Document;
 
-/// <summary>Fase 4: contador, foco, rotar/voltear/redimensionar y proyecto .snapt.</summary>
-public class Phase4DocumentTests
+/// <summary>Contador, foco, rotar/voltear/redimensionar y proyecto .snapt.</summary>
+public class DocumentToolsTests
 {
     private static PixelBuffer Numbered(int w, int h)
     {

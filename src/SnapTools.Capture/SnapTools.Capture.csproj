@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Captura de pantalla, monitores y ventanas (BitBlt, PrintWindow; WGC y DXGI en fase 4). -->
+  <!-- Captura de pantalla, monitores y ventanas (BitBlt, PrintWindow). -->
   <PropertyGroup>
     <TargetFramework>$(WindowsTfm)</TargetFramework>
     <TargetPlatformMinVersion>$(WindowsMinVersion)</TargetPlatformMinVersion>

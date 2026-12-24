@@ -5,7 +5,7 @@ using SnapTools.Interop;
 namespace SnapTools.Overlay;
 
 /// <summary>
-/// Aviso con acciones (QOL-05): miniatura, título, texto y botones (Abrir, Editar, Carpeta…), en la
+/// Aviso con acciones: miniatura, título, texto y botones (Abrir, Editar, Carpeta…), en la
 /// esquina inferior derecha del monitor del cursor. No roba el foco, no sale en las capturas y se
 /// cierra solo a los 7 s (se detiene mientras el ratón está encima). Solo hay uno a la vez.
 /// </summary>

@@ -6,7 +6,7 @@ namespace SnapTools.Services.Hotkeys;
 /// <summary>
 /// Windows 11 reserva Impr Pant para la Herramienta Recortes (ajuste
 /// "Usar la tecla Impr Pant para abrir la captura de pantalla"). Detectamos el ajuste y
-/// abrimos la página de Configuración correspondiente para que el usuario decida (QOL-03).
+/// abrimos la página de Configuración correspondiente para que el usuario decida.
 /// </summary>
 public static class PrintScreenKey
 {

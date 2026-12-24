@@ -4,7 +4,7 @@ using SnapTools.Core.Diagnostics;
 namespace SnapTools.Services.Storage;
 
 /// <summary>
-/// Copias de recuperación del editor (NFR-08): cada proceso de editor guarda su documento en
+/// Copias de recuperación del editor: cada proceso de editor guarda su documento en
 /// <c>recovery\editor-PID.snapt</c> y lo borra al cerrarse bien. Si el archivo sigue ahí y su
 /// proceso ya no existe, el editor se cerró de forma inesperada y se ofrece recuperarlo.
 /// </summary>

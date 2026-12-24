@@ -24,8 +24,8 @@ using static SnapTools.Editor.UiKit;
 namespace SnapTools.Editor;
 
 /// <summary>
-/// Ventana del editor (T2.3): barra de herramientas, barra de propiedades contextual, lienzo y
-/// barra de estado sobre fondo Mica. La interfaz se construye en código (ADR-014): sin XAML ni
+/// Ventana del editor: barra de herramientas, barra de propiedades contextual, lienzo y
+/// barra de estado sobre fondo Mica. La interfaz se construye en código: sin XAML ni
 /// bindings por reflexión, compatible con Native AOT.
 /// </summary>
 public sealed partial class EditorWindow : Window
@@ -232,7 +232,7 @@ public sealed partial class EditorWindow : Window
             AnnounceSelection();
         };
         _canvas.DocumentChanged += UpdateCommands;
-        // Copia de recuperación (NFR-08): 2 s después del último cambio, en segundo plano.
+        // Copia de recuperación: 2 s después del último cambio, en segundo plano.
         _recoveryTimer = DispatcherQueue.CreateTimer();
         _recoveryTimer.Interval = TimeSpan.FromSeconds(2);
         _recoveryTimer.IsRepeating = false;
@@ -291,7 +291,7 @@ public sealed partial class EditorWindow : Window
 
     // ---------------------------------------------------------------- Acciones
 
-    /// <summary>Otra captura (QOL-19). Esta ventana se minimiza, así que no se pierde lo que tenga sin guardar.</summary>
+    /// <summary>Otra captura. Esta ventana se minimiza, así que no se pierde lo que tenga sin guardar.</summary>
     private void NewCapture()
     {
         _canvas.FinishPendingEdit();
@@ -362,7 +362,7 @@ public sealed partial class EditorWindow : Window
 
     private nint Hwnd => Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
 
-    /// <summary>Botón que se arrastra a otra app (SAV-08): suelta un PNG con el nombre de la plantilla.</summary>
+    /// <summary>Botón que se arrastra a otra app: suelta un PNG con el nombre de la plantilla.</summary>
     /// <remarks>
     /// Es un <see cref="Border"/> y no un <see cref="Button"/>: el botón captura el puntero al
     /// pulsarlo y eso impide que WinUI inicie el arrastre.
@@ -392,7 +392,7 @@ public sealed partial class EditorWindow : Window
                 var path = await _host.CreateDragFileAsync(image, _document.Info);
                 var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
                 e.Data.RequestedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
-                // Lista explícita: con AOT, la colección "[file]" es un tipo sintetizado sin CCW para WinRT (ADR-014).
+                // Lista explícita: con AOT, la colección "[file]" es un tipo sintetizado sin CCW para WinRT.
                 e.Data.SetStorageItems(new List<Windows.Storage.IStorageItem> { file });
                 e.Data.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(file));
                 Log.Info($"Editor: arrastre preparado ({image.Width}×{image.Height})");
@@ -434,7 +434,7 @@ public sealed partial class EditorWindow : Window
             e.Handled = true;
             return;
         }
-        // Si se ha llegado a un botón o una lista con el teclado, Espacio, Intro, Tab y las flechas son suyos (NFR-09).
+        // Si se ha llegado a un botón o una lista con el teclado, Espacio, Intro, Tab y las flechas son suyos.
         bool onControl = !_canvas.HasFocus && focused is Control { FocusState: FocusState.Keyboard };
         e.Handled = ctrl ? HandleCtrlKey(e.Key, shift, onControl) : onControl ? HandleControlKey(e.Key, mods, focused) : HandleKey(e.Key, mods);
     }
@@ -654,7 +654,7 @@ public sealed partial class EditorWindow : Window
         });
     }
 
-    // ---------------------------------------------------------------- Propiedades (UI-04)
+    // ---------------------------------------------------------------- Propiedades
 
     private sealed record Context(ToolKind Kind, ToolStyleSettings Style, ToolKind ApplyAs);
 
@@ -775,7 +775,7 @@ public sealed partial class EditorWindow : Window
         AddDeleteButton();
     }
 
-    /// <summary>Censura (CEN-01…03): tipo, tamaño de bloque o intensidad, y color de la caja.</summary>
+    /// <summary>Censura: tipo, tamaño de bloque o intensidad, y color de la caja.</summary>
     private void BuildRedactProperties(Context ctx)
     {
         var s = ctx.Style;
@@ -798,7 +798,7 @@ public sealed partial class EditorWindow : Window
         AddDeleteButton();
     }
 
-    /// <summary>Contador (DRW-07): color, tamaño y, si hay uno seleccionado, su número.</summary>
+    /// <summary>Contador: color, tamaño y, si hay uno seleccionado, su número.</summary>
     private void BuildCounterProperties(Context ctx)
     {
         var s = ctx.Style;
@@ -819,7 +819,7 @@ public sealed partial class EditorWindow : Window
         AddDeleteButton();
     }
 
-    /// <summary>Foco (DRW-08): forma de la zona y cuánto se oscurece el resto.</summary>
+    /// <summary>Foco: forma de la zona y cuánto se oscurece el resto.</summary>
     private void BuildSpotlightProperties(Context ctx)
     {
         var s = ctx.Style;
@@ -843,7 +843,7 @@ public sealed partial class EditorWindow : Window
         }));
     }
 
-    /// <summary>Panel de borde, esquinas y sombra (BRD-01…03). Los valores se recuerdan en los ajustes.</summary>
+    /// <summary>Panel de borde, esquinas y sombra. Los valores se recuerdan en los ajustes.</summary>
     private StackPanel BuildFramePanel()
     {
         var ps = _host.Settings.Editor.Presentation;
@@ -970,7 +970,7 @@ public sealed partial class EditorWindow : Window
         menu.Items.Add(MenuItem(Strings.ResizeImage, "\uE740", () => ShowResize(more)));
         menu.Items.Add(new MenuFlyoutSeparator());
         // Tema: elementos normales con una marca. Con AOT, abrir un MenuFlyoutSubItem con
-        // RadioMenuFlyoutItem termina el proceso (0xC000027B, ADR-014).
+        // RadioMenuFlyoutItem termina el proceso (0xC000027B).
         var themeItems = new List<(string Value, MenuFlyoutItem Item)>();
         foreach (var (value, text) in new[] { ("system", Strings.ThemeSystem), ("light", Strings.ThemeLight), ("dark", Strings.ThemeDark) })
         {
@@ -994,7 +994,7 @@ public sealed partial class EditorWindow : Window
         return more;
     }
 
-    // ---------------------------------------------------------------- Imagen (EDT-02/03)
+    // ---------------------------------------------------------------- Imagen
 
     private void Orient(OrientationOp op)
     {
@@ -1012,7 +1012,7 @@ public sealed partial class EditorWindow : Window
     }
 
     /// <summary>
-    /// Cambiar tamaño (EDT-03): ancho y alto en píxeles o porcentaje, manteniendo la proporción.
+    /// Cambiar tamaño: ancho y alto en píxeles o porcentaje, manteniendo la proporción.
     /// Las anotaciones, grosores y el recorte se escalan igual. Es un Flyout (verificado con AOT).
     /// </summary>
     private void ShowResize(FrameworkElement anchor)

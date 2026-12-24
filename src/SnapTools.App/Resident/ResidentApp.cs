@@ -20,7 +20,7 @@ using SnapTools.Services.Tray;
 namespace SnapTools.App.Resident;
 
 /// <summary>
-/// Proceso residente (ADR-011): Win32 puro, sin WinUI. Bandeja, atajos globales, overlay,
+/// Proceso residente: Win32 puro, sin WinUI. Bandeja, atajos globales, overlay,
 /// portapapeles y guardado rápido. Ocupa unos pocos MB mientras espera.
 /// </summary>
 internal sealed class ResidentApp : IDisposable
@@ -136,7 +136,7 @@ internal sealed class ResidentApp : IDisposable
                 MessageLoop.Quit();
                 break;
             case "--show" when !startup:
-                OpenMainWindow(); // han vuelto a abrir la app (QOL-20)
+                OpenMainWindow(); // han vuelto a abrir la app
                 break;
             case UiProcess.MainCapture when args.Length > 3 && nint.TryParse(args[1], CultureInfo.InvariantCulture, out var main)
                 && ParseCapture(args[2]) is { } chosen && int.TryParse(args[3], CultureInfo.InvariantCulture, out int delay):
@@ -171,7 +171,7 @@ internal sealed class ResidentApp : IDisposable
         }
     }
 
-    /// <summary>Al cerrar la ventana principal se sigue en la bandeja, avisando la primera vez, o se sale (QOL-21).</summary>
+    /// <summary>Al cerrar la ventana principal se sigue en la bandeja, avisando la primera vez, o se sale.</summary>
     private void OnMainWindowClosed()
     {
         var settings = _settings.Current;
@@ -276,7 +276,7 @@ internal sealed class ResidentApp : IDisposable
         }
     }
 
-    /// <param name="caller">Editor minimizado que pide la captura (QOL-19), o 0.</param>
+    /// <param name="caller">Editor minimizado que pide la captura, o 0.</param>
     private void StartCapture(CaptureCommand command, PerfTimer trigger, nint caller = 0)
     {
         _capture.Start(command, trigger, caller);
@@ -370,7 +370,7 @@ internal sealed class ResidentApp : IDisposable
 
     private static void OpenHistoryWindow() => UiProcess.Start(UiProcess.History);
 
-    /// <summary>Ventanas de otras apps (también minimizadas o tapadas) para capturarlas directamente (CAP-07).</summary>
+    /// <summary>Ventanas de otras apps (también minimizadas o tapadas) para capturarlas directamente.</summary>
     private List<TrayMenuItem> WindowListMenu(bool busy)
     {
         var items = new List<TrayMenuItem>();
@@ -385,7 +385,7 @@ internal sealed class ResidentApp : IDisposable
         return items;
     }
 
-    // ---------------------------------------------------------------- Abrir, pegar, fijar (QOL-07, QOL-10, QOL-11)
+    // ---------------------------------------------------------------- Abrir, pegar, fijar
 
     private void OpenImageDialog()
     {
@@ -440,7 +440,7 @@ internal sealed class ResidentApp : IDisposable
         }
     }
 
-    // ---------------------------------------------------------------- Recuperación (NFR-08)
+    // ---------------------------------------------------------------- Recuperación
 
     private void OfferRecovery()
     {
