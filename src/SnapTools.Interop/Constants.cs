@@ -13,6 +13,7 @@ public static class WM
     public const uint CLOSE = 0x0010;
     public const uint ERASEBKGND = 0x0014;
     public const uint SETCURSOR = 0x0020;
+    public const uint SETICON = 0x0080;
     public const uint MOUSEACTIVATE = 0x0021;
     public const uint CONTEXTMENU = 0x007B;
     public const uint NCHITTEST = 0x0084;
@@ -261,12 +262,21 @@ public static class GMEM
     public const uint ZEROINIT = 0x0040;
 }
 
+public static class COLOR
+{
+    public const int WINDOW = 5;
+    public const int WINDOWTEXT = 8;
+    public const int HIGHLIGHT = 13;
+    public const int HIGHLIGHTTEXT = 14;
+}
+
 public static class SM
 {
     public const int XVIRTUALSCREEN = 76;
     public const int YVIRTUALSCREEN = 77;
     public const int CXVIRTUALSCREEN = 78;
     public const int CYVIRTUALSCREEN = 79;
+    public const int CXICON = 11;
     public const int CXSMICON = 49;
     public const int CYSMICON = 50;
 }

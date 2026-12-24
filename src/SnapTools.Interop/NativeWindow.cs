@@ -97,6 +97,9 @@ public abstract unsafe class NativeWindow : IDisposable
         return result;
     }
 
+    /// <summary>Nombre de la ventana para el lector de pantalla (no se ve: son ventanas sin barra de título).</summary>
+    protected void SetAccessibleName(string name) => User32.SetWindowTextW(Handle, name);
+
     /// <summary>Procesa un mensaje. Poner <paramref name="handled"/> a true evita DefWindowProc.</summary>
     protected virtual nint WndProc(uint msg, nint wParam, nint lParam, ref bool handled) => 0;
 

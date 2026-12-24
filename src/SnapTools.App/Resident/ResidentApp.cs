@@ -1,6 +1,5 @@
 using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
-using SnapTools.Core.Document;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Input;
 using SnapTools.Core.Localization;
@@ -12,6 +11,7 @@ using SnapTools.Services.Export;
 using SnapTools.Services.Hotkeys;
 using SnapTools.Services.Ipc;
 using SnapTools.Services.Settings;
+using SnapTools.Services.Startup;
 using SnapTools.Services.Storage;
 using SnapTools.Services.Tray;
 
@@ -35,6 +35,7 @@ internal sealed class ResidentApp : IDisposable
     private readonly CaptureController _capture;
     private readonly Dictionary<int, HotkeyAction> _hotkeyIds = [];
     private PerfTimer _idleTrim;
+    private List<string> _unclosedEdits = [];
 
     public static int Run(string[] args)
     {
@@ -47,15 +48,16 @@ internal sealed class ResidentApp : IDisposable
         }
 
         Log.Initialize(AppPaths.LogDirectory);
-        Log.Info($"SnapTools {typeof(ResidentApp).Assembly.GetName().Version} residente iniciado (portable: {AppPaths.IsPortable})");
-        using var app = new ResidentApp(instance);
+        Log.Info($"SnapTools {AppInfo.Version} residente iniciado (portable: {AppPaths.IsPortable})");
+        using var app = new ResidentApp(instance, interactive: args.Length == 0);
         app.HandleCommand(args, startup: true);
         MessageLoop.Run();
         Log.Info("SnapTools residente cerrado.");
         return 0;
     }
 
-    private ResidentApp(SingleInstance instance)
+    /// <param name="interactive">Lo ha abierto el usuario (no Windows al iniciar sesión ni una orden concreta).</param>
+    private ResidentApp(SingleInstance instance, bool interactive)
     {
         _instance = instance;
         _dispatcher = new UiDispatcher();
@@ -69,7 +71,7 @@ internal sealed class ResidentApp : IDisposable
         _settings.Changed += OnSettingsChanged;
 
         _clipboard = new ClipboardService();
-        _tray = new TrayIcon(IconFactory.CreateAppIcon(User32.GetSystemMetrics(SM.CXSMICON) >= 20 ? 32 : 16), "SnapTools")
+        _tray = new TrayIcon(AppIcon.Load(User32.GetSystemMetrics(SM.CXSMICON)), "SnapTools")
         {
             MenuProvider = BuildMenu,
         };
@@ -79,12 +81,42 @@ internal sealed class ResidentApp : IDisposable
 
         _hotkeys = new HotkeyService();
         _hotkeys.HotkeyPressed += OnHotkey;
-        RegisterHotkeys(settings, notify: true);
+        // Primer arranque: la bienvenida ya explica los atajos, Impr Pant y el historial local.
+        bool welcome = interactive && !settings.WelcomeShown;
+        RegisterHotkeys(settings, notify: !welcome);
+        if (welcome)
+        {
+            _settings.Update(s => s.WelcomeShown = true);
+            UiProcess.Start(UiProcess.Welcome);
+        }
+        else if (AppPaths.IsPortableFolderReadOnly)
+        {
+            _tray.ShowBalloon(Strings.PortableReadOnlyTitle, Strings.PortableReadOnlyText, warning: true);
+        }
 
         _instance.StartListening(args => _dispatcher.Post(() => HandleCommand(args, startup: false)));
 
-        // Recuperación tras un cierre inesperado del editor (NFR-08), cuando el escritorio ya está listo.
-        _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => _dispatcher.Post(OfferRecovery), TaskScheduler.Default);
+        // Lo que puede esperar a que el escritorio esté listo, para no retrasar el arranque.
+        _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ =>
+        {
+            Housekeeping();
+            _dispatcher.Post(OfferRecovery);
+        }, TaskScheduler.Default);
+    }
+
+    /// <summary>Limpieza de temporales y entrada de inicio con Windows; se ejecuta en segundo plano.</summary>
+    private static void Housekeeping()
+    {
+        try
+        {
+            TempFiles.Cleanup();
+            RecoveryStore.Cleanup();
+            if (StartupService.Current is RunKeyStartup run && run.RepairPath()) Log.Info("Inicio con Windows: ruta actualizada tras mover el programa.");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Tareas de mantenimiento: {ex.Message}");
+        }
     }
 
     // ---------------------------------------------------------------- Órdenes por línea de comandos
@@ -92,7 +124,7 @@ internal sealed class ResidentApp : IDisposable
     private void HandleCommand(string[] args, bool startup)
     {
         if (args.Length == 0) return;
-        Log.Info($"Orden recibida: {string.Join(' ', args)}");
+        Log.Info($"Orden recibida: {args[0]}{(args[0] is "--capture" or "--hotkeys" && args.Length > 1 ? " " + args[1] : "")}");
         switch (args[0])
         {
             case "--exit":
@@ -107,8 +139,13 @@ internal sealed class ResidentApp : IDisposable
             case "--paste":
                 _ = EditFromClipboardAsync();
                 break;
-            case "--history":
+            case UiProcess.History:
                 OpenHistoryWindow();
+                break;
+            case "--hotkeys" when args.Length > 1:
+                // La ventana de configuración graba atajos: si siguieran activos, dispararían la captura.
+                if (args[1] == "pause") PauseHotkeys();
+                else ResumeHotkeys();
                 break;
             case "--capture":
                 var kind = args.Length > 1 ? args[1] : "region";
@@ -152,7 +189,7 @@ internal sealed class ResidentApp : IDisposable
                 if (hotkey.Key == VK.SNAPSHOT && hotkey.Modifiers == 0) usesPlainPrintScreen = true;
                 int id = (int)action * 16 + i + 1;
                 if (_hotkeys.Register(id, (uint)hotkey.Modifiers, (uint)hotkey.Key)) _hotkeyIds[id] = action;
-                else failed.Add(hotkey.ToString());
+                else failed.Add(hotkey.ToDisplayString());
             }
         }
         Log.Info($"Atajos registrados: {_hotkeyIds.Count}; fallidos: {failed.Count}");
@@ -168,6 +205,26 @@ internal sealed class ResidentApp : IDisposable
             _tray.ShowBalloon(Strings.PrintScreenTitle, Strings.PrintScreenText, onClick: PrintScreenKey.OpenWindowsSetting);
             _settings.Update(s => s.SuppressPrintScreenHint = true);
         }
+    }
+
+    private int _hotkeyPause;
+
+    /// <summary>Suelta los atajos mientras se graba uno. Si nadie los reanuda (la ventana se cerró), vuelven solos.</summary>
+    private void PauseHotkeys()
+    {
+        _hotkeys.UnregisterAll();
+        _hotkeyIds.Clear();
+        int pause = ++_hotkeyPause;
+        _ = Task.Delay(TimeSpan.FromSeconds(30)).ContinueWith(_ => _dispatcher.Post(() =>
+        {
+            if (pause == _hotkeyPause) ResumeHotkeys();
+        }), TaskScheduler.Default);
+    }
+
+    private void ResumeHotkeys()
+    {
+        _hotkeyPause++;
+        RegisterHotkeys(_settings.Current, notify: false);
     }
 
     private void OnHotkey(int id, long timestamp)
@@ -246,6 +303,7 @@ internal sealed class ResidentApp : IDisposable
             new(Strings.PasteFromClipboard, () => _ = EditFromClipboardAsync()),
             new(WithKey(Strings.History, HotkeyAction.OpenHistory), OpenHistoryWindow),
             .. PinWindow.Count > 0 ? [new TrayMenuItem(Strings.PinCloseAll, PinWindow.CloseAll)] : Array.Empty<TrayMenuItem>(),
+            .. _unclosedEdits.Count > 0 ? [new TrayMenuItem(Strings.RecoverEdits(_unclosedEdits.Count), RecoverEdits)] : Array.Empty<TrayMenuItem>(),
             TrayMenuItem.Separator,
             new(Strings.AfterCapture, Children:
             [
@@ -267,28 +325,12 @@ internal sealed class ResidentApp : IDisposable
     private string WithKey(string text, HotkeyAction action)
     {
         var keys = _settings.Current.Hotkeys.GetValueOrDefault(action);
-        return keys is { Count: > 0 } && Hotkey.TryParse(keys[0], out var hk) ? $"{text}\t{hk}" : text;
+        return keys is { Count: > 0 } && Hotkey.TryParse(keys[0], out var hk) ? $"{text}\t{hk.ToDisplayString()}" : text;
     }
 
-    private static void OpenSettingsWindow() => StartUiProcess("--settings");
+    private static void OpenSettingsWindow() => UiProcess.Start(UiProcess.Settings);
 
-    private static void OpenHistoryWindow() => StartUiProcess("--history");
-
-    /// <summary>Lanza un proceso de UI (configuración, historial, abrir archivo) y le cede el primer plano.</summary>
-    private static void StartUiProcess(params string[] args)
-    {
-        try
-        {
-            var psi = new System.Diagnostics.ProcessStartInfo(AppPaths.ExecutablePath) { UseShellExecute = false };
-            foreach (var a in args) psi.ArgumentList.Add(a);
-            using var process = System.Diagnostics.Process.Start(psi);
-            if (process is not null) User32.AllowSetForegroundWindow((uint)process.Id);
-        }
-        catch (Exception ex)
-        {
-            Log.Error($"No se pudo abrir {string.Join(' ', args)}", ex);
-        }
-    }
+    private static void OpenHistoryWindow() => UiProcess.Start(UiProcess.History);
 
     /// <summary>Ventanas de otras apps (también minimizadas o tapadas) para capturarlas directamente (CAP-07).</summary>
     private List<TrayMenuItem> WindowListMenu(bool busy)
@@ -309,11 +351,7 @@ internal sealed class ResidentApp : IDisposable
 
     private void OpenImageDialog()
     {
-        var patterns = string.Join(';', ImageDecoder.Extensions.Append(ProjectFile.Extension).Select(e => "*" + e));
-        var folder = QuickSave.Folder(_settings.Current);
-        var path = ShellDialogs.OpenFile(0, Strings.OpenImageTitle, Directory.Exists(folder) ? folder : null,
-            [new ShellDialogs.FileFilter(Strings.ImagesAndProjects, patterns, ".png")]);
-        if (path is not null) StartUiProcess("--open", path);
+        if (ImageFileDialog.Pick(0, QuickSave.Folder(_settings.Current)) is { } path) UiProcess.Start(UiProcess.Open, path);
     }
 
     private async Task EditFromClipboardAsync()
@@ -327,9 +365,9 @@ internal sealed class ResidentApp : IDisposable
                 { Encoded: { } bytes } => await ImageDecoder.DecodeAsync(bytes),
                 _ => null, // una ruta de archivo se abre en el editor justo debajo
             };
-            if (image is null && content?.FilePath is { } path && (ImageDecoder.IsSupported(path) || ProjectFile.IsProject(path)))
+            if (image is null && content?.FilePath is { } path && ImageFileDialog.CanOpen(path))
             {
-                StartUiProcess("--open", path);
+                UiProcess.Start(UiProcess.Open, path);
                 return;
             }
             if (image is null)
@@ -353,7 +391,7 @@ internal sealed class ResidentApp : IDisposable
         {
             var full = Path.GetFullPath(path);
             // Solo se aceptan temporales propios: la pipe es del usuario, pero no se abre cualquier ruta.
-            if (!full.StartsWith(Path.GetFullPath(AppPaths.TempDirectory), StringComparison.OrdinalIgnoreCase)) return;
+            if (!TempFiles.Contains(full)) return;
             var image = RawImageFile.Read(full);
             File.Delete(full);
             _capture.Pin(image, null, new CaptureInfo(DateTime.Now, CaptureKind.File, SourceDpi: image.SourceDpi));
@@ -368,34 +406,46 @@ internal sealed class ResidentApp : IDisposable
 
     private void OfferRecovery()
     {
-        List<string> orphans;
-        try { orphans = RecoveryStore.FindOrphans(); }
+        try { _unclosedEdits = RecoveryStore.FindOrphans(); }
         catch (Exception ex)
         {
             Log.Warn($"Recuperación: no se pudo revisar la carpeta: {ex.Message}");
             return;
         }
-        if (orphans.Count == 0) return;
-        Log.Info($"Recuperación: {orphans.Count} edición(es) sin cerrar");
-        ActionToast.Show(Strings.RecoveryTitle, Strings.RecoveryFound(orphans.Count), null,
+        if (_unclosedEdits.Count == 0) return;
+        Log.Info($"Recuperación: {_unclosedEdits.Count} edición(es) sin cerrar");
+        ActionToast.Show(Strings.RecoveryTitle, Strings.RecoveryFound(_unclosedEdits.Count), null,
         [
-            new(Strings.NotifyOpen, () =>
-            {
-                foreach (var file in orphans)
-                {
-                    try { StartUiProcess("--open", RecoveryStore.Claim(file)); }
-                    catch (Exception ex) { Log.Error("Recuperación: no se pudo abrir", ex); }
-                }
-            }, Primary: true),
-            new(Strings.HistoryDelete, () =>
-            {
-                foreach (var file in orphans)
-                {
-                    try { File.Delete(file); }
-                    catch (IOException) { }
-                }
-            }),
+            new(Strings.NotifyOpen, RecoverEdits, Primary: true),
+            new(Strings.HistoryDelete, DiscardEdits),
         ], lifetimeMs: 0);
+    }
+
+    /// <summary>También está en el menú de la bandeja: el aviso no se puede manejar con el teclado.</summary>
+    private void RecoverEdits()
+    {
+        ActionToast.CloseCurrent();
+        foreach (var file in TakeUnclosedEdits())
+        {
+            try { UiProcess.Start(UiProcess.Open, RecoveryStore.Claim(file)); }
+            catch (Exception ex) { Log.Error("Recuperación: no se pudo abrir", ex); }
+        }
+    }
+
+    private void DiscardEdits()
+    {
+        foreach (var file in TakeUnclosedEdits())
+        {
+            try { File.Delete(file); }
+            catch (IOException) { }
+        }
+    }
+
+    private List<string> TakeUnclosedEdits()
+    {
+        var files = _unclosedEdits;
+        _unclosedEdits = [];
+        return files;
     }
 
     private void OpenCaptureFolder()
@@ -415,5 +465,6 @@ internal sealed class ResidentApp : IDisposable
         _settings.Dispose();
         _dispatcher.Dispose();
         _instance.Dispose();
+        TempFiles.Cleanup();
     }
 }

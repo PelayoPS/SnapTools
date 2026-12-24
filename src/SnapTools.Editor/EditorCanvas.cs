@@ -5,11 +5,13 @@ using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using SnapTools.Core.Document;
 using SnapTools.Core.Imaging;
+using SnapTools.Core.Localization;
 using SnapTools.Core.Settings;
 using SnapTools.Editor.Tools;
 using SnapTools.Effects;
@@ -56,7 +58,10 @@ internal sealed partial class EditorCanvas : Grid
         StyleFor = styleFor;
         Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Colors.Transparent);
 
-        _canvas = new CanvasControl { ClearColor = Colors.Transparent, IsTabStop = true, UseSystemFocusVisuals = false };
+        // El recuadro de foco solo aparece al llegar con el teclado; hacia dentro, para que no lo tape el borde.
+        _canvas = new CanvasControl { ClearColor = Colors.Transparent, IsTabStop = true, UseSystemFocusVisuals = true, FocusVisualMargin = new Thickness(3) };
+        AutomationProperties.SetHelpText(_canvas, Strings.CanvasHelp);
+        UpdateName();
         _canvas.CreateResources += OnCreateResources;
         _canvas.Draw += OnDraw;
         Overlay = new Canvas { IsHitTestVisible = true };
@@ -99,7 +104,7 @@ internal sealed partial class EditorCanvas : Grid
 
         Document.History.Changed += () =>
         {
-            _selection.RemoveWhere(id => Document.State.Find(id) is null);
+            bool deselected = _selection.RemoveWhere(id => Document.State.Find(id) is null) > 0;
             if (!ReferenceEquals(_baseSource, Document.BaseImage))
             {
                 // Rotar o redimensionar cambia la imagen base (también al deshacer): se vuelve a encajar.
@@ -107,10 +112,15 @@ internal sealed partial class EditorCanvas : Grid
                 View.Fit(ContentRect);
                 OnViewChanged();
             }
+            UpdateName();
             Invalidate();
             DocumentChanged?.Invoke();
+            if (deselected) SelectionChanged?.Invoke();
         };
     }
+
+    /// <summary>Nombre del lienzo para el lector de pantalla: el tamaño de lo que se exporta.</summary>
+    private void UpdateName() => _canvas.Named(Strings.CanvasName(Document.OutputBounds.Width, Document.OutputBounds.Height));
 
     public EditorDocument Document { get; }
 
@@ -239,9 +249,7 @@ internal sealed partial class EditorCanvas : Grid
 
     public void DeleteSelection()
     {
-        if (_selection.Count == 0) return;
-        Commit(Document.State.Remove(_selection.ToArray()), "Eliminar");
-        ClearSelection();
+        if (_selection.Count > 0) Commit(Document.State.Remove(_selection.ToArray()), "Eliminar");
     }
 
     public RectF SelectionFrame() => FrameOf(SelectedObjects());
@@ -339,6 +347,16 @@ internal sealed partial class EditorCanvas : Grid
     public void ZoomActual()
     {
         View.ActualSize(ContentRect);
+        OnViewChanged();
+    }
+
+    /// <summary>Desplaza la vista si el objeto elegido con el teclado queda fuera de la ventana.</summary>
+    public void EnsureVisible(RectF area)
+    {
+        var center = View.ToScreen(area.Center);
+        if (center.X >= 0 && center.Y >= 0 && center.X <= View.Size.X && center.Y <= View.Size.Y) return;
+        View.PanBy(View.Size / 2 - center);
+        View.SnapPan();
         OnViewChanged();
     }
 
@@ -484,6 +502,8 @@ internal sealed partial class EditorCanvas : Grid
     public bool HandleKey(VirtualKey key, Modifiers mods) => _tool.OnKeyDown(key, mods);
 
     public void FocusCanvas() => _canvas.Focus(FocusState.Programmatic);
+
+    public bool HasFocus => _canvas.FocusState != FocusState.Unfocused;
 
     // ---------------------------------------------------------------- Dibujo
 

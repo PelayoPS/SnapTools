@@ -12,6 +12,7 @@ namespace SnapTools.Editor.Tools;
 /// <summary>
 /// Seleccionar, mover, redimensionar y eliminar objetos (UI-02, T2.9). Mover y redimensionar se
 /// aplican en vivo al documento con una clave de fusión: todo el arrastre es un solo paso de deshacer.
+/// Con el teclado (NFR-09): Tab elige el objeto, las flechas lo mueven y Ctrl+flechas cambian su tamaño.
 /// </summary>
 internal sealed class SelectTool(EditorCanvas canvas) : EditorTool(canvas, ToolKind.Select)
 {
@@ -107,6 +108,7 @@ internal sealed class SelectTool(EditorCanvas canvas) : EditorTool(canvas, ToolK
 
     public override bool OnKeyDown(VirtualKey key, Modifiers mods)
     {
+        if (key == VirtualKey.Tab) return SelectNext(backwards: mods.Shift);
         if (Canvas.Selection.Count == 0) return false;
         float step = mods.Shift ? 10 : 1;
         Vector2? delta = key switch
@@ -119,7 +121,9 @@ internal sealed class SelectTool(EditorCanvas canvas) : EditorTool(canvas, ToolK
         };
         if (delta is { } d)
         {
-            Canvas.Commit(State.ReplaceAll(Canvas.SelectedObjects().Select(o => o.Offset(d))), "Mover", "nudge");
+            var objects = Canvas.SelectedObjects();
+            if (mods.Ctrl) Canvas.Commit(State.ReplaceAll(Grow(objects, d)), "Redimensionar", "grow");
+            else Canvas.Commit(State.ReplaceAll(objects.Select(o => o.Offset(d))), "Mover", "nudge");
             return true;
         }
         if (key == VirtualKey.Escape)
@@ -128,6 +132,35 @@ internal sealed class SelectTool(EditorCanvas canvas) : EditorTool(canvas, ToolK
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Pasa al objeto siguiente, del fondo hacia arriba. Tras el último devuelve false: el foco sigue
+    /// su camino hacia los botones y no se queda atrapado en el lienzo.
+    /// </summary>
+    private bool SelectNext(bool backwards)
+    {
+        var objects = State.Objects;
+        bool Selected(Annotation o) => Canvas.Selection.Contains(o.Id);
+        int current = backwards ? objects.FindIndex(Selected) : objects.FindLastIndex(Selected);
+        int next = current >= 0 ? current + (backwards ? -1 : 1) : backwards ? objects.Count - 1 : 0;
+        if (next < 0 || next >= objects.Count)
+        {
+            Canvas.ClearSelection();
+            return false;
+        }
+        Canvas.Select(objects[next].Id);
+        Canvas.EnsureVisible(objects[next].Frame);
+        return true;
+    }
+
+    /// <summary>Mueve la esquina inferior derecha de la selección (o el final de una línea).</summary>
+    private static IEnumerable<Annotation> Grow(List<Annotation> objects, Vector2 delta)
+    {
+        if (objects is [LineObject line]) return [line with { End = line.End + delta }];
+        var frame = objects.Select(o => o.Frame).Aggregate((a, b) => a.Union(b));
+        var target = ResizeFrame(frame, Handle.BottomRight, Vector2.Max(delta, new Vector2(1 - frame.Width, 1 - frame.Height)), keepAspect: false);
+        return objects.Select(o => o.Transform(frame, target));
     }
 
     private void UpdateHoverCursor(Vector2 p)

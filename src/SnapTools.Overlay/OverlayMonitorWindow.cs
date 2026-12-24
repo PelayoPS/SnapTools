@@ -17,9 +17,6 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
     private const uint CS_DBLCLKS = 0x0008;
     private const uint DT_END_ELLIPSIS = 0x8000;
 
-    private static readonly uint LabelBg = ColorRef.FromRgb(0x20, 0x20, 0x20);
-    private static readonly uint White = ColorRef.FromRgb(0xFF, 0xFF, 0xFF);
-
     private readonly SelectionOverlay _owner;
     private readonly MonitorCapture _capture;
     private readonly Action _onFirstPaint;
@@ -27,7 +24,8 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
     private readonly DibBitmap _back;
     private readonly nint _srcDc, _dimDc, _backDc;
     private readonly nint _oldSrc, _oldDim, _oldBack;
-    private readonly nint _font, _iconFont, _accentBrush, _labelBrush, _whiteBrush, _gridPen, _hoverBrush;
+    private readonly nint _font, _iconFont, _accentBrush, _labelBrush, _textBrush, _gridPen, _hoverBrush;
+    private readonly Palette _colors = GdiKit.Colors;
     private bool _painted;
 
     public OverlayMonitorWindow(SelectionOverlay owner, MonitorCapture capture, Action onFirstPaint)
@@ -48,18 +46,19 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
 
         _font = GdiKit.Font(Scale, 13, bold: true);
         _iconFont = GdiKit.Font(Scale, 16, face: "Segoe MDL2 Assets");
-        _hoverBrush = Gdi32.CreateSolidBrush(GdiKit.BackgroundHover);
-        _accentBrush = Gdi32.CreateSolidBrush(GdiKit.Accent);
-        _labelBrush = Gdi32.CreateSolidBrush(LabelBg);
-        _whiteBrush = Gdi32.CreateSolidBrush(White);
-        _gridPen = Gdi32.CreatePen(GDI.PS_SOLID, 1, GdiKit.Border);
+        _hoverBrush = Gdi32.CreateSolidBrush(_colors.Hover);
+        _accentBrush = Gdi32.CreateSolidBrush(_colors.Accent);
+        _labelBrush = Gdi32.CreateSolidBrush(_colors.Label);
+        _textBrush = Gdi32.CreateSolidBrush(_colors.Text);
+        _gridPen = Gdi32.CreatePen(GDI.PS_SOLID, 1, Palette.Dark.Border); // va sobre la imagen: gris en cualquier tema
         Gdi32.SelectObject(_backDc, _font);
         Gdi32.SetBkMode(_backDc, GDI.TRANSPARENT);
-        Gdi32.SetTextColor(_backDc, White);
+        Gdi32.SetTextColor(_backDc, _colors.Text);
 
         var b = capture.Monitor.Bounds;
         CreateHandle(ClassName, WS_EX.TOPMOST | WS_EX.TOOLWINDOW, WS.POPUP, b.X, b.Y, b.Width, b.Height,
             cursorId: 0, classStyle: CS_DBLCLKS);
+        SetAccessibleName(owner.AccessibleName());
         // Las ventanas propias nunca aparecen en las capturas (OVL-08).
         User32.SetWindowDisplayAffinity(Handle, WDA.EXCLUDEFROMCAPTURE);
     }
@@ -107,6 +106,9 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
                 return 1;
             case WM.PAINT:
                 Paint();
+                return 0;
+            case WM.PRINTCLIENT:
+                Gdi32.BitBlt(wParam, 0, 0, _back.Width, _back.Height, _backDc, 0, 0, GDI.SRCCOPY);
                 return 0;
             case WM.MOUSEMOVE:
                 _owner.OnMouseMove();
@@ -158,6 +160,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
                 Gdi32.BitBlt(_backDc, clipped.X, clipped.Y, clipped.Width, clipped.Height, _srcDc, clipped.X, clipped.Y, GDI.SRCCOPY);
             }
             int thickness = _owner.HasSelection ? Math.Max(1, (int)Math.Round(Scale)) : Math.Max(2, (int)Math.Round(2 * Scale));
+            if (_colors != Palette.Dark) thickness += 2; // tema de contraste: borde más marcado
             DrawFrame(local, thickness, _accentBrush);
             if (_owner.HasSelection && !_owner.IsCreating) DrawHandles(local);
         }
@@ -209,7 +212,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         foreach (var (x, y) in points)
         {
             var rc = new RECT(x - half, y - half, x - half + size, y - half + size);
-            User32.FillRect(_backDc, &rc, _whiteBrush);
+            User32.FillRect(_backDc, &rc, _textBrush);
             User32.FrameRect(_backDc, &rc, _accentBrush);
         }
     }
@@ -219,9 +222,16 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         if (r.IsEmpty) return;
         var rc = RECT.From(r);
         User32.FillRect(_backDc, &rc, _labelBrush);
-        var textRc = RECT.From(r.Inflate(-(int)(8 * Scale)));
+        DrawText(r, text, centered);
+    }
+
+    /// <summary>Una línea de texto con margen a los lados. Arriba y abajo no: cortaría las letras.</summary>
+    private void DrawText(PixelRect r, string text, bool centered = false)
+    {
+        int margin = (int)(8 * Scale);
+        var rc = new RECT(r.Left + margin, r.Top, r.Right - margin, r.Bottom);
         uint flags = GDI.DT_SINGLELINE | GDI.DT_VCENTER | GDI.DT_NOPREFIX | DT_END_ELLIPSIS | (centered ? GDI.DT_CENTER : GDI.DT_LEFT);
-        User32.DrawTextW(_backDc, text, text.Length, &textRc, flags);
+        User32.DrawTextW(_backDc, text, text.Length, &rc, flags);
     }
 
     private void DrawQuickBar(PixelRect bar)
@@ -236,10 +246,12 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         {
             var b = RECT.From(ToLocal(_owner.QuickButtonRect(i)));
             if (i == hover) User32.FillRect(_backDc, &b, _hoverBrush);
+            Gdi32.SetTextColor(_backDc, i == hover ? _colors.HoverText : _colors.Text);
             var glyph = SelectionOverlay.QuickButtons[i].Glyph;
             User32.DrawTextW(_backDc, glyph, glyph.Length, &b, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE | GDI.DT_NOPREFIX);
         }
         Gdi32.SelectObject(_backDc, oldFont);
+        Gdi32.SetTextColor(_backDc, _colors.Text);
         if (hover >= 0) DrawLabel(ToLocal(_owner.QuickTipRect()), SelectionOverlay.QuickButtons[hover].Tip(), centered: true);
     }
 
@@ -277,27 +289,33 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         }
         Gdi32.SelectObject(_backDc, oldPen);
 
-        // Píxel central y marco.
+        // Píxel central (en blanco y negro, para que se vea sobre cualquier imagen) y marco.
         var center = new PixelRect(zoom.X + cells / 2 * cell, zoom.Y + cells / 2 * cell, cell + 1, cell + 1);
-        var cr = RECT.From(center);
-        User32.FrameRect(_backDc, &cr, _whiteBrush);
+        RECT inner = RECT.From(center), outer = RECT.From(center.Inflate(1));
+        User32.FrameRect(_backDc, &outer, Gdi32.GetStockObject(4 /* BLACK_BRUSH */));
+        User32.FrameRect(_backDc, &inner, Gdi32.GetStockObject(0 /* WHITE_BRUSH */));
         DrawFrame(zoom, Math.Max(1, (int)Math.Round(Scale)), _accentBrush);
 
-        // Coordenadas virtuales y color HEX del píxel.
+        // Debajo: coordenadas virtuales, color del píxel (con la tecla que lo copia) y sus componentes.
         var color = ArgbColor.FromBgra(_owner.Snapshot.PixelAt(_owner.Cursor)).WithAlpha(255);
-        string hex = color.ToString();
-        var info = new PixelRect(box.X, zoom.Bottom, size, box.Height - size);
-        var line1 = info with { Height = info.Height / 2 };
-        var line2 = new PixelRect(info.X, info.Y + line1.Height, info.Width, info.Height - line1.Height);
-        DrawLabel(line1, $"{_owner.Cursor.X}, {_owner.Cursor.Y}   {hex}");
-        DrawLabel(line2, $"RGB {color.R}, {color.G}, {color.B}   · C");
-        int sw = line1.Height * 2 / 3;
-        info = line1;
-        var swatch = new RECT(info.Right - sw - (int)(8 * Scale), info.Y + (info.Height - sw) / 2, info.Right - (int)(8 * Scale), info.Y + (info.Height - sw) / 2 + sw);
+        var info = RECT.From(new PixelRect(box.X, zoom.Bottom, size, box.Height - size));
+        User32.FillRect(_backDc, &info, _labelBrush);
+        int height = info.Height / 3, margin = (int)(8 * Scale), icon = (int)(15 * Scale);
+        PixelRect Line(int i) => new(box.X, zoom.Bottom + i * height, size, height);
+
+        DrawText(Line(0), $"{_owner.Cursor.X}, {_owner.Cursor.Y}");
+        var hex = Line(1);
+        int top = hex.Y + (height - icon) / 2;
+        var swatch = new RECT(hex.Left + margin, top, hex.Left + margin + icon, top + icon);
         var brush = Gdi32.CreateSolidBrush(ColorRef.FromRgb(color.R, color.G, color.B));
         User32.FillRect(_backDc, &swatch, brush);
-        User32.FrameRect(_backDc, &swatch, _whiteBrush);
+        User32.FrameRect(_backDc, &swatch, _textBrush);
         Gdi32.DeleteObject(brush);
+        DrawText(hex with { X = hex.X + icon + margin / 2, Width = hex.Width - icon - margin / 2 }, color.ToString());
+        var key = new RECT(hex.Right - margin - icon, top, hex.Right - margin, top + icon);
+        User32.FrameRect(_backDc, &key, _textBrush);
+        User32.DrawTextW(_backDc, "C", 1, &key, GDI.DT_SINGLELINE | GDI.DT_VCENTER | GDI.DT_CENTER);
+        DrawText(Line(2), $"{color.R}, {color.G}, {color.B}");
     }
 
     protected override void OnDestroyed()
@@ -308,7 +326,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         Gdi32.DeleteDC(_srcDc);
         Gdi32.DeleteDC(_dimDc);
         Gdi32.DeleteDC(_backDc);
-        foreach (var obj in new[] { _font, _iconFont, _accentBrush, _labelBrush, _whiteBrush, _gridPen, _hoverBrush }) Gdi32.DeleteObject(obj);
+        foreach (var obj in new[] { _font, _iconFont, _accentBrush, _labelBrush, _textBrush, _gridPen, _hoverBrush }) Gdi32.DeleteObject(obj);
         _dimmed.Dispose();
         _back.Dispose();
     }

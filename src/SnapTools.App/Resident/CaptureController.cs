@@ -85,12 +85,7 @@ internal sealed class CaptureController(
         _snapshot = ScreenCapturer.CaptureAll(includeCursor: s.IncludeCursor && !ocr);
         _overlay = new SelectionOverlay();
         _overlay.Completed += OnOverlayCompleted;
-        _overlay.ColorPicked += bgra =>
-        {
-            var hex = ArgbColor.FromBgra(bgra).WithAlpha(255).ToString();
-            clipboard.SetText(hex);
-            Log.Debug($"Color copiado: {hex}");
-        };
+        _overlay.ColorPicked += hex => clipboard.SetText(hex);
         // En modo OCR la barra rápida sobra: al soltar el ratón se reconoce el texto directamente.
         _overlay.Show(_snapshot, new OverlayOptions(mode, s.ShowMagnifier, s.ConfirmOnMouseUp || ocr, s.ShowQuickBar && !ocr, s.SnapToEdges), trigger);
 
@@ -122,7 +117,8 @@ internal sealed class CaptureController(
             var info = InfoFor(snapshot, result.Region, result.Window, isWindow ? CaptureKind.Window : CaptureKind.Region, image);
             snapshot.Dispose();
             snapshot = null!;
-            if (!isWindow) RememberRegion(result.Region);
+            // La región de un OCR no es una captura que se quiera repetir (CAP-09).
+            if (!isWindow && !ocr) RememberRegion(result.Region);
 
             var action = result.Action switch
             {
@@ -133,7 +129,7 @@ internal sealed class CaptureController(
             {
                 editor.CancelPending();
             }
-            if (isWindow && settings.Current.WindowShadow && action != OverlayAction.Ocr) image = ImageOps.DropShadow(image);
+            if (isWindow && action != OverlayAction.Ocr) image = await AddShadowAsync(image);
 
             switch (action)
             {
@@ -222,8 +218,7 @@ internal sealed class CaptureController(
     {
         try
         {
-            var image = await WindowCapturer.CaptureWindowAsync(window.Handle);
-            if (settings.Current.WindowShadow) image = ImageOps.DropShadow(image);
+            var image = await AddShadowAsync(await WindowCapturer.CaptureWindowAsync(window.Handle));
             var info = new CaptureInfo(DateTime.Now, CaptureKind.Window, WindowEnumerator.GetProcessName(window.ProcessId), window.Title, image.SourceDpi);
             await DeliverAndRecordAsync(image, info, settings.Current.AfterCapture);
         }
@@ -233,6 +228,10 @@ internal sealed class CaptureController(
             tray.ShowBalloon(Strings.CaptureFailedTitle, ex.Message, warning: true);
         }
     }
+
+    /// <summary>Sombra opcional de las capturas de ventana (CAP-05), fuera del hilo que atiende los atajos y la bandeja.</summary>
+    private async Task<PixelBuffer> AddShadowAsync(PixelBuffer image) =>
+        settings.Current.WindowShadow ? await Task.Run(() => ImageOps.DropShadow(image)) : image;
 
     // ---------------------------------------------------------------- Entrega
 

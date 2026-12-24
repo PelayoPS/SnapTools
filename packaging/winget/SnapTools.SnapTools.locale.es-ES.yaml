@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.10.0.schema.json
+PackageIdentifier: SnapTools.SnapTools
+PackageVersion: {{Version}}
+PackageLocale: es-ES
+Publisher: SnapTools contributors
+PackageName: SnapTools
+PackageUrl: {{Repository}}
+License: MIT
+LicenseUrl: {{Repository}}/blob/main/LICENSE
+ShortDescription: Capturas de pantalla privadas y sin conexión. Captura, anota, censura y comparte.
+Description: |-
+  Herramienta de capturas nativa para Windows que vive en el área de notificación.
+  Captura una región, una ventana o toda la pantalla, anótala, desenfoca o pixela lo privado y copia o guarda el resultado.
+  Funciona sin conexión, no recoge datos y se maneja por completo con el teclado.
+Tags:
+- anotar
+- captura
+- censurar
+- ocr
+- pantalla
+ManifestType: locale
+ManifestVersion: 1.10.0

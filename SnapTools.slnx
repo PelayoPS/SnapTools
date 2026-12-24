@@ -14,5 +14,6 @@
     <Project Path="tests/SnapTools.Effects.Tests/SnapTools.Effects.Tests.csproj">
       <Platform Project="x64" />
     </Project>
+    <Project Path="tests/SnapTools.Smoke.Tests/SnapTools.Smoke.Tests.csproj" />
   </Folder>
 </Solution>

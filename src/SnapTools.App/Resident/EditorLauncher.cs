@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Imaging;
+using SnapTools.Core.Localization;
 using SnapTools.Interop;
 using SnapTools.Services.Ipc;
 using SnapTools.Services.Storage;
@@ -29,7 +30,7 @@ internal sealed class EditorLauncher : IDisposable
         psi.ArgumentList.Add("--editor");
         psi.ArgumentList.Add("--pipe");
         psi.ArgumentList.Add(pipeName);
-        var process = Process.Start(psi) ?? throw new InvalidOperationException("No se pudo iniciar el proceso del editor.");
+        var process = Process.Start(psi) ?? throw new InvalidOperationException(Strings.EditorProcessFailed);
         _pending = new Pending(server, process);
         Log.Debug($"Proceso del editor preparado (pid {process.Id})");
     }

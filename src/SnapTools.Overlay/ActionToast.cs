@@ -41,6 +41,7 @@ public sealed unsafe class ActionToast : NativeWindow
 
     private ActionToast(string title, string text, PixelBuffer? thumbnail, IReadOnlyList<Action> actions, System.Action? onBodyClick, uint lifetimeMs)
     {
+        GdiKit.RefreshColors();
         _lifetime = lifetimeMs;
         _title = title;
         _text = text;
@@ -68,7 +69,9 @@ public sealed unsafe class ActionToast : NativeWindow
             wa.Right - width - margin, wa.Bottom - height - margin, width, height);
         User32.SetWindowRgn(Handle, Gdi32.CreateRoundRectRgn(0, 0, width + 1, height + 1, Px(16), Px(16)), true);
         User32.SetWindowDisplayAffinity(Handle, WDA.EXCLUDEFROMCAPTURE);
+        SetAccessibleName(title);
         User32.SetWindowPos(Handle, HWND_.TOPMOST, 0, 0, 0, 0, SWP.NOMOVE | SWP.NOSIZE | SWP.NOACTIVATE | SWP.SHOWWINDOW);
+        Accessibility.Announce(Handle, $"{title}. {text}"); // no recibe el foco: hay que decirlo
         if (_lifetime > 0) User32.SetTimer(Handle, TimerClose, _lifetime, 0);
     }
 
@@ -144,8 +147,9 @@ public sealed unsafe class ActionToast : NativeWindow
 
     private void Paint(nint hdc, RECT rc)
     {
-        GdiKit.Fill(hdc, rc, GdiKit.Background);
-        GdiKit.FillRound(hdc, new RECT(0, 0, rc.Right, rc.Bottom), Px(8), GdiKit.Background, GdiKit.Border);
+        var colors = GdiKit.Colors;
+        GdiKit.Fill(hdc, rc, colors.Background);
+        GdiKit.FillRound(hdc, new RECT(0, 0, rc.Right, rc.Bottom), Px(8), colors.Background, colors.Border);
 
         int pad = Px(14);
         int left = pad;
@@ -157,18 +161,18 @@ public sealed unsafe class ActionToast : NativeWindow
             {
                 Gdi32.BitBlt(hdc, tx, ty, _thumb.Width, _thumb.Height, src.Hdc, 0, 0, GDI.SRCCOPY);
             }
-            GdiKit.Frame(hdc, new RECT(tx - 1, ty - 1, tx + _thumb.Width + 1, ty + _thumb.Height + 1), GdiKit.Border);
+            GdiKit.Frame(hdc, new RECT(tx - 1, ty - 1, tx + _thumb.Width + 1, ty + _thumb.Height + 1), colors.Border);
             left += boxW + Px(12);
         }
 
         _closeRect = new RECT(rc.Right - Px(36), Px(6), rc.Right - Px(6), Px(36));
-        if (_closeHover) GdiKit.FillRound(hdc, _closeRect, Px(4), GdiKit.BackgroundHover);
-        GdiKit.Text(hdc, "✕", _closeRect, _textFont, GdiKit.TextDim, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
+        if (_closeHover) GdiKit.FillRound(hdc, _closeRect, Px(4), colors.Hover);
+        GdiKit.Text(hdc, "✕", _closeRect, _textFont, _closeHover ? colors.HoverText : colors.TextDim, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
 
         var titleRect = new RECT(left, pad - Px(2), rc.Right - Px(40), pad + Px(22));
-        GdiKit.Text(hdc, _title, titleRect, _titleFont, GdiKit.TextColor, GDI.DT_LEFT | GDI.DT_SINGLELINE | DT_END_ELLIPSIS);
+        GdiKit.Text(hdc, _title, titleRect, _titleFont, colors.Text, GDI.DT_LEFT | GDI.DT_SINGLELINE | DT_END_ELLIPSIS);
         var textRect = new RECT(left, pad + Px(24), rc.Right - pad, pad + Px(64));
-        GdiKit.Text(hdc, _text, textRect, _textFont, GdiKit.TextDim, GDI.DT_LEFT | DT_WORDBREAK | DT_PATH_ELLIPSIS | DT_EDITCONTROL);
+        GdiKit.Text(hdc, _text, textRect, _textFont, colors.TextDim, GDI.DT_LEFT | DT_WORDBREAK | DT_PATH_ELLIPSIS | DT_EDITCONTROL);
 
         if (_buttons.Items.Count == 0) return;
         var area = new RECT(pad, rc.Bottom - pad - Px(30), rc.Right - pad, rc.Bottom - pad);

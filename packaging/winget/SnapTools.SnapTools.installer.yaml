@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: SnapTools.SnapTools
+PackageVersion: {{Version}}
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.19041.0
+InstallerType: msix
+Commands:
+- snaptools
+FileExtensions:
+- snapt
+PackageFamilyName: {{FamilyName}}
+ReleaseDate: {{Date}}
+Installers:
+- Architecture: x64
+  InstallerUrl: {{Url}}
+  InstallerSha256: {{Sha256}}
+  SignatureSha256: {{SignatureSha256}}
+ManifestType: installer
+ManifestVersion: 1.10.0

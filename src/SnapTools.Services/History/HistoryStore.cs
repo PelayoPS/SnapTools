@@ -52,20 +52,26 @@ public sealed class HistoryStore(string folder)
         if (!Directory.Exists(Folder)) return result;
         foreach (var meta in Directory.EnumerateFiles(Folder, "*.json"))
         {
-            try
-            {
-                var entry = JsonSerializer.Deserialize(File.ReadAllBytes(meta), HistoryJsonContext.Default.HistoryEntry);
-                if (entry is not null && entry.Id == Path.GetFileNameWithoutExtension(meta) && File.Exists(ImagePath(entry.Id)))
-                {
-                    result.Add(entry);
-                }
-            }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-            {
-                Log.Warn($"Historial: entrada ilegible {Path.GetFileName(meta)}: {ex.Message}");
-            }
+            if (TryGet(Path.GetFileNameWithoutExtension(meta)) is { } entry) result.Add(entry);
         }
         return result.OrderByDescending(e => e.Timestamp).ThenByDescending(e => e.Id, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>Una entrada por su identificador; null si no existe, no se puede leer o le falta la imagen.</summary>
+    public HistoryEntry? TryGet(string id)
+    {
+        var meta = MetaPath(id);
+        try
+        {
+            if (!File.Exists(meta) || !File.Exists(ImagePath(id))) return null;
+            var entry = JsonSerializer.Deserialize(File.ReadAllBytes(meta), HistoryJsonContext.Default.HistoryEntry);
+            return entry?.Id == id ? entry : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Historial: entrada ilegible {Path.GetFileName(meta)}: {ex.Message}");
+            return null;
+        }
     }
 
     public void Delete(string id)

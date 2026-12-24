@@ -4,8 +4,8 @@ using SnapTools.Core.Settings;
 namespace SnapTools.Core.Localization;
 
 /// <summary>
-/// Textos de la parte Win32 (bandeja, overlay, avisos), que no puede usar los .resw de WinUI
-/// porque el proceso residente no carga Windows App SDK (ADR-011). Español e inglés (QOL-14).
+/// Todos los textos de la app, en español e inglés (QOL-14). No se usan los .resw de WinUI porque el
+/// proceso residente no carga Windows App SDK (ADR-011) y así los dos procesos comparten los mismos.
 /// </summary>
 public static partial class Strings
 {
@@ -42,14 +42,14 @@ public static partial class Strings
 
     // Overlay
     public static string HintRegion => T(
-        "Drag to select · Click a window · Space: window mode · Arrows: move cursor · Esc: cancel",
-        "Arrastra para seleccionar · Clic en una ventana · Espacio: modo ventana · Flechas: mover cursor · Esc: cancelar");
+        "Drag to select · Click or Tab: pick a window · Space: window mode · Arrows: move cursor · Esc: cancel",
+        "Arrastra para seleccionar · Clic o Tab: elegir ventana · Espacio: modo ventana · Flechas: mover cursor · Esc: cancelar");
     public static string HintWindow => T(
-        "Click a window to capture it · Space: region mode · Esc: cancel",
-        "Haz clic en una ventana para capturarla · Espacio: modo región · Esc: cancelar");
+        "Click a window to capture it · Tab: next window · Enter: capture · Space: region mode · Esc: cancel",
+        "Haz clic en una ventana para capturarla · Tab: siguiente ventana · Intro: capturar · Espacio: modo región · Esc: cancelar");
     public static string HintSelected => T(
-        "Enter: confirm · Ctrl+C: copy · Arrows: move (Shift ×10) · Ctrl+arrows: resize · Right click: clear",
-        "Enter: confirmar · Ctrl+C: copiar · Flechas: mover (Mayús ×10) · Ctrl+flechas: tamaño · Clic derecho: deshacer");
+        "Enter: confirm · Ctrl+C: copy · Arrows: move (Shift ×10) · Ctrl+arrows: resize · Tab: next window · Right click: clear",
+        "Intro: confirmar · Ctrl+C: copiar · Flechas: mover (Mayús ×10) · Ctrl+flechas: tamaño · Tab: otra ventana · Clic derecho: deshacer");
 
     // Avisos
     public static string CopiedText(int w, int h) => T($"{w} × {h} px on the clipboard", $"{w} × {h} px en el portapapeles");
@@ -59,7 +59,7 @@ public static partial class Strings
     public static string PrintScreenTitle => T("Print Screen is reserved", "Impr Pant está reservada");
     public static string PrintScreenText => T(
         "Windows uses Print Screen for Snipping Tool. Click to change it in Settings, or use Ctrl+Shift+S.",
-        "Windows usa Impr Pant para Recortes. Haz clic para cambiarlo en Configuración o usa Ctrl+Shift+S.");
+        "Windows usa Impr Pant para Recortes. Haz clic para cambiarlo en Configuración o usa Ctrl+Mayús+S.");
     public static string AlreadyRunningTitle => T("SnapTools is already running", "SnapTools ya está en ejecución");
     public static string AlreadyRunningText => T("It is in the notification area.", "Está en el área de notificación de la barra de tareas.");
     public static string CaptureFailedTitle => T("Capture failed", "No se pudo capturar");
@@ -120,7 +120,7 @@ public static partial class Strings
     public static string MoreColors => T("More colors…", "Más colores…");
     public static string PickFromImage => T("Pick from image", "Tomar de la imagen");
     public static string AspectFree => T("Free", "Libre");
-    public static string ApplyCrop => T("Apply (Enter)", "Aplicar (Enter)");
+    public static string ApplyCrop => T("Apply (Enter)", "Aplicar (Intro)");
     public static string ResetCrop => T("Remove crop", "Quitar recorte");
     public static string CropHint => T("Drag the handles or draw a new area · Esc: cancel", "Arrastra los tiradores o dibuja una zona nueva · Esc: cancelar");
     public static string EyedropperHint => T("Click the image to pick a color · Esc: cancel", "Haz clic en la imagen para tomar un color · Esc: cancelar");
@@ -192,7 +192,7 @@ public static partial class Strings
     public static string SaveFolder => T("Captures folder", "Carpeta de capturas");
     public static string Browse => T("Browse…", "Examinar…");
     public static string FileNameTemplate => T("File name", "Nombre de archivo");
-    public static string TemplateTokens => T("Tokens: {fecha} {hora} {app} {titulo_ventana} {ancho} {alto} {contador}", "Variables: {fecha} {hora} {app} {titulo_ventana} {ancho} {alto} {contador}");
+    public static string TemplateTokens => T("Tokens: {date} {time} {app} {window_title} {width} {height} {counter}", "Variables: {fecha} {hora} {app} {titulo_ventana} {ancho} {alto} {contador}");
     public static string Preview(string text) => T($"Preview: {text}", $"Vista previa: {text}");
     public static string Format => T("Format", "Formato");
     public static string JpegQualityOption => T("JPEG quality", "Calidad JPEG");

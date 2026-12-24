@@ -1,4 +1,5 @@
 using SnapTools.Capture;
+using SnapTools.Core.Localization;
 using SnapTools.Interop;
 
 namespace SnapTools.Overlay;
@@ -18,6 +19,7 @@ public sealed unsafe class CountdownWindow : NativeWindow
 
     public CountdownWindow(int seconds, Action onElapsed)
     {
+        GdiKit.RefreshColors();
         _remaining = seconds;
         _onElapsed = onElapsed;
 
@@ -25,8 +27,8 @@ public sealed unsafe class CountdownWindow : NativeWindow
         double s = monitor.Scale;
         int size = (int)(120 * s);
         _font = Gdi32.CreateFontW(-(int)(72 * s), 0, 0, 0, GDI.FW_SEMIBOLD, 0, 0, 0, 1, 0, 0, GDI.CLEARTYPE_QUALITY, 0, "Segoe UI");
-        _bgBrush = Gdi32.CreateSolidBrush(ColorRef.FromRgb(0x20, 0x20, 0x20));
-        _accentBrush = Gdi32.CreateSolidBrush(ColorRef.FromRgb(0x00, 0x78, 0xD4));
+        _bgBrush = Gdi32.CreateSolidBrush(GdiKit.Colors.Label);
+        _accentBrush = Gdi32.CreateSolidBrush(GdiKit.Colors.Accent);
 
         var b = monitor.Bounds;
         CreateHandle("SnapTools.Countdown", WS_EX.TOPMOST | WS_EX.TOOLWINDOW | WS_EX.NOACTIVATE | WS_EX.TRANSPARENT | WS_EX.LAYERED,
@@ -34,8 +36,10 @@ public sealed unsafe class CountdownWindow : NativeWindow
         // Capa semitransparente (85 %) para no tapar del todo lo que hay detrás.
         User32.SetLayeredWindowAttributes(Handle, 0, 217, 2 /* LWA_ALPHA */);
         User32.SetWindowDisplayAffinity(Handle, WDA.EXCLUDEFROMCAPTURE);
+        SetAccessibleName(Strings.CountdownName);
         User32.ShowWindow(Handle, SW.SHOWNA);
         User32.SetTimer(Handle, 1, 1000, 0);
+        Accessibility.Announce(Handle, Strings.CaptureWithTimer(seconds));
     }
 
     protected override nint WndProc(uint msg, nint wParam, nint lParam, ref bool handled)
@@ -69,7 +73,7 @@ public sealed unsafe class CountdownWindow : NativeWindow
                 }
                 var old = Gdi32.SelectObject(hdc, _font);
                 Gdi32.SetBkMode(hdc, GDI.TRANSPARENT);
-                Gdi32.SetTextColor(hdc, ColorRef.FromRgb(0xFF, 0xFF, 0xFF));
+                Gdi32.SetTextColor(hdc, GdiKit.Colors.Text);
                 var text = _remaining.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 User32.DrawTextW(hdc, text, text.Length, &rc, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
                 Gdi32.SelectObject(hdc, old);

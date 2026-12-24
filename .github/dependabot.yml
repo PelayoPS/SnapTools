@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      # Windows App SDK, Win2D y las herramientas del SDK se prueban y se actualizan juntos.
+      windows-app-sdk:
+        patterns: ["Microsoft.WindowsAppSDK*", "Microsoft.Windows.SDK*", "Microsoft.Graphics.Win2D"]
+      tests:
+        patterns: ["xunit*", "Shouldly", "Microsoft.Testing*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci(deps)"

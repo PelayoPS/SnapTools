@@ -1,0 +1,50 @@
+name: Problema
+description: Algo no funciona como esperabas
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: SnapTools no envía datos, así que solo sabremos lo que cuentes aquí.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Qué ha pasado
+      description: Qué hiciste, qué esperabas y qué ocurrió.
+      placeholder: |
+        1. Pulsé Impr Pant y arrastré una región que cruzaba los dos monitores.
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de SnapTools
+      description: Está al final de la ventana de configuración. Di también si es la portable o la instalada.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Versión de Windows
+      description: "Configuración → Sistema → Información. Por ejemplo: Windows 11 24H2."
+    validations:
+      required: true
+  - type: input
+    id: monitors
+    attributes:
+      label: Monitores
+      description: Cuántos, con qué resolución y con qué escala. Importa mucho en los problemas de captura.
+      placeholder: 2 monitores, 2560×1440 al 100 % y 1920×1080 al 150 %
+    validations:
+      required: true
+  - type: textarea
+    id: image
+    attributes:
+      label: Captura del problema
+      description: Opcional. Tapa antes lo que no quieras publicar; esta página es pública.
+  - type: textarea
+    id: log
+    attributes:
+      label: Registro
+      description: Opcional. Archivo `snaptools.log`, en Configuración → Abrir registros. Puede llevar rutas de archivos con tu nombre de usuario; bórralas si no quieres publicarlas.
+      render: text

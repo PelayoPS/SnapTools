@@ -6,6 +6,7 @@
     <RootNamespace>SnapTools.Overlay</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="SnapTools.Effects.Tests" />
     <ProjectReference Include="..\SnapTools.Core\SnapTools.Core.csproj" />
     <ProjectReference Include="..\SnapTools.Interop\SnapTools.Interop.csproj" />
     <ProjectReference Include="..\SnapTools.Capture\SnapTools.Capture.csproj" />

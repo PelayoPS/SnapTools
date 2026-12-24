@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using SnapTools.Core.Imaging;
+using SnapTools.Core.Localization;
 
 namespace SnapTools.Services.Export;
 
@@ -10,6 +11,9 @@ namespace SnapTools.Services.Export;
 public static partial class WebPCodec
 {
     private const string Lib = "libwebp";
+
+    /// <summary>Lado máximo que admite el formato (WEBP_MAX_DIMENSION).</summary>
+    public const int MaxDimension = 16383;
 
     [LibraryImport(Lib)]
     private static partial int WebPGetEncoderVersion();
@@ -46,6 +50,8 @@ public static partial class WebPCodec
     /// <summary>Codifica a WebP. <paramref name="quality"/> 1-100; 100 = sin pérdida.</summary>
     public static unsafe byte[] Encode(PixelBuffer image, int quality)
     {
+        if (image.Width > MaxDimension || image.Height > MaxDimension) throw new InvalidOperationException(Strings.WebPTooLarge(MaxDimension));
+
         // libwebp espera alfa directo (no premultiplicado).
         var straight = Unpremultiply(image);
         byte* output = null;
@@ -56,7 +62,7 @@ public static partial class WebPCodec
                 ? WebPEncodeLosslessBGRA(p, image.Width, image.Height, image.Stride, &output)
                 : WebPEncodeBGRA(p, image.Width, image.Height, image.Stride, Math.Clamp(quality, 1, 99), &output);
         }
-        if (size == 0 || output is null) throw new InvalidOperationException("libwebp no pudo codificar la imagen.");
+        if (size == 0 || output is null) throw new InvalidOperationException(Strings.WebPFailed);
         try
         {
             return new ReadOnlySpan<byte>(output, checked((int)size)).ToArray();
@@ -76,7 +82,7 @@ public static partial class WebPCodec
         {
             pixels = WebPDecodeBGRA(p, (nuint)data.Length, &w, &h);
         }
-        if (pixels is null) throw new InvalidDataException("No es un WebP válido.");
+        if (pixels is null) throw new InvalidDataException(Strings.WebPInvalid);
         try
         {
             var buffer = new PixelBuffer(w, h, new ReadOnlySpan<byte>(pixels, w * h * 4).ToArray());

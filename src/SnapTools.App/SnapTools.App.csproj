@@ -7,23 +7,77 @@
     <RootNamespace>SnapTools.App</RootNamespace>
     <AssemblyName>SnapTools</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\SnapTools.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
     <Platform Condition="'$(Platform)' == '' Or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' And '$(Platform)' == 'x64'">win-x64</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' And '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
 
-    <!-- WinUI 3 sin empaquetar (el MSIX se genera aparte) con el runtime de Windows App SDK incluido. -->
+    <!-- WinUI 3 sin empaquetar (el MSIX se pide aparte, más abajo) con el runtime de Windows App SDK incluido. -->
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- Mediciones de la Fase 0 (docs/adr/spike-fase0.md): solo se compilan con -p:Spike=true. -->
+    <DefineConstants Condition="'$(Spike)' == 'true'">$(DefineConstants);SPIKE</DefineConstants>
 
     <!-- Native AOT (ADR / D1). -->
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>false</InvariantGlobalization>
     <StackTraceSupport>true</StackTraceSupport>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(Spike)' != 'true'">
+    <Compile Remove="Spike\**" />
+  </ItemGroup>
+
+  <!-- "dotnet publish" se deja fuera los recursos de la app (App.xaml): sin ellos arranca, pero con los estilos
+       antiguos de WinUI y sin los de algunos controles (ADR-014). -->
+  <Target Name="PublishAppResources" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(WindowsPackageType)' == 'None'">
+    <Error Condition="!Exists('$(ProjectPriFullPath)')" Text="Falta $(ProjectPriFullPath): la app se publicaría sin sus recursos." />
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(ProjectPriFullPath)" RelativePath="$(TargetName).pri" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+  <!-- WinUI trae los textos de sus controles en 86 idiomas (una carpeta cada uno); la app solo habla dos.
+       Sin su idioma, Windows usa los textos en inglés, igual que hace la app. -->
+  <Target Name="KeepOnlyAppLanguages" AfterTargets="ComputeResolvedFilesToPublishList;GetPackagingOutputs">
+    <ItemGroup>
+      <_OtherLanguage Remove="@(_OtherLanguage)" />
+      <_OtherLanguage Include="@(ResolvedFileToPublish);@(PackagingOutputs)" Condition="'%(Extension)' == '.mui' and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(Identity)', '\\(en-us|es-[a-z]+)\\[^\\]+$', RegexOptions.IgnoreCase))" />
+      <ResolvedFileToPublish Remove="@(_OtherLanguage)" />
+      <PackagingOutputs Remove="@(_OtherLanguage)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Paquete MSIX: dotnet build -p:Msix=true (lo hace packaging\build.ps1). Sin firmar: se firma después. -->
+  <PropertyGroup Condition="'$(Msix)' == 'true'">
+    <WindowsPackageType>MSIX</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <SelfContained>true</SelfContained>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxBundle>Never</AppxBundle>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
+    <!-- Tiene que ser idéntico al sujeto del certificado de firma. -->
+    <MsixPublisher Condition="'$(MsixPublisher)' == ''">CN=SnapTools</MsixPublisher>
+    <MsixManifest>$(MSBuildProjectDirectory)\$(BaseIntermediateOutputPath)Package.appxmanifest</MsixManifest>
+    <MsixManifest Condition="$([System.IO.Path]::IsPathRooted('$(BaseIntermediateOutputPath)'))">$(BaseIntermediateOutputPath)Package.appxmanifest</MsixManifest>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Msix)' == 'true'">
+    <AppxManifest Include="$(MsixManifest)" />
+  </ItemGroup>
+  <Target Name="PrepareMsixManifest" BeforeTargets="PrepareForBuild" Condition="'$(Msix)' == 'true'">
+    <PropertyGroup>
+      <_AppxNamespace>&lt;Namespace Prefix='m' Uri='http://schemas.microsoft.com/appx/manifest/foundation/windows10' /&gt;</_AppxNamespace>
+    </PropertyGroup>
+    <Copy SourceFiles="Package.appxmanifest" DestinationFiles="$(MsixManifest)" />
+    <XmlPoke XmlInputPath="$(MsixManifest)" Namespaces="$(_AppxNamespace)" Query="/m:Package/m:Identity/@Version" Value="$(VersionPrefix).0" />
+    <XmlPoke XmlInputPath="$(MsixManifest)" Namespaces="$(_AppxNamespace)" Query="/m:Package/m:Identity/@Publisher" Value="$(MsixPublisher)" />
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />

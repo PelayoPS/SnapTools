@@ -18,6 +18,14 @@
     </application>
   </compatibility>
 
+  <!-- Controles comunes v6: diálogos con opciones descriptivas (TaskDialogIndirect). -->
+  <dependency>
+    <dependentAssembly>
+      <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0"
+                        processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*" />
+    </dependentAssembly>
+  </dependency>
+
   <!-- DPI Per-Monitor V2 (NFR-05): todas las coordenadas en píxeles físicos. -->
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>

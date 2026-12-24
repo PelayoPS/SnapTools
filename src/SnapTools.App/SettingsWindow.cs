@@ -1,7 +1,7 @@
 using Microsoft.UI;
-using Microsoft.UI.Input;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -11,14 +11,14 @@ using SnapTools.Core.Imaging;
 using SnapTools.Core.Input;
 using SnapTools.Core.Localization;
 using SnapTools.Core.Settings;
-using SnapTools.Editor;
 using SnapTools.Interop;
 using SnapTools.Services.Export;
 using SnapTools.Services.Hotkeys;
+using SnapTools.Services.Ipc;
 using SnapTools.Services.Settings;
 using SnapTools.Services.Storage;
-using Windows.Graphics;
 using Windows.System;
+using static SnapTools.Editor.UiKit;
 
 namespace SnapTools.App;
 
@@ -33,7 +33,7 @@ public sealed class SettingsWindow : Window
     private readonly SettingsService _service;
     private readonly Grid _root = new();
     private readonly StackPanel _page = new() { Spacing = 8, Padding = new Thickness(28, 20, 28, 28), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBlock _templatePreview = new() { Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _templatePreview = Hint("");
     private readonly StackPanel _hotkeys = new() { Spacing = 6 };
 
     public SettingsWindow(SettingsService service)
@@ -42,20 +42,14 @@ public sealed class SettingsWindow : Window
         Title = Strings.SettingsTitle;
         SystemBackdrop = new MicaBackdrop();
 
-        _root.Children.Add(new ScrollViewer { Content = _page });
+        _root.Children.Add(VerticalScroller(_page));
         Content = _root;
         Build();
-        ApplyTheme(Settings.Theme);
+        ApplyTheme(this, _root, Settings.Theme);
+        Closed += (_, _) => PauseHotkeys(false);
     }
 
     private AppSettings Settings => _service.Current;
-
-    /// <summary>Tamaño fijo en píxeles lógicos, centrado en el monitor del cursor.</summary>
-    public void Place(RectInt32 workArea, double scale)
-    {
-        int w = (int)(760 * scale), h = (int)Math.Min(820 * scale, workArea.Height * 0.9);
-        AppWindow.MoveAndResize(new RectInt32(workArea.X + (workArea.Width - w) / 2, workArea.Y + (workArea.Height - h) / 2, w, h));
-    }
 
     private void Update(Action<AppSettings> change)
     {
@@ -73,26 +67,27 @@ public sealed class SettingsWindow : Window
     {
         _page.Children.Clear();
         var s = Settings;
-        _page.Children.Add(new TextBlock { Text = Strings.SettingsTitle, FontSize = 26, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        _page.Children.Add(Heading(Strings.SettingsTitle, 26, AutomationHeadingLevel.Level1));
         _page.Children.Add(new TextBlock { Text = Strings.SettingsSavedHint, Opacity = 0.7 });
 
         // ---------------------------------------------------------------- General
         Section(Strings.SectionGeneral);
-        Row(Strings.Language, Combo([Strings.LanguageSystem, "Español", "English"], s.Language switch { "es" => 1, "en" => 2, _ => 0 }, i =>
+        AddCombo(Strings.Language, [Strings.LanguageSystem, "Español", "English"], s.Language switch { "es" => 1, "en" => 2, _ => 0 }, i =>
         {
             Update(x => x.Language = i switch { 1 => "es", 2 => "en", _ => "system" });
             Strings.SetLanguage(Settings.Language);
             Title = Strings.SettingsTitle;
             DispatcherQueue.TryEnqueue(Build);
-        }));
-        Row(Strings.Theme, Combo([Strings.ThemeSystem, Strings.ThemeLight, Strings.ThemeDark], s.Theme switch { "light" => 1, "dark" => 2, _ => 0 }, i =>
+        });
+        AddCombo(Strings.Theme, [Strings.ThemeSystem, Strings.ThemeLight, Strings.ThemeDark], s.Theme switch { "light" => 1, "dark" => 2, _ => 0 }, i =>
         {
             var theme = i switch { 1 => "light", 2 => "dark", _ => "system" };
             Update(x => x.Theme = theme);
-            ApplyTheme(theme);
-        }));
-        _page.Children.Add(Check(Strings.ShowNotificationsOption, s.ShowNotifications, v => Update(x => x.ShowNotifications = v)));
-        _page.Children.Add(LinkButton(Strings.UsePrintScreen, PrintScreenKey.OpenWindowsSetting));
+            ApplyTheme(this, _root, theme);
+        });
+        AddCheck(Strings.ShowNotificationsOption, s.ShowNotifications, (x, v) => x.ShowNotifications = v);
+        _page.Children.Add(StartupOption.Create());
+        _page.Children.Add(TextButton(Strings.UsePrintScreen, PrintScreenKey.OpenWindowsSetting));
 
         // ---------------------------------------------------------------- Atajos
         Section(Strings.SectionHotkeys);
@@ -101,66 +96,77 @@ public sealed class SettingsWindow : Window
 
         // ---------------------------------------------------------------- Captura
         Section(Strings.SectionCapture);
-        Row(Strings.AfterCapture, Combo([Strings.AfterOpenEditor, Strings.AfterCopy, Strings.AfterSave, Strings.AfterCopyAndSave], (int)s.AfterCapture,
-            i => Update(x => x.AfterCapture = (AfterCaptureAction)i), 240));
-        Row(Strings.TimerSecondsOption, Num(s.TimerSeconds, 1, 30, v => Update(x => x.TimerSeconds = (int)v)));
-        _page.Children.Add(Check(Strings.MagnifierOption, s.ShowMagnifier, v => Update(x => x.ShowMagnifier = v)));
-        _page.Children.Add(Check(Strings.ConfirmOnMouseUpOption, s.ConfirmOnMouseUp, v => Update(x => x.ConfirmOnMouseUp = v)));
-        _page.Children.Add(Check(Strings.QuickBar, s.ShowQuickBar, v => Update(x => x.ShowQuickBar = v)));
-        _page.Children.Add(Check(Strings.SnapToEdges, s.SnapToEdges, v => Update(x => x.SnapToEdges = v)));
-        _page.Children.Add(Check(Strings.IncludeCursor, s.IncludeCursor, v => Update(x => x.IncludeCursor = v)));
-        _page.Children.Add(Check(Strings.WindowShadow, s.WindowShadow, v => Update(x => x.WindowShadow = v)));
+        AddCombo(Strings.AfterCapture, [Strings.AfterOpenEditor, Strings.AfterCopy, Strings.AfterSave, Strings.AfterCopyAndSave], (int)s.AfterCapture,
+            i => Update(x => x.AfterCapture = (AfterCaptureAction)i), 240);
+        AddNumber(Strings.TimerSecondsOption, s.TimerSeconds, 1, 30, (x, v) => x.TimerSeconds = v);
+        AddCheck(Strings.MagnifierOption, s.ShowMagnifier, (x, v) => x.ShowMagnifier = v);
+        AddCheck(Strings.ConfirmOnMouseUpOption, s.ConfirmOnMouseUp, (x, v) => x.ConfirmOnMouseUp = v);
+        AddCheck(Strings.QuickBar, s.ShowQuickBar, (x, v) => x.ShowQuickBar = v);
+        AddCheck(Strings.SnapToEdges, s.SnapToEdges, (x, v) => x.SnapToEdges = v);
+        AddCheck(Strings.IncludeCursor, s.IncludeCursor, (x, v) => x.IncludeCursor = v);
+        AddCheck(Strings.WindowShadow, s.WindowShadow, (x, v) => x.WindowShadow = v);
 
         // ---------------------------------------------------------------- Guardado
         Section(Strings.SectionSaving);
-        var folder = new TextBox { Text = SnapTools.Services.Export.QuickSave.Folder(s), Width = 300, IsReadOnly = true };
-        var browse = new Button { Content = Strings.Browse };
-        browse.Click += (_, _) =>
+        var folder = new TextBox { Text = QuickSave.Folder(s), Width = 300, IsReadOnly = true }.Named(Strings.SaveFolder);
+        var browse = TextButton(Strings.Browse, () =>
         {
-            if (ShellDialogs.PickFolder(Hwnd, Strings.SaveFolder, folder.Text) is { } picked)
-            {
-                folder.Text = picked;
-                Update(x => x.SaveFolder = picked);
-            }
-        };
-        Row(Strings.SaveFolder, Horizontal(folder, browse));
+            if (ShellDialogs.PickFolder(Hwnd, Strings.SaveFolder, folder.Text) is not { } picked) return;
+            folder.Text = picked;
+            Update(x => x.SaveFolder = AppPaths.ToStored(picked)); // en modo portable, relativa al programa
+        });
+        AddRow(Strings.SaveFolder, Horizontal(8, folder, browse));
 
-        var template = new TextBox { Text = s.FileNameTemplate, Width = 300 };
+        var template = new TextBox { Text = s.FileNameTemplate, Width = 300 }.Named(Strings.FileNameTemplate);
+        AutomationProperties.SetHelpText(template, Strings.TemplateTokens);
         template.TextChanged += (_, _) =>
         {
             Update(x => x.FileNameTemplate = template.Text);
             UpdatePreview();
         };
-        Row(Strings.FileNameTemplate, template);
-        _page.Children.Add(new TextBlock { Text = Strings.TemplateTokens, Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+        AddRow(Strings.FileNameTemplate, template);
+        _page.Children.Add(Hint(Strings.TemplateTokens));
         _page.Children.Add(_templatePreview);
         UpdatePreview();
 
-        Row(Strings.Format, Combo([Strings.FormatPng, Strings.FormatJpeg, Strings.FormatWebP, Strings.FormatBmp], (int)s.SaveFormat, i =>
+        AddCombo(Strings.Format, [Strings.FormatPng, Strings.FormatJpeg, Strings.FormatWebP, Strings.FormatBmp], (int)s.SaveFormat, i =>
         {
             Update(x => x.SaveFormat = (ExportFormat)i);
             UpdatePreview();
-        }, 240));
-        Row(Strings.JpegQualityOption, Num(s.JpegQuality, 1, 100, v => Update(x => x.JpegQuality = (int)v)));
-        Row(Strings.WebPQualityOption, Num(s.WebPQuality, 1, 100, v => Update(x => x.WebPQuality = (int)v)));
-        _page.Children.Add(Check(Strings.AutoSaveOption, s.AutoSave, v => Update(x => x.AutoSave = v)));
+        }, 240);
+        AddNumber(Strings.JpegQualityOption, s.JpegQuality, 1, 100, (x, v) => x.JpegQuality = v);
+        AddNumber(Strings.WebPQualityOption, s.WebPQuality, 1, 100, (x, v) => x.WebPQuality = v);
+        AddCheck(Strings.AutoSaveOption, s.AutoSave, (x, v) => x.AutoSave = v);
 
         // ---------------------------------------------------------------- Historial (QOL-06)
         Section(Strings.SettingsHistory);
-        _page.Children.Add(Check(Strings.HistoryEnabled, s.HistoryEnabled, v => Update(x => x.HistoryEnabled = v)));
-        Row(Strings.HistoryMaxItems, Num(s.HistoryMaxItems, 1, 10000, v => Update(x => x.HistoryMaxItems = (int)v)));
-        Row(Strings.HistoryMaxMegabytes, Num(s.HistoryMaxMegabytes, 10, 100000, v => Update(x => x.HistoryMaxMegabytes = (int)v)));
-        var openHistory = new Button { Content = Strings.History };
-        openHistory.Click += (_, _) => EditorHost.StartUiProcess("--history");
-        _page.Children.Add(openHistory);
+        AddCheck(Strings.HistoryEnabled, s.HistoryEnabled, (x, v) => x.HistoryEnabled = v);
+        _page.Children.Add(Hint(Strings.HistoryPrivacy));
+        AddNumber(Strings.HistoryMaxItems, s.HistoryMaxItems, 1, 10000, (x, v) => x.HistoryMaxItems = v);
+        AddNumber(Strings.HistoryMaxMegabytes, s.HistoryMaxMegabytes, 10, 100000, (x, v) => x.HistoryMaxMegabytes = v);
+        _page.Children.Add(TextButton(Strings.History, () => UiProcess.Start(UiProcess.History)));
 
         // ---------------------------------------------------------------- Editor
         Section(Strings.SectionEditor);
-        _page.Children.Add(Check(Strings.ApplyToNewCaptures + " (" + Strings.Frame.ToLowerInvariant() + ")", s.Editor.Presentation.ApplyByDefault,
-            v => Update(x => x.Editor.Presentation.ApplyByDefault = v)));
-        var resetStyles = new Button { Content = Strings.ResetToolStyles };
-        resetStyles.Click += (_, _) => Update(x => x.Editor.Tools.Clear());
-        _page.Children.Add(resetStyles);
+        AddCheck(Strings.ApplyToNewCaptures + " (" + Strings.Frame.ToLowerInvariant() + ")", s.Editor.Presentation.ApplyByDefault,
+            (x, v) => x.Editor.Presentation.ApplyByDefault = v);
+        _page.Children.Add(TextButton(Strings.ResetToolStyles, () => Update(x => x.Editor.Tools.Clear())));
+
+        // ---------------------------------------------------------------- Acerca de
+        Section(Strings.SectionAbout);
+        _page.Children.Add(new TextBlock { Text = $"SnapTools {AppInfo.Version} · {Strings.LicenseName}" });
+        _page.Children.Add(Hint(Strings.PrivacySummary));
+        _page.Children.Add(Hint(AppPaths.IsPortable ? Strings.PortableData(AppPaths.DataDirectory) : Strings.UserData(AppPaths.DataDirectory)));
+        _page.Children.Add(Horizontal(8,
+            TextButton(Strings.OpenDataFolder, () => OpenFolder(AppPaths.DataDirectory)),
+            TextButton(Strings.OpenLogFolder, () => OpenFolder(AppPaths.LogDirectory)),
+            TextButton(Strings.ShowWelcome, () => UiProcess.Start(UiProcess.Welcome))));
+    }
+
+    private static void OpenFolder(string path)
+    {
+        Directory.CreateDirectory(path);
+        Shell32.ShellExecuteW(0, "open", path, null, null, SW.SHOWNORMAL);
     }
 
     private void UpdatePreview()
@@ -188,22 +194,23 @@ public sealed class SettingsWindow : Window
             var keys = Settings.Hotkeys.GetValueOrDefault(action) ?? [];
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             row.Children.Add(new TextBlock { Text = Strings.HotkeyName(action), Width = 230, VerticalAlignment = VerticalAlignment.Center });
-            for (int i = 0; i < keys.Count; i++)
-            {
-                int index = i;
-                row.Children.Add(Recorder(action, keys[i], index));
-            }
+            for (int i = 0; i < keys.Count; i++) row.Children.Add(Recorder(action, keys[i], i));
             if (keys.Count < 2) row.Children.Add(Recorder(action, null, keys.Count));
             _hotkeys.Children.Add(row);
         }
-        var reset = new Button { Content = Strings.ResetDefaults };
-        reset.Click += (_, _) =>
+        _hotkeys.Children.Add(TextButton(Strings.ResetDefaults, () =>
         {
             Update(x => x.Hotkeys = AppSettings.DefaultHotkeys());
             BuildHotkeys();
-        };
-        _hotkeys.Children.Add(reset);
+        }));
     }
+
+    /// <summary>
+    /// Mientras se graba un atajo, el residente suelta los suyos: si no, pulsar uno que ya existe haría
+    /// una captura en vez de grabarse. En segundo plano: si no hay residente, tarda en saberse.
+    /// </summary>
+    private static void PauseHotkeys(bool pause) =>
+        _ = Task.Run(() => SingleInstance.SendToPrimary(["--hotkeys", pause ? "pause" : "resume"], timeoutMs: 500));
 
     /// <summary>
     /// Botón que graba una combinación: al pulsarlo escucha el teclado. Esc cancela,
@@ -211,14 +218,22 @@ public sealed class SettingsWindow : Window
     /// </summary>
     private Button Recorder(HotkeyAction action, string? current, int index)
     {
-        string Display() => current is not null && Hotkey.TryParse(current, out var hk) ? hk.ToString() : (current is null ? Strings.AddHotkey : current);
-        var button = new Button { Content = Display(), MinWidth = 130 };
+        string Display() => current is null ? Strings.AddHotkey : Hotkey.TryParse(current, out var hk) ? hk.ToDisplayString() : current;
+        var button = new Button { MinWidth = 130 };
         bool recording = false;
+
+        void Show(string text)
+        {
+            button.Content = text;
+            button.Named($"{Strings.HotkeyName(action)}: {text}");
+        }
 
         void Stop(string? text = null)
         {
             recording = false;
-            button.Content = text ?? Display();
+            Show(text ?? Display());
+            PauseHotkeys(false);
+            if (text is not null) Announce(button, text);
         }
 
         void Commit(string? value)
@@ -245,6 +260,7 @@ public sealed class SettingsWindow : Window
         {
             if (!recording) return;
             e.Handled = true;
+            if (e.KeyStatus.WasKeyDown && e.Key != VirtualKey.Snapshot) return; // repetición (p. ej. del Intro que pulsó el botón)
             var key = e.Key;
             if (key is VirtualKey.Control or VirtualKey.Shift or VirtualKey.Menu or VirtualKey.LeftWindows or VirtualKey.RightWindows
                 or VirtualKey.LeftControl or VirtualKey.RightControl or VirtualKey.LeftShift or VirtualKey.RightShift or VirtualKey.LeftMenu or VirtualKey.RightMenu)
@@ -269,21 +285,32 @@ public sealed class SettingsWindow : Window
                 return;
             }
 
-            var hotkey = new Hotkey(mods, (int)key).ToString();
-            var owner = Settings.Hotkeys.Where(p => p.Key != action && p.Value.Any(v => Same(v, hotkey))).Select(p => (HotkeyAction?)p.Key).FirstOrDefault();
-            if (owner is { } other)
+            var hotkey = new Hotkey(mods, (int)key);
+            if (!hotkey.IsUsableAsGlobal)
             {
-                Stop($"{hotkey} — {Strings.HotkeyInUse(Strings.HotkeyName(other))}");
+                // Una letra sola dejaría de poder escribirse en cualquier programa: se sigue escuchando.
+                Show(Strings.HotkeyNeedsModifier);
+                Announce(button, Strings.HotkeyNeedsModifier);
                 return;
             }
-            Stop(hotkey);
-            Commit(hotkey);
+            var owner = Settings.Hotkeys.Where(p => p.Key != action && p.Value.Any(v => Hotkey.TryParse(v, out var used) && used == hotkey))
+                .Select(p => (HotkeyAction?)p.Key).FirstOrDefault();
+            if (owner is { } other)
+            {
+                Stop($"{hotkey.ToDisplayString()} — {Strings.HotkeyInUse(Strings.HotkeyName(other))}");
+                return;
+            }
+            Stop(hotkey.ToDisplayString());
+            Commit(hotkey.ToString());
         }
 
+        Show(Display());
         button.Click += (_, _) =>
         {
             recording = true;
-            button.Content = Strings.RecordHotkey;
+            PauseHotkeys(true);
+            Show(Strings.RecordHotkey);
+            Announce(button, Strings.RecordHotkey);
         };
         button.LostFocus += (_, _) => { if (recording) Stop(); };
         button.PreviewKeyDown += (_, e) => OnKey(e);
@@ -292,67 +319,28 @@ public sealed class SettingsWindow : Window
         return button;
     }
 
-    private static bool Same(string a, string b) =>
-        Hotkey.TryParse(a, out var x) && Hotkey.TryParse(b, out var y) && x == y;
-
-    private static bool IsDown(VirtualKey key) =>
-        InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-
-    // ---------------------------------------------------------------- Utilidades de UI
+    // ---------------------------------------------------------------- Filas
 
     private nint Hwnd => Win32Interop.GetWindowFromWindowId(AppWindow.Id);
 
-    private void Section(string title) =>
-        _page.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 2) });
-
-    private void Row(string label, UIElement control)
+    private void Section(string title)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        row.Children.Add(new TextBlock { Text = label, Width = 200, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
-        row.Children.Add(control);
-        _page.Children.Add(row);
+        var heading = Heading(title, 18, AutomationHeadingLevel.Level2);
+        heading.Margin = new Thickness(0, 18, 0, 2);
+        _page.Children.Add(heading);
     }
 
-    private static StackPanel Num(double value, double min, double max, Action<double> onChange)
-    {
-        var input = new NumberInput(value, min, max);
-        input.ValueChanged += onChange;
-        return input.View;
-    }
+    private static TextBlock Hint(string text) => new() { Text = text, Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
 
-    private static StackPanel Horizontal(params UIElement[] items)
-    {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var item in items) panel.Children.Add(item);
-        return panel;
-    }
+    private void AddRow(string label, UIElement control) => _page.Children.Add(Horizontal(12,
+        new TextBlock { Text = label, Width = 200, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }, control));
 
-    private static ComboBox Combo(IReadOnlyList<string> items, int selected, Action<int> onChange, double width = 180)
-    {
-        var combo = new ComboBox { Width = width };
-        foreach (var item in items) combo.Items.Add(item);
-        combo.SelectedIndex = Math.Clamp(selected, 0, items.Count - 1);
-        combo.SelectionChanged += (_, _) => { if (combo.SelectedIndex >= 0) onChange(combo.SelectedIndex); };
-        return combo;
-    }
+    private void AddCombo(string label, IReadOnlyList<string> items, int selected, Action<int> onChange, double width = 180) =>
+        AddRow(label, Combo(label, items, selected, onChange, width));
 
-    private static CheckBox Check(string text, bool value, Action<bool> onChange)
-    {
-        var check = new CheckBox { Content = text, IsChecked = value };
-        check.Click += (_, _) => onChange(check.IsChecked == true);
-        return check;
-    }
+    private void AddNumber(string label, int value, int min, int max, Action<AppSettings, int> set) =>
+        AddRow(label, Number(label, value, min, max, v => Update(x => set(x, (int)v))).View);
 
-    private static Button LinkButton(string text, Action onClick)
-    {
-        var button = new Button { Content = text };
-        button.Click += (_, _) => onClick();
-        return button;
-    }
-
-    private void ApplyTheme(string theme)
-    {
-        _root.RequestedTheme = theme switch { "light" => ElementTheme.Light, "dark" => ElementTheme.Dark, _ => ElementTheme.Default };
-        AppWindow.TitleBar.PreferredTheme = theme switch { "light" => TitleBarTheme.Light, "dark" => TitleBarTheme.Dark, _ => TitleBarTheme.UseDefaultAppMode };
-    }
+    private void AddCheck(string text, bool value, Action<AppSettings, bool> set) =>
+        _page.Children.Add(Check(text, value, v => Update(x => set(x, v))));
 }

@@ -1,4 +1,5 @@
 using SnapTools.Core.Imaging;
+using SnapTools.Core.Localization;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 
@@ -40,7 +41,7 @@ public static class ImageDecoder
         stream.Seek(0);
         var decoder = await BitmapDecoder.CreateAsync(stream);
         long pixels = (long)decoder.OrientedPixelWidth * decoder.OrientedPixelHeight;
-        if (pixels <= 0 || pixels > MaxPixels) throw new InvalidDataException($"Imagen demasiado grande ({decoder.OrientedPixelWidth} × {decoder.OrientedPixelHeight}).");
+        if (pixels <= 0 || pixels > MaxPixels) throw new InvalidDataException(Strings.ImageTooLarge(decoder.OrientedPixelWidth, decoder.OrientedPixelHeight));
 
         // Alfa "recto" para poder detectar los BMP de 32 bits con el alfa a cero (muchas apps
         // copian así al portapapeles): se tratan como opacos en lugar de como transparentes.

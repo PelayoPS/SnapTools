@@ -20,6 +20,7 @@ internal sealed partial class ColorButton : Button
         "#A80000", "#8E562E", "#107C10", "#003E92", "#000000", "#767676", "#CCCCCC", "#FFFFFF",
     ];
 
+    private readonly string _name;
     private readonly Border _swatch;
     private readonly Func<IReadOnlyList<string>> _recent;
     private ArgbColor _color;
@@ -32,6 +33,7 @@ internal sealed partial class ColorButton : Button
 
     public ColorButton(string tooltip, ArgbColor color, Func<IReadOnlyList<string>> recentColors)
     {
+        _name = tooltip;
         _recent = recentColors;
         _swatch = new Border
         {
@@ -55,6 +57,7 @@ internal sealed partial class ColorButton : Button
         {
             _color = value;
             _swatch.Background = new SolidColorBrush(AnnotationRenderer.ToColor(value));
+            this.Named($"{_name}: {Strings.ColorName(value.WithAlpha(255).ToString())}");
         }
     }
 
@@ -106,8 +109,9 @@ internal sealed partial class ColorButton : Button
             Padding = new Thickness(4),
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
-            Foreground = new SolidColorBrush(EditorCanvas.Accent),
         };
+        if (UiKit.HighContrast) return button;
+        button.Foreground = new SolidColorBrush(EditorCanvas.Accent);
         var clear = new SolidColorBrush(Colors.Transparent);
         button.Resources["ButtonBackgroundPointerOver"] = clear;
         button.Resources["ButtonBackgroundPressed"] = clear;
@@ -139,7 +143,7 @@ internal sealed partial class ColorButton : Button
             var bg = swatch.Background;
             swatch.Resources["ButtonBackgroundPointerOver"] = bg;
             swatch.Resources["ButtonBackgroundPressed"] = bg;
-            ToolTipService.SetToolTip(swatch, color.ToString());
+            swatch.Tip(Strings.ColorName(color.ToString()));
             swatch.Click += (_, _) =>
             {
                 Choose(color);
@@ -178,15 +182,16 @@ internal sealed partial class RgbPicker : StackPanel
         _preview = new Border { Height = 28, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(90, 128, 128, 128)) };
         Children.Add(_preview);
 
-        string[] names = ["R", "G", "B"];
+        string[] letters = ["R", "G", "B"];
+        string[] names = [Strings.ColorRed, Strings.ColorGreen, Strings.ColorBlue];
         byte[] values = [initial.R, initial.G, initial.B];
         for (int i = 0; i < 3; i++)
         {
             var row = new Grid { ColumnSpacing = 8 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(new TextBlock { Text = names[i], VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 });
-            var slider = new Slider { Minimum = 0, Maximum = 255, StepFrequency = 1, Value = values[i], VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(new TextBlock { Text = letters[i], VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 });
+            var slider = new Slider { Minimum = 0, Maximum = 255, StepFrequency = 1, Value = values[i], VerticalAlignment = VerticalAlignment.Center }.Named(names[i]);
             slider.ValueChanged += (_, _) => FromSliders();
             Grid.SetColumn(slider, 1);
             row.Children.Add(slider);
@@ -197,7 +202,7 @@ internal sealed partial class RgbPicker : StackPanel
         var bottom = new Grid { ColumnSpacing = 8 };
         bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _hex = new TextBox { MaxLength = 7 };
+        _hex = new TextBox { MaxLength = 7 }.Named(Strings.ColorHex);
         _hex.TextChanged += (_, _) => FromHex();
         _hex.KeyDown += (_, e) =>
         {

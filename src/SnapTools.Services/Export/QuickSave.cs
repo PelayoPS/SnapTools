@@ -11,7 +11,7 @@ namespace SnapTools.Services.Export;
 public static class QuickSave
 {
     public static string Folder(AppSettings settings) =>
-        string.IsNullOrWhiteSpace(settings.SaveFolder) ? AppPaths.DefaultSaveFolder : settings.SaveFolder;
+        string.IsNullOrWhiteSpace(settings.SaveFolder) ? AppPaths.DefaultSaveFolder : AppPaths.Resolve(settings.SaveFolder);
 
     public static async Task<string> SaveAsync(PixelBuffer image, CaptureInfo info, AppSettings settings)
     {

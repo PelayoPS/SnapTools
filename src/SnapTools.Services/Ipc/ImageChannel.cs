@@ -18,6 +18,12 @@ public static class ImageChannel
     private const int KindImage = 1;
     private const int KindCancel = 2;
 
+    /// <summary>
+    /// El residente crea la pipe antes de lanzar el editor. Si no está, es que ya ha cancelado (Esc nada
+    /// más abrir el overlay) o ha terminado: no hay nada que esperar.
+    /// </summary>
+    private static readonly TimeSpan s_connectTimeout = TimeSpan.FromSeconds(2);
+
     public static string NewPipeName() => $"SnapTools.Editor.{Guid.NewGuid():N}";
 
     /// <summary>Lado del residente.</summary>
@@ -80,7 +86,7 @@ public static class ImageChannel
         {
             await using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.In, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             using var cts = new CancellationTokenSource(timeout);
-            await pipe.ConnectAsync(cts.Token);
+            await pipe.ConnectAsync(s_connectTimeout, cts.Token);
 
             var header = new byte[24];
             await pipe.ReadExactlyAsync(header.AsMemory(0, 12), cts.Token);

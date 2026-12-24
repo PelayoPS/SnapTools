@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manifiesto del paquete MSIX. La versión y el editor (Publisher) los pone la compilación: ver "PrepareMsixManifest" en el .csproj. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 desktop rescap">
+
+  <Identity Name="SnapTools" Publisher="CN=SnapTools" Version="0.0.0.0" />
+
+  <Properties>
+    <DisplayName>SnapTools</DisplayName>
+    <PublisherDisplayName>SnapTools contributors</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="es-ES" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="SnapTools.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="SnapTools"
+        Description="Private, offline screenshots: capture, annotate, redact and share"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- Iniciar con Windows (QOL-12): desactivado hasta que el usuario lo elija. TaskId = PackagedStartup.TaskId. -->
+        <desktop:Extension Category="windows.startupTask" Executable="SnapTools.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="SnapToolsStartup" Enabled="false" DisplayName="SnapTools" />
+        </desktop:Extension>
+        <!-- Orden "snaptools" para la terminal y los accesos directos. -->
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="SnapTools.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="snaptools.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+        <!-- Proyectos editables: se abren con doble clic. -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="snapt">
+            <uap:DisplayName>SnapTools</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.snapt</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

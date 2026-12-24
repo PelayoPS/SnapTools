@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using SnapTools.Core.Geometry;
 using SnapTools.Core.Imaging;
+using SnapTools.Core.Localization;
 
 namespace SnapTools.Core.Document;
 
@@ -74,20 +75,20 @@ public static class ProjectFile
     public static EditorDocument Load(Stream stream)
     {
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
-        var docEntry = zip.GetEntry(DocumentEntry) ?? throw new InvalidDataException("El proyecto no contiene document.json.");
-        var imgEntry = zip.GetEntry(ImageEntry) ?? throw new InvalidDataException("El proyecto no contiene la imagen.");
+        var docEntry = zip.GetEntry(DocumentEntry) ?? throw new InvalidDataException(Strings.ProjectNoDocument);
+        var imgEntry = zip.GetEntry(ImageEntry) ?? throw new InvalidDataException(Strings.ProjectNoImage);
 
         ProjectData data;
         using (var s = docEntry.Open())
         {
             data = JsonSerializer.Deserialize(s, ProjectJsonContext.Default.ProjectData)
-                ?? throw new InvalidDataException("document.json vacío.");
+                ?? throw new InvalidDataException(Strings.ProjectDamaged);
         }
-        if (data.Version > CurrentVersion) throw new InvalidDataException($"Proyecto de una versión más nueva ({data.Version}).");
+        if (data.Version > CurrentVersion) throw new InvalidDataException(Strings.ProjectTooNew(data.Version));
         long bytes = (long)data.Width * data.Height * PixelBuffer.BytesPerPixel;
         if (data.Width <= 0 || data.Height <= 0 || bytes > MaxImageBytes || imgEntry.Length != bytes)
         {
-            throw new InvalidDataException("Las dimensiones de la imagen del proyecto no son válidas.");
+            throw new InvalidDataException(Strings.ProjectBadSize);
         }
 
         var pixels = new byte[bytes];

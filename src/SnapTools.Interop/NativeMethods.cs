@@ -110,7 +110,7 @@ public static unsafe partial class User32
     public static partial bool SetForegroundWindow(nint hwnd);
 
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial nint FindWindowW(string? className, string windowName);
+    public static partial nint FindWindowW(string? className, string? windowName);
 
     [LibraryImport(Dll)]
     public static partial nint SetFocus(nint hwnd);
@@ -127,6 +127,9 @@ public static unsafe partial class User32
 
     [LibraryImport(Dll)]
     public static partial nint LoadIconW(nint instance, nint iconId);
+
+    [LibraryImport(Dll)]
+    public static partial nint LoadImageW(nint instance, nint name, uint type, int width, int height, uint flags);
 
     [LibraryImport(Dll)]
     public static partial nint SetCursor(nint cursor);
@@ -149,6 +152,10 @@ public static unsafe partial class User32
 
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
     public static partial int GetWindowTextW(nint hwnd, char* buffer, int maxCount);
+
+    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetWindowTextW(nint hwnd, string text);
 
     [LibraryImport(Dll)]
     public static partial int GetWindowTextLengthW(nint hwnd);

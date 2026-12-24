@@ -1,5 +1,6 @@
 using SnapTools.Core.Geometry;
 using SnapTools.Core.Imaging;
+using SnapTools.Core.Localization;
 using SnapTools.Interop;
 
 namespace SnapTools.Capture;
@@ -14,7 +15,7 @@ public static class WindowCapturer
 {
     public static async Task<PixelBuffer> CaptureWindowAsync(nint hwnd)
     {
-        if (!User32.IsWindow(hwnd)) throw new InvalidOperationException("La ventana ya no existe.");
+        if (!User32.IsWindow(hwnd)) throw new InvalidOperationException(Strings.WindowGone);
         bool minimized = User32.IsIconic(hwnd);
         if (minimized)
         {
@@ -36,14 +37,14 @@ public static class WindowCapturer
         User32.GetWindowRect(hwnd, out var windowRect);
         var visible = WindowEnumerator.GetVisibleBounds(hwnd);
         int w = windowRect.Width, h = windowRect.Height;
-        if (w <= 0 || h <= 0) throw new InvalidOperationException("La ventana no tiene tamaño.");
+        if (w <= 0 || h <= 0) throw new InvalidOperationException(Strings.WindowEmpty);
 
         using var dib = DibBitmap.Create(w, h);
         using (var mem = new MemoryDC(dib.HBitmap))
         {
             if (!User32.PrintWindow(hwnd, mem.Hdc, PW.RENDERFULLCONTENT))
             {
-                throw new InvalidOperationException("PrintWindow falló.");
+                throw new InvalidOperationException(Strings.WindowCaptureFailed);
             }
         }
         Gdi32.GdiFlush();

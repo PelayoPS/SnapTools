@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO.Compression;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Document;
@@ -6,6 +5,7 @@ using SnapTools.Core.Imaging;
 using SnapTools.Core.Localization;
 using SnapTools.Core.Settings;
 using SnapTools.Editor;
+using SnapTools.Effects;
 using SnapTools.Interop;
 using SnapTools.Services.Clipboard;
 using SnapTools.Services.Export;
@@ -25,24 +25,24 @@ internal sealed class EditorHost : IEditorHost, IDisposable
     private readonly SettingsService _settingsService;
     private readonly ClipboardService _clipboard = new();
 
+    /// <param name="settingsService">Ya cargado.</param>
     public EditorHost(SettingsService settingsService)
     {
         _settingsService = settingsService;
-        Settings = settingsService.Load();
+        Settings = settingsService.Current;
     }
 
     public AppSettings Settings { get; }
 
     /// <summary>
-    /// Relee el archivo antes de escribir y solo cambia lo que pertenece al editor, para no pisar
-    /// cambios que el residente haya guardado mientras el editor estaba abierto.
+    /// Guarda solo lo que pertenece al editor; lo demás queda como lo tenga el archivo, que el
+    /// residente o la ventana de configuración pueden haber cambiado mientras tanto.
     /// </summary>
     public void SaveSettings()
     {
         var editor = Settings.Editor;
         var theme = Settings.Theme;
         var lastFolder = Settings.LastSaveAsFolder;
-        _settingsService.Load();
         _settingsService.Update(s =>
         {
             s.Editor = editor;
@@ -79,8 +79,17 @@ internal sealed class EditorHost : IEditorHost, IDisposable
 
         if (ProjectFile.IsProject(chosen.Path))
         {
-            var (baseImage, state) = (document.BaseImage, document.State);
-            await Task.Run(() => ProjectFile.Save(chosen.Path, baseImage, info, state));
+            // El proyecto lleva la imagen original para poder quitar la censura después (§12.1, R-08).
+            var project = document;
+            if (document.State.HasRedactions)
+            {
+                int choice = TaskDialog.Choose(owner, "SnapTools", Strings.ProjectKeepsOriginal, Strings.ProjectKeepsOriginalText,
+                    Strings.ProjectSaveEditable, Strings.ProjectSaveRedacted);
+                if (choice < 0) return null;
+                if (choice == 1) project = RedactionFlattener.Flatten(document);
+            }
+            var (baseImage, state, projectInfo) = (project.BaseImage, project.State, project.Info);
+            await Task.Run(() => ProjectFile.Save(chosen.Path, baseImage, projectInfo, state));
         }
         else
         {
@@ -94,20 +103,10 @@ internal sealed class EditorHost : IEditorHost, IDisposable
 
     public async Task<string> CreateDragFileAsync(PixelBuffer image, CaptureInfo info)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "SnapTools", "drag");
-        Directory.CreateDirectory(folder);
-        // Limpieza de arrastres anteriores (más de un día): el destino ya tiene su copia.
-        foreach (var old in Directory.EnumerateFiles(folder))
-        {
-            try
-            {
-                if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1)) File.Delete(old);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
+        TempFiles.Cleanup();
+        Directory.CreateDirectory(TempFiles.DragDirectory);
         var name = FileNamer.Build(Settings.FileNameTemplate, info, image.Width, image.Height);
-        var path = FileNamer.UniquePath(folder, name, ".png");
+        var path = FileNamer.UniquePath(TempFiles.DragDirectory, name, ".png");
         await ImageEncoder.SaveAsync(image, path, ExportFormat.Png);
         return path;
     }
@@ -118,32 +117,17 @@ internal sealed class EditorHost : IEditorHost, IDisposable
 
     public void OpenFileDialog(nint owner)
     {
-        var patterns = string.Join(';', ImageDecoder.Extensions.Append(ProjectFile.Extension).Select(e => "*" + e));
-        ShellDialogs.FileFilter[] filters =
-        [
-            new(Strings.ImagesAndProjects, patterns, ".png"),
-            new(Strings.FormatProject, "*" + ProjectFile.Extension, ProjectFile.Extension),
-        ];
         var folder = Directory.Exists(Settings.LastSaveAsFolder) ? Settings.LastSaveAsFolder : QuickSave.Folder(Settings);
-        if (ShellDialogs.OpenFile(owner, Strings.OpenImageTitle, folder, filters) is not { } path) return;
-        StartUiProcess("--open", path);
-    }
-
-    /// <summary>Abre otro proceso de UI (cada editor es un proceso: si uno falla, los demás siguen).</summary>
-    public static void StartUiProcess(params string[] args)
-    {
-        var psi = new ProcessStartInfo(AppPaths.ExecutablePath) { UseShellExecute = false };
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        using var _ = Process.Start(psi);
+        if (ImageFileDialog.Pick(owner, folder) is { } path) UiProcess.Start(UiProcess.Open, path);
     }
 
     public void Pin(PixelBuffer image)
     {
         Directory.CreateDirectory(AppPaths.TempDirectory);
-        var path = Path.Combine(AppPaths.TempDirectory, $"pin-{Guid.NewGuid():N}.raw");
+        var path = TempFiles.NewPinPath();
         RawImageFile.Write(path, image);
         // El residente mantiene las imágenes fijadas: sobreviven al cierre del editor.
-        if (!SingleInstance.SendToPrimary(["--pin", path])) StartUiProcess("--pin", path);
+        if (!SingleInstance.SendToPrimary(["--pin", path])) UiProcess.Start("--pin", path);
     }
 
     public async Task<string> ExtractTextAsync(PixelBuffer image)
@@ -223,6 +207,7 @@ internal sealed class EditorHost : IEditorHost, IDisposable
             }
             Thread.Sleep(20);
         }
+        if (!File.Exists(RecoveryPath)) return; // no se llegó a cambiar nada
         try { File.Delete(RecoveryPath); }
         catch (IOException ex) { Log.Warn($"No se pudo borrar la copia de recuperación: {ex.Message}"); }
     }

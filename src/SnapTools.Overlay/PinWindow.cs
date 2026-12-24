@@ -11,8 +11,8 @@ public sealed record PinActions(Action<PixelBuffer> Copy, Action<PixelBuffer> Sa
 
 /// <summary>
 /// Imagen fijada en pantalla (QOL-07): ventana siempre encima, sin marco, que se arrastra con el
-/// ratón. Rueda = zoom alrededor del cursor; Ctrl+rueda = opacidad; doble clic o Esc = cerrar;
-/// clic derecho = menú (copiar, guardar, editar, opacidad, tamaño real, cerrar). Viven en el
+/// ratón o con las flechas. Rueda = zoom alrededor del cursor; Ctrl+rueda = opacidad; doble clic o
+/// Esc = cerrar; clic derecho = menú (copiar, guardar, editar, opacidad, tamaño real, cerrar). Viven en el
 /// proceso residente: sobreviven al editor y no cargan WinUI.
 /// </summary>
 public sealed unsafe class PinWindow : NativeWindow
@@ -24,6 +24,7 @@ public sealed unsafe class PinWindow : NativeWindow
     private readonly PixelBuffer _image;
     private readonly DibBitmap _dib;
     private readonly PinActions _actions;
+    private readonly double _scale;
     private readonly nint _labelFont;
     private double _zoom = 1;
     private byte _opacity = 255;
@@ -39,6 +40,7 @@ public sealed unsafe class PinWindow : NativeWindow
     /// <param name="screenRect">Dónde estaba la región capturada (se fija justo encima); null = centrada.</param>
     public PinWindow(PixelBuffer image, PixelRect? screenRect, PinActions actions)
     {
+        GdiKit.RefreshColors();
         _image = image;
         _actions = actions;
         _dib = DibBitmap.FromPixelBuffer(image);
@@ -46,7 +48,8 @@ public sealed unsafe class PinWindow : NativeWindow
 
         var monitors = Monitors.GetAll();
         var monitor = Monitors.FromPoint(monitors, screenRect?.Center ?? Monitors.CursorPosition());
-        _labelFont = GdiKit.Font(monitor.Scale, 12, bold: true);
+        _scale = monitor.Scale;
+        _labelFont = GdiKit.Font(_scale, 12, bold: true);
         var wa = monitor.WorkArea;
         int w = image.Width, h = image.Height;
         if (screenRect is null)
@@ -62,12 +65,15 @@ public sealed unsafe class PinWindow : NativeWindow
         CreateHandle("SnapTools.Pin", WS_EX.TOPMOST | WS_EX.TOOLWINDOW | WS_EX.LAYERED, WS.POPUP, x, y, w, h,
             cursorId: IDC.SIZEALL, classStyle: 0x0008 /* CS_DBLCLKS */);
         User32.SetLayeredWindowAttributes(Handle, 0, _opacity, 2 /* LWA_ALPHA */);
+        SetAccessibleName(Strings.PinName(image.Width, image.Height));
         User32.ShowWindow(Handle, SW.SHOW);
         User32.SetForegroundWindow(Handle);
         s_all.Add(this);
     }
 
     private int Scaled(int size) => Math.Max(8, (int)Math.Round(size * _zoom));
+
+    private int Px(int dips) => (int)Math.Round(dips * _scale);
 
     protected override nint WndProc(uint msg, nint wParam, nint lParam, ref bool handled)
     {
@@ -122,11 +128,16 @@ public sealed unsafe class PinWindow : NativeWindow
     private void OnKey(int vk)
     {
         bool ctrl = User32.GetKeyState(VK.CONTROL) < 0;
+        int step = User32.GetKeyState(VK.SHIFT) < 0 ? 10 : 1;
         switch (vk)
         {
             case VK.ESCAPE:
                 Dispose();
                 break;
+            case VK.LEFT: MoveBy(-step, 0); break;
+            case VK.RIGHT: MoveBy(step, 0); break;
+            case VK.UP: MoveBy(0, -step); break;
+            case VK.DOWN: MoveBy(0, step); break;
             case VK.KEY_C when ctrl:
                 _actions.Copy(_image);
                 break;
@@ -143,6 +154,12 @@ public sealed unsafe class PinWindow : NativeWindow
                 ZoomBy(1 / 1.1, null);
                 break;
         }
+    }
+
+    private void MoveBy(int dx, int dy)
+    {
+        User32.GetWindowRect(Handle, out var wr);
+        User32.SetWindowPos(Handle, 0, wr.Left + dx, wr.Top + dy, 0, 0, SWP.NOSIZE | SWP.NOZORDER | SWP.NOACTIVATE);
     }
 
     private void ZoomBy(double factor, POINT? screenAnchor) => SetZoom(_zoom * factor, screenAnchor);
@@ -174,6 +191,7 @@ public sealed unsafe class PinWindow : NativeWindow
         _label = text;
         Invalidate();
         User32.SetTimer(Handle, TimerLabel, 1200, 0);
+        Accessibility.Announce(Handle, text);
     }
 
     private void Paint(nint hdc, RECT rc)
@@ -183,13 +201,13 @@ public sealed unsafe class PinWindow : NativeWindow
             Gdi32.SetStretchBltMode(hdc, _zoom < 1 ? GDI.HALFTONE : GDI.COLORONCOLOR);
             Gdi32.StretchBlt(hdc, 0, 0, rc.Width, rc.Height, src.Hdc, 0, 0, _image.Width, _image.Height, GDI.SRCCOPY);
         }
-        GdiKit.Frame(hdc, rc, GdiKit.Accent);
+        GdiKit.Frame(hdc, rc, GdiKit.Colors.Accent);
         if (_label is { } label)
         {
-            int w = GdiKit.MeasureWidth(hdc, label, _labelFont) + 16;
-            var box = new RECT(6, 6, 6 + w, 30);
-            GdiKit.FillRound(hdc, box, 4, ColorRef.FromRgb(0x20, 0x20, 0x20));
-            GdiKit.Text(hdc, label, box, _labelFont, GdiKit.TextColor, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
+            int edge = Px(6), width = GdiKit.MeasureWidth(hdc, label, _labelFont) + Px(16);
+            var box = new RECT(edge, edge, edge + width, edge + Px(24));
+            GdiKit.FillRound(hdc, box, Px(4), GdiKit.Colors.Label);
+            GdiKit.Text(hdc, label, box, _labelFont, GdiKit.Colors.Text, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
         }
     }
 

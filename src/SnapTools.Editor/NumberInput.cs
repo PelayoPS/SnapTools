@@ -2,12 +2,13 @@ using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using SnapTools.Core.Localization;
 using Windows.System;
 
 namespace SnapTools.Editor;
 
 /// <summary>
-/// Campo numérico compacto: [−] [valor] [+], rueda del ratón y Enter. Sustituye a NumberBox,
+/// Campo numérico compacto: [−] [valor] [+], rueda del ratón, flechas y Enter. Sustituye a NumberBox,
 /// que termina el proceso con Native AOT (excepción 0xC000027B al aplicar su plantilla).
 /// </summary>
 public sealed class NumberInput
@@ -16,7 +17,8 @@ public sealed class NumberInput
     private readonly double _min, _max;
     private double _value;
 
-    public NumberInput(double value, double min, double max, double width = 56)
+    /// <param name="name">Qué es el número, para el lector de pantalla.</param>
+    public NumberInput(string name, double value, double min, double max, double width = 56)
     {
         _min = min;
         _max = max;
@@ -30,7 +32,7 @@ public sealed class NumberInput
             TextAlignment = TextAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.Number) } },
-        };
+        }.Named(name);
         _text.KeyDown += (_, e) =>
         {
             switch (e.Key)
@@ -56,8 +58,8 @@ public sealed class NumberInput
             e.Handled = true;
         };
 
-        var minus = StepButton("", -1);
-        var plus = StepButton("", +1);
+        var minus = StepButton("\uE738", Strings.DecreaseValue(name), -1);
+        var plus = StepButton("\uE710", Strings.IncreaseValue(name), +1);
         View = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { minus, _text, plus } };
     }
 
@@ -75,14 +77,15 @@ public sealed class NumberInput
 
     public event Action<double>? ValueChanged;
 
-    private Button StepButton(string glyph, int direction)
+    private Button StepButton(string glyph, string name, int direction)
     {
         var button = new Button
         {
             Content = new FontIcon { Glyph = glyph, FontSize = 10 },
             Padding = new Thickness(6, 8, 6, 8),
             VerticalAlignment = VerticalAlignment.Stretch,
-        };
+            IsTabStop = false, // con el teclado se usan las flechas en el campo
+        }.Named(name);
         button.Click += (_, _) => Step(direction);
         return button;
     }
@@ -90,6 +93,7 @@ public sealed class NumberInput
     private void Step(int direction)
     {
         if (direction == 0) return;
+        Commit(); // lo que se haya escrito sin confirmar es el punto de partida
         Set(_value + direction);
     }
 

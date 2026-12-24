@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: SnapTools.SnapTools
+PackageVersion: {{Version}}
+PackageLocale: en-US
+Publisher: SnapTools contributors
+PackageName: SnapTools
+PackageUrl: {{Repository}}
+License: MIT
+LicenseUrl: {{Repository}}/blob/main/LICENSE
+ShortDescription: Private, offline screenshots. Capture, annotate, redact and share.
+Description: |-
+  Native screenshot tool for Windows that lives in the notification area.
+  Capture a region, a window or the whole screen, annotate it, blur or pixelate anything private and copy or save the result.
+  It works offline, collects no data and is fully usable from the keyboard.
+Moniker: snaptools
+Tags:
+- annotate
+- capture
+- ocr
+- offline
+- redact
+- screenshot
+ReleaseNotesUrl: {{Repository}}/releases/tag/v{{Version}}
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

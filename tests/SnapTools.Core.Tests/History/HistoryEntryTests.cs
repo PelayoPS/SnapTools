@@ -1,9 +1,12 @@
 using Shouldly;
 using SnapTools.Core.History;
 using SnapTools.Core.Imaging;
+using SnapTools.Core.Localization;
+using SnapTools.Core.Tests.Diagnostics;
 
 namespace SnapTools.Core.Tests.History;
 
+[Collection(GlobalStateCollection.Name)] // el título de reserva depende del idioma global
 public class HistoryEntryTests
 {
     private static HistoryEntry Entry(int minute, long bytes, string? app = "notepad", string? title = "Notas") =>
@@ -38,7 +41,17 @@ public class HistoryEntryTests
         var a = HistoryEntry.NewId(new DateTime(2026, 1, 1, 9, 0, 0));
         var b = HistoryEntry.NewId(new DateTime(2026, 1, 1, 9, 0, 1));
         string.CompareOrdinal(a, b).ShouldBeLessThan(0);
-        Entry(1, 1, app: null, title: null).Caption.ShouldBe("Window");
         Entry(1, 1, app: "x", title: "").Caption.ShouldBe("x");
+        try
+        {
+            Strings.SetLanguage("en");
+            Entry(1, 1, app: null, title: null).Caption.ShouldBe("Window");
+            Strings.SetLanguage("es");
+            Entry(1, 1, app: null, title: null).Caption.ShouldBe("Ventana");
+        }
+        finally
+        {
+            Strings.SetLanguage("system");
+        }
     }
 }

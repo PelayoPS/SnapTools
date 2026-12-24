@@ -1,0 +1,39 @@
+using SnapTools.Services.Storage;
+
+namespace SnapTools.Services.Startup;
+
+public enum StartupState
+{
+    Disabled,
+    Enabled,
+
+    /// <summary>El usuario lo desactivó en Windows (Administrador de tareas o Configuración).</summary>
+    DisabledByUser,
+
+    /// <summary>Lo decide una directiva del equipo: ni la app ni el usuario pueden cambiarlo.</summary>
+    EnabledByPolicy,
+    DisabledByPolicy,
+}
+
+/// <summary>
+/// Iniciar con Windows (QOL-12). La verdad está en Windows, no en settings.json: el usuario también
+/// puede cambiarlo desde el Administrador de tareas.
+/// </summary>
+public interface IStartupRegistration
+{
+    Task<StartupState> GetStateAsync();
+
+    /// <summary>Activa o desactiva el inicio y devuelve el estado que queda de verdad.</summary>
+    Task<StartupState> SetEnabledAsync(bool enabled);
+}
+
+public static class StartupService
+{
+    /// <summary>Argumento con el que Windows arranca la app: sin avisos si ya hay otra en marcha.</summary>
+    public const string AutostartArgument = "--autostart";
+
+    /// <summary>El paquete MSIX declara una tarea de inicio; el resto usa la clave Run del usuario.</summary>
+    public static IStartupRegistration Current { get; } = AppPaths.IsPackaged
+        ? new PackagedStartup()
+        : new RunKeyStartup(AppPaths.ExecutablePath);
+}

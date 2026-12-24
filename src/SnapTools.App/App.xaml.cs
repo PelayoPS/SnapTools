@@ -1,18 +1,18 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
+using SnapTools.Core.Document;
 using SnapTools.Core.Imaging;
+using SnapTools.Core.Localization;
 using SnapTools.Editor;
 using SnapTools.Interop;
-using Microsoft.UI.Dispatching;
-using SnapTools.Capture;
-using SnapTools.Core.Document;
-using SnapTools.Core.Localization;
 using SnapTools.Services.Export;
 using SnapTools.Services.History;
 using SnapTools.Services.Ipc;
 using SnapTools.Services.Settings;
-using Windows.Graphics;
 using SnapTools.Services.Storage;
+using Windows.Graphics;
 
 namespace SnapTools.App;
 
@@ -37,8 +37,10 @@ public partial class App : Application
     {
         Log.Initialize(AppPaths.LogDirectory);
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
+        UiKit.HighContrast = Accessibility.HighContrast;
 
-        if (_args[0].StartsWith("--spike", StringComparison.Ordinal))
+#if SPIKE
+        if (_args[0] == "--spike")
         {
             Log.MinimumLevel = LogLevel.Debug;
             try
@@ -52,41 +54,49 @@ public partial class App : Application
             Exit();
             return;
         }
-
-        if (_args[0] == "--settings")
-        {
-            OpenSettings();
-            return;
-        }
-
-        if (_args[0] == "--history")
-        {
-            OpenHistory();
-            return;
-        }
+#endif
 
         try
         {
-            if (_args[0] == "--open" && _args.Length > 1) await OpenFileAsync(_args[1]);
-            else await RunEditorAsync();
+            switch (_args[0])
+            {
+                case UiProcess.Settings:
+                    OpenSingle("Settings", () => Strings.SettingsTitle, service => new SettingsWindow(service), 760, 820);
+                    break;
+                case UiProcess.History:
+                    OpenSingle("History", () => Strings.HistoryTitle, service => new HistoryWindow(HistoryStore.Default, service.Current), 1180, 820);
+                    break;
+                case UiProcess.Welcome:
+                    OpenSingle("Welcome", () => Strings.WelcomeTitle, service => new WelcomeWindow(service), 640, 720);
+                    break;
+                case UiProcess.Open when _args.Length > 1:
+                    await OpenFileAsync(_args[1]);
+                    break;
+                default:
+                    await RunEditorAsync();
+                    break;
+            }
         }
         catch (Exception ex)
         {
-            Log.Error("Error en el proceso del editor", ex);
+            Log.Error("Error en el proceso de UI", ex);
             Exit();
         }
     }
 
-    private static Mutex? s_settingsMutex;
+    private static Mutex? s_singleWindow;
 
-    /// <summary>Ventana de configuración; si ya hay una abierta, se trae al frente y se sale.</summary>
-    private void OpenSettings()
+    /// <summary>
+    /// Ventana de la que solo puede haber una (configuración, historial, bienvenida): si ya está
+    /// abierta en otro proceso, se trae al frente y este termina. El tamaño va en píxeles lógicos.
+    /// </summary>
+    private void OpenSingle(string name, Func<string> title, Func<SettingsService, Window> create, double width, double height)
     {
-        s_settingsMutex = new Mutex(initiallyOwned: true, @"Local\SnapTools.Settings", out bool created);
+        var service = LoadSettings();
+        s_singleWindow = new Mutex(initiallyOwned: true, @"Local\SnapTools." + name, out bool created);
         if (!created)
         {
-            Strings.SetLanguage(new SettingsService(AppPaths.SettingsFile, _ => { }).Load().Language);
-            if (User32.FindWindowW(null, Strings.SettingsTitle) is var existing and not 0)
+            if (User32.FindWindowW(null, title()) is var existing and not 0)
             {
                 User32.ShowWindow(existing, SW.RESTORE);
                 User32.SetForegroundWindow(existing);
@@ -95,52 +105,38 @@ public partial class App : Application
             return;
         }
 
-        var service = new SettingsService(AppPaths.SettingsFile, action => DispatcherQueue.GetForCurrentThread().TryEnqueue(() => action()));
-        service.Load();
-        Strings.SetLanguage(service.Current.Language);
-        var window = new SettingsWindow(service);
+        var window = create(service);
         window.Closed += (_, _) =>
         {
             service.Dispose();
-            s_settingsMutex.ReleaseMutex();
+            s_singleWindow.ReleaseMutex();
             Exit();
         };
-        var monitor = Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
-        window.Place(new RectInt32(monitor.WorkArea.X, monitor.WorkArea.Y, monitor.WorkArea.Width, monitor.WorkArea.Height), monitor.Scale);
-        window.Activate();
-        User32.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
-        Log.Info($"Configuración abierta en {PerfTimer.FromTimestamp(Program.StartTimestamp).ElapsedMs:F0} ms");
+        var monitor = CursorMonitor();
+        var area = monitor.WorkArea;
+        int w = (int)Math.Min(width * monitor.Scale, area.Width * 0.9), h = (int)Math.Min(height * monitor.Scale, area.Height * 0.9);
+        window.AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
+        Show(window);
+        Log.Info($"Ventana {name} abierta en {PerfTimer.FromTimestamp(Program.StartTimestamp).ElapsedMs:F0} ms");
     }
 
-    private static Mutex? s_historyMutex;
-
-    /// <summary>Ventana del historial (QOL-06); una sola instancia, como la configuración.</summary>
-    private void OpenHistory()
+    /// <summary>Lee la configuración y fija el idioma. Los cambios externos llegan al hilo de la UI.</summary>
+    private static SettingsService LoadSettings()
     {
-        var settings = new SettingsService(AppPaths.SettingsFile, _ => { }).Load();
-        Strings.SetLanguage(settings.Language);
-        s_historyMutex = new Mutex(initiallyOwned: true, @"Local\SnapTools.History", out bool created);
-        if (!created)
-        {
-            if (User32.FindWindowW(null, Strings.HistoryTitle) is var existing and not 0)
-            {
-                User32.ShowWindow(existing, SW.RESTORE);
-                User32.SetForegroundWindow(existing);
-            }
-            Exit();
-            return;
-        }
-        var window = new HistoryWindow(HistoryStore.Default, settings);
-        window.Closed += (_, _) =>
-        {
-            s_historyMutex.ReleaseMutex();
-            Exit();
-        };
-        var monitor = Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
-        window.Place(new RectInt32(monitor.WorkArea.X, monitor.WorkArea.Y, monitor.WorkArea.Width, monitor.WorkArea.Height), monitor.Scale);
+        var ui = DispatcherQueue.GetForCurrentThread();
+        var service = new SettingsService(AppPaths.SettingsFile, action => ui.TryEnqueue(() => action()));
+        Strings.SetLanguage(service.Load().Language);
+        return service;
+    }
+
+    private static MonitorInfo CursorMonitor() => Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
+
+    private static void Show(Window window)
+    {
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        AppIcon.SetOn(hwnd);
         window.Activate();
-        User32.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
-        Log.Info($"Historial abierto en {PerfTimer.FromTimestamp(Program.StartTimestamp).ElapsedMs:F0} ms");
+        User32.SetForegroundWindow(hwnd);
     }
 
     /// <summary>
@@ -168,7 +164,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Error("No se pudo abrir el archivo", ex);
-            Strings.SetLanguage(new SettingsService(AppPaths.SettingsFile, _ => { }).Load().Language);
+            LoadSettings().Dispose(); // idioma del mensaje
             User32.MessageBoxW(0, Strings.OpenFailed(ex.Message), "SnapTools", 0x10 /* MB_ICONERROR */);
             Exit();
             return;
@@ -182,8 +178,7 @@ public partial class App : Application
     {
         var store = HistoryStore.Default;
         if (!string.Equals(Path.GetDirectoryName(path), Path.GetFullPath(store.Folder), StringComparison.OrdinalIgnoreCase)) return null;
-        var id = Path.GetFileNameWithoutExtension(path);
-        return store.List().FirstOrDefault(e => e.Id == id)?.ToCaptureInfo();
+        return store.TryGet(Path.GetFileNameWithoutExtension(path))?.ToCaptureInfo();
     }
 
     private async Task RunEditorAsync()
@@ -210,8 +205,7 @@ public partial class App : Application
     private void OpenWindow(EditorDocument document)
     {
         var timer = PerfTimer.Start();
-        var host = new EditorHost(new SettingsService(AppPaths.SettingsFile, action => DispatcherQueue.GetForCurrentThread().TryEnqueue(() => action())));
-        Strings.SetLanguage(host.Settings.Language);
+        var host = new EditorHost(LoadSettings());
         var window = new EditorWindow(document, host);
         window.FirstDraw += () => Log.Info($"Editor: imagen visible {timer.ElapsedMs:F0} ms después de recibirla");
         window.Closed += (_, _) =>
@@ -220,11 +214,10 @@ public partial class App : Application
             Exit();
         };
 
-        var monitor = Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
+        var monitor = CursorMonitor();
         var area = monitor.WorkArea;
         window.PlaceOnMonitor(new RectInt32(area.X, area.Y, area.Width, area.Height), monitor.Scale);
-        window.Activate();
-        User32.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+        Show(window);
     }
 
     private string? GetArg(string name)

@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text;
+using SnapTools.Core.Localization;
 
 namespace SnapTools.Core.Input;
 
@@ -59,15 +61,48 @@ public readonly record struct Hotkey(KeyModifiers Modifiers, int Key)
         return true;
     }
 
-    public override string ToString()
+    /// <summary>
+    /// Se puede registrar como atajo global sin estorbar al escribir: necesita Ctrl, Alt o Win, salvo
+    /// con las teclas que no escriben nada (Impr Pant, Pausa y F1-F24).
+    /// </summary>
+    public bool IsUsableAsGlobal => s_names.ContainsKey(Key) &&
+        ((Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Win)) != 0 || Key is 0x2C or 0x13 or (>= 0x70 and <= 0x87));
+
+    /// <summary>Forma estable, la que se guarda en settings.json: "Ctrl+Shift+S".</summary>
+    public override string ToString() => Format("Shift", KeyName);
+
+    /// <summary>Forma para mostrar, en el idioma de la interfaz: "Ctrl+Mayús+S", "Impr Pant".</summary>
+    public string ToDisplayString() => Format(Strings.KeyShift, Key switch
+    {
+        0x08 => Strings.KeyBackspace,
+        0x0D => Strings.KeyEnter,
+        0x13 => Strings.KeyPause,
+        0x20 => Strings.KeySpace,
+        0x21 => Strings.KeyPageUp,
+        0x22 => Strings.KeyPageDown,
+        0x23 => Strings.KeyEnd,
+        0x24 => Strings.KeyHome,
+        0x25 => Strings.KeyLeft,
+        0x26 => Strings.KeyUp,
+        0x27 => Strings.KeyRight,
+        0x28 => Strings.KeyDown,
+        0x2C => Strings.KeyPrintScreen,
+        0x2D => Strings.KeyInsert,
+        0x2E => Strings.KeyDelete,
+        >= 0x60 and <= 0x69 => Strings.KeyNumPad + (Key - 0x60).ToString(CultureInfo.InvariantCulture),
+        _ => KeyName,
+    });
+
+    private string KeyName => s_names.TryGetValue(Key, out var name) ? name : $"0x{Key:X2}";
+
+    private string Format(string shift, string key)
     {
         var sb = new StringBuilder();
         if (Modifiers.HasFlag(KeyModifiers.Control)) sb.Append("Ctrl+");
         if (Modifiers.HasFlag(KeyModifiers.Alt)) sb.Append("Alt+");
-        if (Modifiers.HasFlag(KeyModifiers.Shift)) sb.Append("Shift+");
+        if (Modifiers.HasFlag(KeyModifiers.Shift)) sb.Append(shift).Append('+');
         if (Modifiers.HasFlag(KeyModifiers.Win)) sb.Append("Win+");
-        sb.Append(s_names.TryGetValue(Key, out var name) ? name : $"0x{Key:X2}");
-        return sb.ToString();
+        return sb.Append(key).ToString();
     }
 
     private static Dictionary<int, string> BuildNames()

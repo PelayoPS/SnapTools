@@ -43,7 +43,7 @@ public static partial class Strings
     // Barra rápida del overlay (OVL-07)
     public static string QuickCopy => T("Copy (Ctrl+C)", "Copiar (Ctrl+C)");
     public static string QuickSave => T("Save (Ctrl+S)", "Guardar (Ctrl+S)");
-    public static string QuickEdit => T("Edit (Enter)", "Editar (Intro)");
+    public static string QuickEdit => T("Edit (E)", "Editar (E)");
     public static string QuickOcr => T("Extract text (T)", "Extraer texto (T)");
     public static string QuickPin => T("Pin (P)", "Fijar (P)");
     public static string QuickCancel => T("Cancel (Esc)", "Cancelar (Esc)");
@@ -80,7 +80,7 @@ public static partial class Strings
     public static string HistorySearch => T("Search by app, window title or date", "Buscar por app, título de ventana o fecha");
     public static string HistoryEmpty => T("No captures yet", "Todavía no hay capturas");
     public static string HistoryNoMatches => T("No captures match the search", "Ninguna captura coincide con la búsqueda");
-    public static string HistoryCount(int n, string size) => T($"{n} captures · {size}", $"{n} capturas · {size}");
+    public static string HistoryCount(int n, string size) => T(n == 1 ? $"1 capture · {size}" : $"{n} captures · {size}", n == 1 ? $"1 captura · {size}" : $"{n} capturas · {size}");
     public static string HistoryOpen => T("Open in editor", "Abrir en el editor");
     public static string HistoryCopy => T("Copy", "Copiar");
     public static string HistoryShowFile => T("Show in folder", "Mostrar en la carpeta");

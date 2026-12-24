@@ -2,19 +2,74 @@ using SnapTools.Interop;
 
 namespace SnapTools.Overlay;
 
+/// <summary>Colores (COLORREF) de las ventanas del residente. Cada fondo lleva su color de texto.</summary>
+internal sealed record Palette
+{
+    /// <summary>Tema oscuro de SnapTools.</summary>
+    public static readonly Palette Dark = new()
+    {
+        Background = ColorRef.FromRgb(0x2B, 0x2B, 0x2B),
+        Label = ColorRef.FromRgb(0x20, 0x20, 0x20),
+        Button = ColorRef.FromRgb(0x35, 0x35, 0x35),
+        Text = ColorRef.FromRgb(0xF0, 0xF0, 0xF0),
+        TextDim = ColorRef.FromRgb(0xB0, 0xB0, 0xB0),
+        Border = ColorRef.FromRgb(0x50, 0x50, 0x50),
+        Hover = ColorRef.FromRgb(0x3D, 0x3D, 0x3D),
+        HoverText = ColorRef.FromRgb(0xF0, 0xF0, 0xF0),
+        Accent = ColorRef.FromRgb(0x00, 0x78, 0xD4),
+        AccentHover = ColorRef.FromRgb(0x1A, 0x8A, 0xE0),
+        AccentText = ColorRef.FromRgb(0xFF, 0xFF, 0xFF),
+        AccentHoverText = ColorRef.FromRgb(0xFF, 0xFF, 0xFF),
+    };
+
+    public required uint Background { get; init; }
+    public required uint Label { get; init; }
+    public required uint Button { get; init; }
+    public required uint Text { get; init; }
+    public required uint TextDim { get; init; }
+    public required uint Border { get; init; }
+    public required uint Hover { get; init; }
+    public required uint HoverText { get; init; }
+    public required uint Accent { get; init; }
+    public required uint AccentHover { get; init; }
+    public required uint AccentText { get; init; }
+    public required uint AccentHoverText { get; init; }
+
+    /// <summary>Con un tema de contraste solo se usan los colores que ha elegido el usuario (NFR-09).</summary>
+    private static Palette HighContrast()
+    {
+        uint window = Accessibility.SystemColor(COLOR.WINDOW), text = Accessibility.SystemColor(COLOR.WINDOWTEXT);
+        uint highlight = Accessibility.SystemColor(COLOR.HIGHLIGHT), highlightText = Accessibility.SystemColor(COLOR.HIGHLIGHTTEXT);
+        return new Palette
+        {
+            Background = window,
+            Label = window,
+            Button = window,
+            Text = text,
+            TextDim = text,
+            Border = text,
+            Hover = highlight,
+            HoverText = highlightText,
+            Accent = highlight,
+            AccentHover = text,
+            AccentText = highlightText,
+            AccentHoverText = window,
+        };
+    }
+
+    public static Palette ForCurrentTheme() => Accessibility.HighContrast ? HighContrast() : Dark;
+}
+
 /// <summary>
 /// Ayudas de pintado GDI para las ventanas pequeñas del residente (aviso, barra rápida, fijadas):
-/// colores del tema oscuro de SnapTools, texto y botones planos con estado "hover".
+/// colores, texto y botones planos con estado "hover".
 /// </summary>
 internal static unsafe class GdiKit
 {
-    public static readonly uint Background = ColorRef.FromRgb(0x2B, 0x2B, 0x2B);
-    public static readonly uint BackgroundHover = ColorRef.FromRgb(0x3D, 0x3D, 0x3D);
-    public static readonly uint Border = ColorRef.FromRgb(0x50, 0x50, 0x50);
-    public static readonly uint TextColor = ColorRef.FromRgb(0xF0, 0xF0, 0xF0);
-    public static readonly uint TextDim = ColorRef.FromRgb(0xB0, 0xB0, 0xB0);
-    public static readonly uint Accent = ColorRef.FromRgb(0x00, 0x78, 0xD4);
-    public static readonly uint AccentHover = ColorRef.FromRgb(0x1A, 0x8A, 0xE0);
+    /// <summary>Paleta en uso. Cada ventana la actualiza al crearse: el tema puede cambiar con la app abierta.</summary>
+    public static Palette Colors { get; private set; } = Palette.Dark;
+
+    public static void RefreshColors() => Colors = Palette.ForCurrentTheme();
 
     public static nint Font(double scale, int sizeDip, bool bold = false, string face = "Segoe UI") =>
         Gdi32.CreateFontW(-(int)Math.Round(sizeDip * scale), 0, 0, 0, bold ? GDI.FW_SEMIBOLD : GDI.FW_NORMAL,
@@ -141,9 +196,16 @@ internal sealed class ButtonStrip
         {
             var item = _items[i];
             bool hover = i == Hover;
-            uint fill = item.Primary ? (hover ? GdiKit.AccentHover : GdiKit.Accent) : (hover ? GdiKit.BackgroundHover : ColorRef.FromRgb(0x35, 0x35, 0x35));
-            GdiKit.FillRound(hdc, _rects[i], radius, fill, item.Primary ? null : GdiKit.Border);
-            GdiKit.Text(hdc, item.Label, _rects[i], font, GdiKit.TextColor, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
+            var colors = GdiKit.Colors;
+            var (fill, text) = (item.Primary, hover) switch
+            {
+                (true, false) => (colors.Accent, colors.AccentText),
+                (true, true) => (colors.AccentHover, colors.AccentHoverText),
+                (false, false) => (colors.Button, colors.Text),
+                (false, true) => (colors.Hover, colors.HoverText),
+            };
+            GdiKit.FillRound(hdc, _rects[i], radius, fill, item.Primary ? null : colors.Border);
+            GdiKit.Text(hdc, item.Label, _rects[i], font, text, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
         }
     }
 

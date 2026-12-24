@@ -10,7 +10,12 @@ namespace SnapTools.Services.Storage;
 /// </summary>
 public static class RecoveryStore
 {
+    /// <summary>Una copia ya recuperada se guarda unos días por si el segundo intento también acaba mal.</summary>
+    private static readonly TimeSpan ClaimedLifetime = TimeSpan.FromDays(7);
+
     public static string Folder => Path.Combine(AppPaths.LocalDirectory, "recovery");
+
+    private static string ClaimedFolder => Path.Combine(Folder, "claimed");
 
     public static string PathFor(int processId) => Path.Combine(Folder, $"editor-{processId}.snapt");
 
@@ -35,20 +40,22 @@ public static class RecoveryStore
     }
 
     /// <summary>Mueve un archivo huérfano fuera de la carpeta vigilada para abrirlo (no se ofrece dos veces).</summary>
-    public static string Claim(string path)
+    public static string Claim(string path) => Claim(path, ClaimedFolder, DateTime.Now);
+
+    internal static string Claim(string path, string claimedFolder, DateTime now)
     {
-        var claimed = Path.Combine(Folder, "claimed");
-        Directory.CreateDirectory(claimed);
-        var target = Path.Combine(claimed, $"recovered-{DateTime.Now:yyyyMMdd-HHmmss}-{Path.GetFileName(path)}");
+        Directory.CreateDirectory(claimedFolder);
+        var target = Path.Combine(claimedFolder, $"recovered-{now:yyyyMMdd-HHmmss}-{Path.GetFileName(path)}");
         File.Move(path, target, overwrite: true);
-        // Las recuperaciones ya abiertas se guardan 7 días por si acaso.
-        foreach (var old in Directory.EnumerateFiles(claimed))
-        {
-            try { if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-7)) File.Delete(old); }
-            catch (IOException) { }
-        }
+        // El plazo cuenta desde ahora: el archivo puede llevar semanas esperando a que se recupere.
+        File.SetLastWriteTime(target, now);
         return target;
     }
+
+    /// <summary>Borra las copias que se recuperaron hace más de una semana: llevan la captura sin censurar.</summary>
+    public static void Cleanup() => Cleanup(ClaimedFolder, DateTime.UtcNow);
+
+    internal static int Cleanup(string claimedFolder, DateTime utcNow) => TempFiles.DeleteOld(claimedFolder, utcNow, _ => ClaimedLifetime);
 
     private static bool IsSnapToolsRunning(int pid)
     {

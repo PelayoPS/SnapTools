@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Humo de UI (§9.1): abre la app publicada con Native AOT y la maneja con UI Automation. Solo se
+       ejecuta si SNAPTOOLS_EXE apunta a ella: $env:SNAPTOOLS_EXE = "artifacts\publish\SnapTools.exe" -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- System.Windows.Automation (cliente de UI Automation) viene con WPF. -->
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Shouldly" />
+    <ProjectReference Include="..\..\src\SnapTools.Core\SnapTools.Core.csproj" />
+  </ItemGroup>
+</Project>

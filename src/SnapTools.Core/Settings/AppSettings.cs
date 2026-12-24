@@ -48,7 +48,7 @@ public sealed class AppSettings
 
     public AfterCaptureAction AfterCapture { get; set; } = AfterCaptureAction.OpenEditor;
 
-    /// <summary>Carpeta de guardado; null = Imágenes\SnapTools.</summary>
+    /// <summary>Carpeta de guardado; null = la predeterminada. En modo portable puede ser relativa al programa.</summary>
     public string? SaveFolder { get; set; }
 
     public string FileNameTemplate { get; set; } = "SnapTools_{fecha}_{hora}";
@@ -78,6 +78,9 @@ public sealed class AppSettings
 
     /// <summary>No volver a avisar de que Windows reserva Impr Pant para Recortes.</summary>
     public bool SuppressPrintScreenHint { get; set; }
+
+    /// <summary>Ya se ha mostrado la ventana de bienvenida (primer arranque).</summary>
+    public bool WelcomeShown { get; set; }
 
     /// <summary>Barra de acciones rápidas al terminar de seleccionar (OVL-07).</summary>
     public bool ShowQuickBar { get; set; } = true;

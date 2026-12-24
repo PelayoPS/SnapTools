@@ -1,5 +1,6 @@
 using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
+using SnapTools.Core.Document;
 using SnapTools.Core.Geometry;
 using SnapTools.Core.Localization;
 using SnapTools.Interop;
@@ -28,15 +29,20 @@ public sealed class SelectionOverlay : IDisposable
     private DragKind _drag;
     private int _pressedQuick = -1;
     private readonly Dictionary<nint, List<PixelRect>> _childRects = [];
+    private List<Target>? _targets;
+    private int _targetIndex = -1;
     private Handle _resizeHandle;
     private PixelPoint _dragStart;
     private PixelRect _dragStartRect;
 
+    /// <summary>Lo que se puede elegir con Tab: una ventana visible o un monitor completo (Window null).</summary>
+    private sealed record Target(string Name, PixelRect Bounds, WindowInfo? Window);
+
     public event Action<OverlayResult>? Completed;
     public event Action<double>? FirstFrameShown;
 
-    /// <summary>Tecla C sin Ctrl: color (BGRA) del píxel bajo el cursor (OVL-03).</summary>
-    public event Action<uint>? ColorPicked;
+    /// <summary>Tecla C sin Ctrl: color "#RRGGBB" del píxel bajo el cursor (OVL-03).</summary>
+    public event Action<string>? ColorPicked;
 
     public bool IsOpen => _windows.Count > 0;
 
@@ -78,8 +84,11 @@ public sealed class SelectionOverlay : IDisposable
         _drag = DragKind.None;
         _pressedQuick = -1;
         _childRects.Clear();
+        _targets = null;
+        _targetIndex = -1;
         Cursor = Monitors.CursorPosition();
         UpdateHover();
+        GdiKit.RefreshColors();
 
         _pendingFirstPaint = snapshot.Monitors.Count;
         foreach (var m in snapshot.Monitors) _windows.Add(new OverlayMonitorWindow(this, m, OnFirstPaint));
@@ -108,6 +117,7 @@ public sealed class SelectionOverlay : IDisposable
         var p = Monitors.CursorPosition();
         if (p == Cursor && _drag == DragKind.None) return;
         Cursor = p;
+        _targetIndex = -1; // el ratón manda: el siguiente Tab vuelve a empezar
         var vb = Snapshot.VirtualBounds;
 
         switch (_drag)
@@ -223,6 +233,7 @@ public sealed class SelectionOverlay : IDisposable
         {
             HasSelection = false;
             Selection = PixelRect.Empty;
+            _targetIndex = -1;
             UpdateHover();
             Refresh();
             return;
@@ -262,8 +273,13 @@ public sealed class SelectionOverlay : IDisposable
                     HasSelection = false;
                     Selection = PixelRect.Empty;
                 }
+                _targetIndex = -1;
                 UpdateHover();
                 Refresh();
+                Announce(AccessibleName());
+                return;
+            case VK.TAB:
+                if (_drag == DragKind.None) CycleTarget(backwards: shift);
                 return;
             case 'C' when ctrl:
                 if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Copy);
@@ -277,8 +293,13 @@ public sealed class SelectionOverlay : IDisposable
             case 'P' when !ctrl:
                 if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Pin);
                 return;
+            case 'E' when !ctrl:
+                if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Edit);
+                return;
             case 'C':
-                ColorPicked?.Invoke(Snapshot.PixelAt(Cursor));
+                var color = ColorText(Cursor);
+                ColorPicked?.Invoke(color);
+                Announce(Strings.ColorCopied(color));
                 return;
             case VK.LEFT or VK.RIGHT or VK.UP or VK.DOWN:
                 int dx = vk == VK.LEFT ? -step : vk == VK.RIGHT ? step : 0;
@@ -291,6 +312,7 @@ public sealed class SelectionOverlay : IDisposable
                             Math.Max(Selection.Left + 1, Selection.Right + dx), Math.Max(Selection.Top + 1, Selection.Bottom + dy)).Intersect(vb)
                         : ClampInside(Selection.Offset(dx, dy), vb);
                     Refresh();
+                    Announce(DescribeSelection());
                 }
                 else
                 {
@@ -300,6 +322,63 @@ public sealed class SelectionOverlay : IDisposable
                 return;
         }
     }
+
+    /// <summary>
+    /// Tab y Mayús+Tab recorren las ventanas visibles, de la más alta a la más baja, y los monitores
+    /// (NFR-09). En modo región quedan como selección ajustable con las flechas; en modo ventana, resaltadas.
+    /// </summary>
+    private void CycleTarget(bool backwards)
+    {
+        _targets ??= FindTargets();
+        if (_targetIndex < 0 && Mode == OverlayMode.Window) _targetIndex = _targets.FindIndex(t => t.Bounds == HoverRect);
+        _targetIndex = VisibleTargets.Next(_targets.Count, _targetIndex, backwards);
+        if (_targetIndex < 0) return;
+
+        var target = _targets[_targetIndex];
+        if (Mode == OverlayMode.Region)
+        {
+            Selection = target.Bounds;
+            HasSelection = true;
+            UpdateHover();
+        }
+        else
+        {
+            HoverWindow = target.Window;
+            HoverRect = target.Bounds;
+        }
+        Refresh();
+        Announce(Strings.TargetDescription(target.Name, target.Bounds.Width, target.Bounds.Height, _targetIndex + 1, _targets.Count));
+    }
+
+    private List<Target> FindTargets()
+    {
+        var windows = Snapshot.Windows.Where(w => !w.IsMinimized).ToList();
+        var bounds = windows.Select(w => w.Bounds.Intersect(Snapshot.VirtualBounds)).ToList();
+        var targets = VisibleTargets.Find(bounds)
+            .Where(i => !WindowEnumerator.IsDesktopBackground(windows[i]))
+            .Select(i => new Target(string.IsNullOrWhiteSpace(windows[i].Title) ? Strings.UntitledWindow : windows[i].Title, bounds[i], windows[i]))
+            .ToList();
+        for (int i = 0; i < Snapshot.Monitors.Count; i++)
+        {
+            targets.Add(new Target(Strings.MonitorName(i + 1), Snapshot.Monitors[i].Monitor.Bounds, null));
+        }
+        return targets;
+    }
+
+    // ---------------------------------------------------------------- Lector de pantalla (NFR-09)
+
+    /// <summary>Qué hace el overlay y con qué teclas: es lo que se oye al abrirse.</summary>
+    internal string AccessibleName() => Mode == OverlayMode.Window ? Strings.OverlayNameWindow : Strings.OverlayNameRegion;
+
+    private string DescribeSelection() => Strings.SelectionDescription(Selection.Width, Selection.Height, Selection.X, Selection.Y);
+
+    private void Announce(string text)
+    {
+        if (IsOpen) Accessibility.Announce(_windows[0].Handle, text);
+    }
+
+    /// <summary>Color "#RRGGBB" del píxel.</summary>
+    internal string ColorText(PixelPoint p) => ArgbColor.FromBgra(Snapshot.PixelAt(p)).WithAlpha(255).ToString();
 
     // ---------------------------------------------------------------- Geometría
 
@@ -437,7 +516,7 @@ public sealed class SelectionOverlay : IDisposable
         var monitor = Snapshot.MonitorAt(Cursor).Monitor;
         double s = monitor.Scale;
         int box = MagnifierCells * MagnifierCellSize();
-        int infoH = (int)(44 * s); // coordenadas + HEX y RGB (OVL-03)
+        int infoH = (int)(66 * s); // tres líneas: coordenadas, HEX y RGB (OVL-03)
         int w = box, h = box + infoH, off = (int)(24 * s);
         int x = Cursor.X + off, y = Cursor.Y + off;
         if (x + w > monitor.Bounds.Right) x = Cursor.X - off - w;

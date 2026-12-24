@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 using SnapTools.Core.Imaging;
+using SnapTools.Core.Localization;
 
 namespace SnapTools.Core.History;
 
@@ -30,7 +31,7 @@ public sealed record HistoryEntry(
 
     /// <summary>Texto corto para la tarjeta: app o título, o el tipo de captura.</summary>
     [JsonIgnore]
-    public string Caption => !string.IsNullOrWhiteSpace(WindowTitle) ? WindowTitle! : AppName ?? Kind.ToString();
+    public string Caption => !string.IsNullOrWhiteSpace(WindowTitle) ? WindowTitle! : AppName ?? Strings.CaptureKindName(Kind);
 
     public CaptureInfo ToCaptureInfo() => new(Timestamp, Kind, AppName, WindowTitle);
 
