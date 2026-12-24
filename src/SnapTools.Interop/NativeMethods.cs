@@ -376,6 +376,13 @@ public static unsafe partial class Dwmapi
 {
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmGetWindowAttribute(nint hwnd, uint attribute, void* value, uint size);
+
+    [LibraryImport("dwmapi.dll")]
+    public static partial int DwmSetWindowAttribute(nint hwnd, uint attribute, void* value, uint size);
+
+    /// <summary>Espera a que se vea en pantalla lo que se ha cambiado hasta ahora.</summary>
+    [LibraryImport("dwmapi.dll")]
+    public static partial int DwmFlush();
 }
 
 public static unsafe partial class Shell32

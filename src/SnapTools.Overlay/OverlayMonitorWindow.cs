@@ -159,23 +159,22 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
             {
                 Gdi32.BitBlt(_backDc, clipped.X, clipped.Y, clipped.Width, clipped.Height, _srcDc, clipped.X, clipped.Y, GDI.SRCCOPY);
             }
-            int thickness = _owner.HasSelection ? Math.Max(1, (int)Math.Round(Scale)) : Math.Max(2, (int)Math.Round(2 * Scale));
-            if (_colors != Palette.Dark) thickness += 2; // tema de contraste: borde más marcado
-            DrawFrame(local, thickness, _accentBrush);
+            DrawBorder(local, _owner.BorderThickness(Scale));
             if (_owner.HasSelection && !_owner.IsCreating) DrawHandles(local);
         }
 
         // 3. Etiqueta W × H (OVL-01).
         if (_owner.HasSelection) DrawLabel(ToLocal(_owner.LabelRect()), $"{_owner.Selection.Width} × {_owner.Selection.Height}");
 
-        // 3b. Barra de acciones rápidas (OVL-07).
-        var bar = _owner.QuickBarRect();
-        if (!bar.IsEmpty && bar.IntersectsWith(Bounds)) DrawQuickBar(bar);
+        // 3b. Barra de acciones rápidas (OVL-07), con el nombre del botón que hay bajo el cursor.
+        DrawIconBar(_owner.QuickBar(), i => SelectionOverlay.QuickButtons[i].Glyph);
+        if (_owner.QuickHover is >= 0 and var quick) DrawLabel(ToLocal(_owner.QuickTipRect()), SelectionOverlay.QuickButtons[quick].Tip(), centered: true);
 
         // 4. Lupa (OVL-02/03), solo en el monitor del cursor.
         if (Bounds.Contains(_owner.Cursor)) DrawMagnifier();
 
-        // 5. Pistas de teclado.
+        // 5. Barra de modos (OVL-09) y pistas de teclado.
+        DrawIconBar(_owner.ModeBar(), i => _owner.ModeButtons[i].Glyph, active: (int)_owner.Mode);
         var hint = _owner.HintRect();
         if (!hint.IsEmpty && !hint.Contains(_owner.Cursor)) DrawLabel(ToLocal(hint), _owner.HintText(), centered: true);
 
@@ -191,12 +190,13 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
 
     private PixelRect ToLocal(PixelRect virtualRect) => virtualRect.Offset(-Bounds.X, -Bounds.Y);
 
-    private void DrawFrame(PixelRect r, int thickness, nint brush)
+    /// <summary>Borde por fuera de la zona activa: no tapa nada de lo que se va a capturar.</summary>
+    private void DrawBorder(PixelRect r, int thickness)
     {
         for (int i = 0; i < thickness; i++)
         {
             var rc = RECT.From(r.Inflate(i + 1));
-            User32.FrameRect(_backDc, &rc, brush);
+            User32.FrameRect(_backDc, &rc, _accentBrush);
         }
     }
 
@@ -225,34 +225,41 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         DrawText(r, text, centered);
     }
 
+    private int TextMargin => (int)(8 * Scale);
+
+    /// <summary>Ancho de una etiqueta en la que ese texto cabe entero.</summary>
+    public int LabelWidth(string text) => GdiKit.MeasureWidth(_backDc, text, _font) + 2 * TextMargin;
+
     /// <summary>Una línea de texto con margen a los lados. Arriba y abajo no: cortaría las letras.</summary>
     private void DrawText(PixelRect r, string text, bool centered = false)
     {
-        int margin = (int)(8 * Scale);
+        int margin = TextMargin;
         var rc = new RECT(r.Left + margin, r.Top, r.Right - margin, r.Bottom);
         uint flags = GDI.DT_SINGLELINE | GDI.DT_VCENTER | GDI.DT_NOPREFIX | DT_END_ELLIPSIS | (centered ? GDI.DT_CENTER : GDI.DT_LEFT);
         User32.DrawTextW(_backDc, text, text.Length, &rc, flags);
     }
 
-    private void DrawQuickBar(PixelRect bar)
+    /// <param name="glyphOf">Icono (Segoe MDL2) de cada botón.</param>
+    /// <param name="active">Botón marcado como elegido, o -1.</param>
+    private void DrawIconBar(IconBar bar, Func<int, string> glyphOf, int active = -1)
     {
-        var local = ToLocal(bar);
-        var rc = RECT.From(local);
+        if (!bar.Bounds.IntersectsWith(Bounds)) return; // no se ve o está en otro monitor
+        var rc = RECT.From(ToLocal(bar.Bounds));
         User32.FillRect(_backDc, &rc, _labelBrush);
         User32.FrameRect(_backDc, &rc, _accentBrush);
-        int hover = _owner.QuickHover;
+        int hover = bar.IndexAt(_owner.Cursor);
         var oldFont = Gdi32.SelectObject(_backDc, _iconFont);
-        for (int i = 0; i < SelectionOverlay.QuickButtons.Length; i++)
+        for (int i = 0; i < bar.Count; i++)
         {
-            var b = RECT.From(ToLocal(_owner.QuickButtonRect(i)));
-            if (i == hover) User32.FillRect(_backDc, &b, _hoverBrush);
-            Gdi32.SetTextColor(_backDc, i == hover ? _colors.HoverText : _colors.Text);
-            var glyph = SelectionOverlay.QuickButtons[i].Glyph;
+            var b = RECT.From(ToLocal(bar.ButtonRect(i)));
+            if (i == active) User32.FillRect(_backDc, &b, _accentBrush);
+            else if (i == hover) User32.FillRect(_backDc, &b, _hoverBrush);
+            Gdi32.SetTextColor(_backDc, i == active ? _colors.AccentText : i == hover ? _colors.HoverText : _colors.Text);
+            var glyph = glyphOf(i);
             User32.DrawTextW(_backDc, glyph, glyph.Length, &b, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE | GDI.DT_NOPREFIX);
         }
         Gdi32.SelectObject(_backDc, oldFont);
         Gdi32.SetTextColor(_backDc, _colors.Text);
-        if (hover >= 0) DrawLabel(ToLocal(_owner.QuickTipRect()), SelectionOverlay.QuickButtons[hover].Tip(), centered: true);
     }
 
     private void DrawMagnifier()
@@ -289,12 +296,13 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         }
         Gdi32.SelectObject(_backDc, oldPen);
 
-        // Píxel central (en blanco y negro, para que se vea sobre cualquier imagen) y marco.
+        // Píxel central (en blanco y negro, para que se vea sobre cualquier imagen) y marco, por dentro: fuera de
+        // MagnifierRect dejaría un rastro al mover el ratón.
         var center = new PixelRect(zoom.X + cells / 2 * cell, zoom.Y + cells / 2 * cell, cell + 1, cell + 1);
         RECT inner = RECT.From(center), outer = RECT.From(center.Inflate(1));
         User32.FrameRect(_backDc, &outer, Gdi32.GetStockObject(4 /* BLACK_BRUSH */));
         User32.FrameRect(_backDc, &inner, Gdi32.GetStockObject(0 /* WHITE_BRUSH */));
-        DrawFrame(zoom, Math.Max(1, (int)Math.Round(Scale)), _accentBrush);
+        GdiKit.Frame(_backDc, zr, _colors.Accent, Math.Max(1, (int)Math.Round(Scale)));
 
         // Debajo: coordenadas virtuales, color del píxel (con la tecla que lo copia) y sus componentes.
         var color = ArgbColor.FromBgra(_owner.Snapshot.PixelAt(_owner.Cursor)).WithAlpha(255);

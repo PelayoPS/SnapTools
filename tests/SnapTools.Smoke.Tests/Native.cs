@@ -64,7 +64,20 @@ internal static unsafe partial class Native
         return 0;
     }
 
+    /// <summary>Ventana de esa clase en el escritorio del hilo que llama, sea del proceso que sea; 0 si no hay.</summary>
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint FindWindowW(string className, string? title);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsIconic(nint hwnd);
+
     // ---------------------------------------------------------------- Teclado
+
+    private const uint WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101;
+
+    /// <summary>Pulsa una tecla en una ventana Win32 del residente.</summary>
+    public static void PostKey(nint window, int key) => PostMessageW(window, WM_KEYDOWN, key, 1);
 
     [LibraryImport("user32.dll")]
     private static partial int GetClassNameW(nint hwnd, char* name, int length);
@@ -94,7 +107,6 @@ internal static unsafe partial class Native
     /// </summary>
     public static void PressKey(nint window, int key, bool ctrl = false)
     {
-        const uint WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101;
         const int VK_CONTROL = 0x11;
         nint site = 0;
         EnumChildWindows(window, &FindInputSite, (nint)(&site));

@@ -69,9 +69,16 @@ public static class SW
     public const int SHOWMINIMIZED = 2;
     public const int SHOW = 5;
     public const int SHOWNOACTIVATE = 4;
+    public const int MINIMIZE = 6;
     public const int SHOWMINNOACTIVE = 7;
     public const int SHOWNA = 8;
     public const int RESTORE = 9;
+}
+
+public static class ASFW
+{
+    /// <summary>AllowSetForegroundWindow: cualquier proceso puede ponerse delante.</summary>
+    public const uint ANY = unchecked((uint)-1);
 }
 
 public static class SWP
@@ -189,6 +196,7 @@ public static class WDA
 
 public static class DWMWA
 {
+    public const uint TRANSITIONS_FORCEDISABLED = 3;
     public const uint EXTENDED_FRAME_BOUNDS = 9;
     public const uint CLOAKED = 14;
     public const uint USE_IMMERSIVE_DARK_MODE = 20;

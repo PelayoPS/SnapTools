@@ -11,6 +11,7 @@ namespace SnapTools.App;
 /// <item><c>--editor --pipe NOMBRE</c>: proceso de <b>UI</b> con WinUI 3, que recibe la imagen por la pipe;</item>
 /// <item><c>--settings</c>: proceso de UI con la ventana de configuración (una sola instancia).</item>
 /// <item><c>--history</c>: proceso de UI con el historial (una sola instancia).</item>
+/// <item><c>--main</c>: proceso de UI con la ventana principal, la que se ve al abrir la app (una sola instancia).</item>
 /// <item><c>--welcome</c>: proceso de UI con la bienvenida del primer arranque.</item>
 /// <item><c>--open RUTA</c> o una ruta suelta ("Abrir con"): proceso de UI con el editor y esa imagen o proyecto.</item>
 /// </list>
@@ -31,7 +32,7 @@ public static class Program
         // "Abrir con" del Explorador pasa la ruta sin más: se trata como --open.
         if (args is [var single] && !single.StartsWith("--", StringComparison.Ordinal) && File.Exists(single)) args = ["--open", single];
 
-        bool uiProcess = args.Length > 0 && args[0] is "--editor" or UiProcess.Settings or UiProcess.History or UiProcess.Welcome or UiProcess.Open;
+        bool uiProcess = args.Length > 0 && args[0] is "--editor" or UiProcess.Settings or UiProcess.History or UiProcess.Welcome or UiProcess.Main or UiProcess.Open;
 #if SPIKE
         uiProcess |= args is ["--spike", ..];
 #endif

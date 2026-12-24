@@ -29,65 +29,113 @@ internal sealed class CaptureController(
     TrayIcon tray,
     EditorLauncher editor) : IDisposable
 {
+    /// <summary>Lo que se ha pedido al abrir el overlay. Se conserva mientras corre el temporizador.</summary>
+    /// <param name="Ocr">La región es para copiar su texto (QOL-08).</param>
+    /// <param name="Caller">Ventana que la ha pedido y se ha minimizado (QOL-19, QOL-20): vuelve si no se abre el editor.</param>
+    /// <param name="CloseCaller">Es la ventana principal: el editor ocupa su lugar y ella se cierra.</param>
+    private sealed record Request(OverlayMode Mode = OverlayMode.Region, bool Ocr = false, nint Caller = 0, bool CloseCaller = false);
+
     private SelectionOverlay? _overlay;
     private ScreenSnapshot? _snapshot;
     private CountdownWindow? _countdown;
-    private bool _ocrPurpose;
+    private Request _request = new();
 
     public bool IsBusy => _overlay is not null || _countdown is not null;
 
-    public void Start(CaptureCommand command, PerfTimer trigger)
+    public void Start(CaptureCommand command, PerfTimer trigger, nint caller = 0, bool closeCaller = false, int delaySeconds = 0)
     {
-        if (IsBusy) return;
+        if (IsBusy)
+        {
+            BringBack(caller);
+            return;
+        }
+        _request = new Request(command == CaptureCommand.Window ? OverlayMode.Window : OverlayMode.Region, command == CaptureCommand.Ocr, caller, closeCaller);
+        Try(() =>
+        {
+            if (delaySeconds > 0) StartCountdown(delaySeconds, () => Begin(command, PerfTimer.Start()));
+            else Begin(command, trigger);
+        });
+    }
+
+    private void Begin(CaptureCommand command, PerfTimer trigger)
+    {
+        switch (command)
+        {
+            case CaptureCommand.Region:
+            case CaptureCommand.Window:
+            case CaptureCommand.Ocr:
+                StartOverlay(trigger);
+                break;
+            case CaptureCommand.Screen:
+            case CaptureCommand.AllScreens:
+                CaptureDirect(command == CaptureCommand.AllScreens);
+                break;
+            case CaptureCommand.RepeatRegion:
+                RepeatLastRegion();
+                break;
+            case CaptureCommand.Timer:
+                StartCountdown();
+                break;
+        }
+    }
+
+    /// <summary>Si la captura no puede empezar, se avisa y todo queda listo para la siguiente.</summary>
+    private void Try(Action start)
+    {
         try
         {
-            switch (command)
-            {
-                case CaptureCommand.Region:
-                    StartOverlay(OverlayMode.Region, trigger, ocr: false);
-                    break;
-                case CaptureCommand.Window:
-                    StartOverlay(OverlayMode.Window, trigger, ocr: false);
-                    break;
-                case CaptureCommand.Ocr:
-                    StartOverlay(OverlayMode.Region, trigger, ocr: true);
-                    break;
-                case CaptureCommand.Screen:
-                case CaptureCommand.AllScreens:
-                    CaptureDirect(command == CaptureCommand.AllScreens);
-                    break;
-                case CaptureCommand.RepeatRegion:
-                    RepeatLastRegion();
-                    break;
-                case CaptureCommand.Timer:
-                    _countdown = new CountdownWindow(settings.Current.TimerSeconds, () =>
-                    {
-                        _countdown = null;
-                        StartOverlay(OverlayMode.Region, PerfTimer.Start(), ocr: false);
-                    });
-                    break;
-            }
+            start();
         }
         catch (Exception ex)
         {
-            Log.Error($"Fallo al capturar ({command})", ex);
+            Log.Error("No se pudo empezar la captura", ex);
             _overlay = null;
             _snapshot?.Dispose();
             _snapshot = null;
+            editor.CancelPending(); // con el temporizador puede haber uno preparado
+            BringBack(_request.Caller);
             tray.ShowBalloon(Strings.CaptureFailedTitle, ex.Message, warning: true);
         }
     }
 
-    private void StartOverlay(OverlayMode mode, PerfTimer trigger, bool ocr)
+    private void StartCountdown() => StartCountdown(settings.Current.TimerSeconds, () => StartOverlay(PerfTimer.Start()));
+
+    private void StartCountdown(int seconds, Action then) => _countdown = new CountdownWindow(seconds, () =>
+    {
+        _countdown = null;
+        Try(then);
+    });
+
+    /// <summary>La captura ya está hecha: la ventana que la pidió vuelve o, si se abre el editor, le deja el sitio.</summary>
+    private static void ReleaseCaller(Request request, bool opensEditor)
+    {
+        if (!opensEditor) BringBack(request.Caller);
+        else if (request.CloseCaller && request.Caller != 0) User32.PostMessageW(request.Caller, WM.CLOSE, 0, 0);
+    }
+
+    /// <summary>Vuelve a mostrar la ventana que pidió la captura, si sigue abierta y minimizada.</summary>
+    private static void BringBack(nint caller)
+    {
+        if (User32.IsIconic(caller)) WindowActivation.BringToFront(caller);
+    }
+
+    private void StartOverlay(PerfTimer trigger)
     {
         var s = settings.Current;
-        _ocrPurpose = ocr;
+        bool ocr = _request.Ocr;
         _snapshot = ScreenCapturer.CaptureAll(includeCursor: s.IncludeCursor && !ocr);
         _overlay = new SelectionOverlay();
         _overlay.Completed += OnOverlayCompleted;
         _overlay.ColorPicked += hex => clipboard.SetText(hex);
-        // En modo OCR la barra rápida sobra: al soltar el ratón se reconoce el texto directamente.
-        _overlay.Show(_snapshot, new OverlayOptions(mode, s.ShowMagnifier, s.ConfirmOnMouseUp || ocr, s.ShowQuickBar && !ocr, s.SnapToEdges), trigger);
+        _overlay.Show(_snapshot, new OverlayOptions(
+            _request.Mode,
+            s.ShowMagnifier,
+            // En modo OCR la barra rápida sobra: al soltar el ratón se reconoce el texto directamente.
+            ConfirmOnMouseUp: s.ConfirmOnMouseUp || ocr,
+            ShowQuickBar: s.ShowQuickBar && !ocr,
+            SnapToEdges: s.SnapToEdges,
+            ShowModeBar: s.ShowModeBar,
+            TimerSeconds: s.TimerSeconds), trigger);
 
         // Con el overlay ya visible, arrancamos el editor en paralelo (ADR-011).
         if (s.AfterCapture == AfterCaptureAction.OpenEditor && !ocr)
@@ -102,33 +150,31 @@ internal sealed class CaptureController(
         var snapshot = _snapshot!;
         _snapshot = null;
         _overlay = null;
-        bool ocr = _ocrPurpose;
-        _ocrPurpose = false;
+        bool ocr = _request.Ocr;
         try
         {
-            if (result.Action == OverlayAction.Cancel)
+            if (result.Action == OverlayAction.Timer)
             {
-                editor.CancelPending();
+                _request = _request with { Mode = result.Mode };
+                StartCountdown(); // el editor preparado sigue esperando: hará falta al acabar
                 return;
             }
 
+            var action = result.Action == OverlayAction.Confirm && ocr ? OverlayAction.Ocr : result.Action;
+            bool opensEditor = action == OverlayAction.Edit
+                || (action == OverlayAction.Confirm && settings.Current.AfterCapture == AfterCaptureAction.OpenEditor);
+            if (!opensEditor) editor.CancelPending();
+            ReleaseCaller(_request, opensEditor);
+            if (action == OverlayAction.Cancel) return;
+
             var image = snapshot.Extract(result.Region);
-            bool isWindow = result.Window is not null;
-            var info = InfoFor(snapshot, result.Region, result.Window, isWindow ? CaptureKind.Window : CaptureKind.Region, image);
+            bool isWindow = result.Kind == CaptureKind.Window;
+            var info = InfoFor(snapshot, result.Region, result.Kind, result.Window, image);
             snapshot.Dispose();
             snapshot = null!;
             // La región de un OCR no es una captura que se quiera repetir (CAP-09).
-            if (!isWindow && !ocr) RememberRegion(result.Region);
+            if (result.Kind == CaptureKind.Region && !ocr) RememberRegion(result.Region);
 
-            var action = result.Action switch
-            {
-                OverlayAction.Confirm when ocr => OverlayAction.Ocr,
-                _ => result.Action,
-            };
-            if (action != OverlayAction.Edit && (action != OverlayAction.Confirm || settings.Current.AfterCapture != AfterCaptureAction.OpenEditor))
-            {
-                editor.CancelPending();
-            }
             if (isWindow && action != OverlayAction.Ocr) image = await AddShadowAsync(image);
 
             switch (action)
@@ -171,7 +217,8 @@ internal sealed class CaptureController(
         var cursor = Monitors.CursorPosition();
         var region = allMonitors ? snapshot.VirtualBounds : snapshot.MonitorAt(cursor).Monitor.Bounds;
         var image = snapshot.Extract(region);
-        var info = new CaptureInfo(snapshot.Timestamp, allMonitors ? CaptureKind.AllScreens : CaptureKind.Screen, SourceDpi: image.SourceDpi);
+        var info = InfoFor(snapshot, region, allMonitors ? CaptureKind.AllScreens : CaptureKind.Screen, window: null, image);
+        ReleaseCaller(_request, opensEditor: settings.Current.AfterCapture == AfterCaptureAction.OpenEditor);
         _ = DeliverAndRecordAsync(image, info, settings.Current.AfterCapture);
     }
 
@@ -200,14 +247,14 @@ internal sealed class CaptureController(
             return;
         }
         var image = snapshot.Extract(region);
-        var info = InfoFor(snapshot, region, window: null, CaptureKind.Region, image);
+        var info = InfoFor(snapshot, region, CaptureKind.Region, window: null, image);
         _ = DeliverAndRecordAsync(image, info, settings.Current.AfterCapture);
     }
 
-    /// <summary>Metadatos de una región: la ventana indicada o, si no hay, la que está bajo su centro.</summary>
-    private static CaptureInfo InfoFor(ScreenSnapshot snapshot, PixelRect region, WindowInfo? window, CaptureKind kind, PixelBuffer image)
+    /// <summary>Metadatos: de una región, los de la ventana que hay bajo su centro; de un monitor completo, ninguna.</summary>
+    private static CaptureInfo InfoFor(ScreenSnapshot snapshot, PixelRect region, CaptureKind kind, WindowInfo? window, PixelBuffer image)
     {
-        window ??= snapshot.WindowAt(region.Center);
+        if (kind == CaptureKind.Region) window = snapshot.WindowAt(region.Center);
         return new CaptureInfo(snapshot.Timestamp, kind,
             window is null ? null : WindowEnumerator.GetProcessName(window.ProcessId), window?.Title, image.SourceDpi);
     }

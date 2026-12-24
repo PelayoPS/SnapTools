@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Document;
+using SnapTools.Core.Geometry;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Localization;
 using SnapTools.Editor;
@@ -66,6 +67,9 @@ public partial class App : Application
                 case UiProcess.History:
                     OpenSingle("History", () => Strings.HistoryTitle, service => new HistoryWindow(HistoryStore.Default, service.Current), 1180, 820);
                     break;
+                case UiProcess.Main:
+                    OpenSingle("Main", () => Strings.MainTitle, service => new MainWindow(service), MainWindow.DefaultWidth, MainWindow.DefaultHeight);
+                    break;
                 case UiProcess.Welcome:
                     OpenSingle("Welcome", () => Strings.WelcomeTitle, service => new WelcomeWindow(service), 640, 720);
                     break;
@@ -87,7 +91,7 @@ public partial class App : Application
     private static Mutex? s_singleWindow;
 
     /// <summary>
-    /// Ventana de la que solo puede haber una (configuración, historial, bienvenida): si ya está
+    /// Ventana de la que solo puede haber una (principal, configuración, historial, bienvenida): si ya está
     /// abierta en otro proceso, se trae al frente y este termina. El tamaño va en píxeles lógicos.
     /// </summary>
     private void OpenSingle(string name, Func<string> title, Func<SettingsService, Window> create, double width, double height)
@@ -96,11 +100,8 @@ public partial class App : Application
         s_singleWindow = new Mutex(initiallyOwned: true, @"Local\SnapTools." + name, out bool created);
         if (!created)
         {
-            if (User32.FindWindowW(null, title()) is var existing and not 0)
-            {
-                User32.ShowWindow(existing, SW.RESTORE);
-                User32.SetForegroundWindow(existing);
-            }
+            // Con la clase: una carpeta "SnapTools" abierta en el Explorador puede tener el mismo título.
+            if (User32.FindWindowW("WinUIDesktopWin32WindowClass", title()) is var existing and not 0) WindowActivation.BringToFront(existing);
             Exit();
             return;
         }
@@ -113,9 +114,8 @@ public partial class App : Application
             Exit();
         };
         var monitor = CursorMonitor();
-        var area = monitor.WorkArea;
-        int w = (int)Math.Min(width * monitor.Scale, area.Width * 0.9), h = (int)Math.Min(height * monitor.Scale, area.Height * 0.9);
-        window.AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
+        var (x, y, w, h) = WindowPlacement.Center(monitor.WorkArea, width * monitor.Scale, height * monitor.Scale);
+        window.AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
         Show(window);
         Log.Info($"Ventana {name} abierta en {PerfTimer.FromTimestamp(Program.StartTimestamp).ElapsedMs:F0} ms");
     }
@@ -215,8 +215,7 @@ public partial class App : Application
         };
 
         var monitor = CursorMonitor();
-        var area = monitor.WorkArea;
-        window.PlaceOnMonitor(new RectInt32(area.X, area.Y, area.Width, area.Height), monitor.Scale);
+        window.PlaceOnMonitor(monitor.WorkArea, monitor.Scale);
         Show(window);
     }
 

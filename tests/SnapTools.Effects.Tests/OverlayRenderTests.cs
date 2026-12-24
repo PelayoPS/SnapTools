@@ -1,22 +1,18 @@
-using System.Runtime.ExceptionServices;
-using System.Runtime.InteropServices;
 using Shouldly;
 using SnapTools.Capture;
-using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Geometry;
-using SnapTools.Core.Imaging;
 using SnapTools.Interop;
 using SnapTools.Overlay;
 
 namespace SnapTools.Effects.Tests;
 
 /// <summary>
-/// El overlay, dibujado de verdad sobre una pantalla simulada y en un escritorio de Windows aparte (no se
-/// ve). Las etiquetas y la lupa salieron cortadas durante cuatro fases sin que ninguna prueba lo notara.
+/// El overlay, dibujado de verdad sobre una pantalla simulada. Las etiquetas y la lupa salieron cortadas
+/// durante cuatro fases sin que ninguna prueba lo notara.
 /// </summary>
-public sealed unsafe partial class OverlayRenderTests
+[Collection(HiddenDesktop.Collection)]
+public sealed class OverlayRenderTests
 {
-    private const string DesktopName = "SnapTools.Overlay.Tests";
     private const uint Background = 0x202020; // fondo de las etiquetas
 
     [Theory]
@@ -24,39 +20,65 @@ public sealed unsafe partial class OverlayRenderTests
     [InlineData(120)]
     [InlineData(144)]
     [InlineData(192)]
-    public void Texts_are_not_clipped_at_any_scale(uint dpi) => OnHiddenDesktop(() =>
+    public void Texts_and_icons_are_not_clipped_at_any_scale(uint dpi) => HiddenDesktop.Run(() =>
     {
-        var bounds = new PixelRect(0, 0, 1200, 900);
-        var monitor = new MonitorInfo(1, "simulado", bounds, bounds, IsPrimary: true, dpi);
-        var window = new WindowInfo(1, "Ventana", "clase", 1, new PixelRect(600, 400, 500, 300), IsMinimized: false);
-        var white = new PixelBuffer(bounds.Width, bounds.Height);
-        white.Data.AsSpan().Fill(255);
-        var overlay = new SelectionOverlay();
-        overlay.Show(new ScreenSnapshot([new MonitorCapture(monitor, DibBitmap.FromPixelBuffer(white))], [window]), new OverlayOptions(), PerfTimer.Start());
+        // Cabe en una pantalla de 1024 × 768: lo que queda fuera de la pantalla, Windows no lo dibuja.
+        var bounds = new PixelRect(0, 0, 1000, 740);
+        var window = new WindowInfo(1, "Ventana", "clase", 1, new PixelRect(400, 300, 500, 260), IsMinimized: false);
+        var away = new PixelPoint(100, 150); // ni la lupa tapa nada, ni nada tapa la lupa
+        using var stage = new OverlayStage(new OverlayOptions(), away, [window], (bounds, dpi));
+        var overlay = stage.Overlay;
+        double scale = dpi / 96.0;
+
+        using (var picture = Draw(bounds))
+        {
+            var bar = overlay.ModeBar();
+            for (int i = 1; i < bar.Count; i++) // el primero, el modo elegido, tiene otro fondo
+            {
+                Ink(picture, bar.ButtonRect(i)).ShouldBe(Reference(overlay.ModeButtons[i].Glyph, scale, icon: true), overlay.ModeButtons[i].Command.ToString());
+            }
+        }
+
+        stage.MoveTo(stage.ButtonOf(ModeCommand.Cancel));
+        using (var picture = Draw(bounds))
+        {
+            Ink(picture, overlay.HintRect()).ShouldBe(Reference(overlay.HintText(), scale), "ayuda del botón");
+        }
+
+        stage.MoveTo(away);
         overlay.OnKeyDown(VK.TAB); // selecciona la ventana
-
-        var hwnd = User32.FindWindowW("SnapTools.Overlay", null);
-        User32.UpdateWindow(hwnd);
-        using var picture = DibBitmap.Create(bounds.Width, bounds.Height);
-        using (var dc = new MemoryDC(picture.HBitmap)) User32.SendMessageW(hwnd, WM.PRINTCLIENT, dc.Hdc, 0);
-
-        Ink(picture, overlay.LabelRect()).ShouldBe(Reference("500 × 300", monitor.Scale), "tamaño de la selección");
-        var magnifier = overlay.MagnifierRect();
-        int zoom = magnifier.Width, line = (magnifier.Height - zoom) / 3;
-        PixelRect Line(int i) => new(magnifier.X, magnifier.Y + zoom + i * line, magnifier.Width, line);
-        Ink(picture, Line(0)).ShouldBe(Reference($"{overlay.Cursor.X}, {overlay.Cursor.Y}", monitor.Scale), "coordenadas");
-        Ink(picture, Line(2)).ShouldBe(Reference("255, 255, 255", monitor.Scale), "color RGB");
-
-        overlay.OnKeyDown(VK.ESCAPE);
+        using (var picture = Draw(bounds))
+        {
+            Ink(picture, overlay.LabelRect()).ShouldBe(Reference("500 × 260", scale), "tamaño de la selección");
+            var magnifier = overlay.MagnifierRect();
+            int zoom = magnifier.Width, line = (magnifier.Height - zoom) / 3;
+            PixelRect Line(int i) => new(magnifier.X, magnifier.Y + zoom + i * line, magnifier.Width, line);
+            Ink(picture, Line(0)).ShouldBe(Reference("100, 150", scale), "coordenadas");
+            Ink(picture, Line(2)).ShouldBe(Reference("255, 255, 255", scale), "color RGB");
+            var quick = overlay.QuickBar();
+            for (int i = 0; i < quick.Count; i++)
+            {
+                Ink(picture, quick.ButtonRect(i)).ShouldBe(Reference(SelectionOverlay.QuickButtons[i].Glyph, scale, icon: true), SelectionOverlay.QuickButtons[i].Tip());
+            }
+        }
     });
 
+    private static DibBitmap Draw(PixelRect bounds)
+    {
+        User32.UpdateWindow(OverlayStage.Window);
+        var picture = DibBitmap.Create(bounds.Width, bounds.Height);
+        using var dc = new MemoryDC(picture.HBitmap);
+        User32.SendMessageW(OverlayStage.Window, WM.PRINTCLIENT, dc.Hdc, 0);
+        return picture;
+    }
+
     /// <summary>Tamaño de ese texto con sitio de sobra: es el que debe tener dentro del overlay.</summary>
-    private static (int Width, int Height) Reference(string text, double scale)
+    private static (int Width, int Height) Reference(string text, double scale, bool icon = false)
     {
         using var picture = DibBitmap.Create(600, 100);
         using var dc = new MemoryDC(picture.HBitmap);
         var all = new RECT(0, 0, picture.Width, picture.Height);
-        var font = GdiKit.Font(scale, 13, bold: true);
+        var font = icon ? GdiKit.Font(scale, 16, face: "Segoe MDL2 Assets") : GdiKit.Font(scale, 13, bold: true);
         GdiKit.Fill(dc.Hdc, all, Palette.Dark.Label);
         GdiKit.Text(dc.Hdc, text, all, font, Palette.Dark.Text, GDI.DT_SINGLELINE | GDI.DT_VCENTER | GDI.DT_CENTER);
         Gdi32.DeleteObject(font);
@@ -78,41 +100,4 @@ public sealed unsafe partial class OverlayRenderTests
         }
         return (right - left, bottom - top);
     }
-
-    /// <summary>Las ventanas del overlay taparían la pantalla de quien ejecuta los tests.</summary>
-    private static void OnHiddenDesktop(Action test)
-    {
-        ExceptionDispatchInfo? failure = null;
-        var thread = new Thread(() =>
-        {
-            var desktop = CreateDesktopW(DesktopName, 0, 0, 0, 0x10000000 /* GENERIC_ALL */, 0);
-            try
-            {
-                if (desktop == 0 || !SetThreadDesktop(desktop)) throw new System.ComponentModel.Win32Exception();
-                test();
-            }
-            catch (Exception ex)
-            {
-                failure = ExceptionDispatchInfo.Capture(ex);
-            }
-            finally
-            {
-                CloseDesktop(desktop);
-            }
-        });
-        thread.Start();
-        thread.Join();
-        failure?.Throw();
-    }
-
-    [LibraryImport("user32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
-    private static partial nint CreateDesktopW(string name, nint device, nint mode, uint flags, uint access, nint security);
-
-    [LibraryImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetThreadDesktop(nint desktop);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool CloseDesktop(nint desktop);
 }

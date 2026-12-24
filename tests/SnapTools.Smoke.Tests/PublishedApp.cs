@@ -47,7 +47,8 @@ public sealed class PublishedApp : IDisposable
             }
             finally
             {
-                foreach (var process in _started)
+                // También los que haya arrancado la propia app: el editor prepara un residente si no lo hay.
+                foreach (var process in Process.GetProcessesByName("SnapTools").Where(IsOurs).Concat(_started))
                 {
                     if (!process.HasExited) process.Kill();
                     process.WaitForExit();
@@ -60,6 +61,12 @@ public sealed class PublishedApp : IDisposable
         thread.Start();
         thread.Join();
         if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+    }
+
+    private bool IsOurs(Process process)
+    {
+        try { return process.MainModule?.FileName.StartsWith(Folder, StringComparison.OrdinalIgnoreCase) == true; }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { return false; } // ya se ha cerrado
     }
 
     public unsafe Process Launch(string arguments)
@@ -77,6 +84,14 @@ public sealed class PublishedApp : IDisposable
             _started.Add(process);
             return process;
         }
+    }
+
+    /// <summary>Arranca el proceso residente, como al iniciar sesión en Windows.</summary>
+    public Process LaunchResident()
+    {
+        var resident = Launch("--autostart");
+        WaitUntil("el proceso residente", () => ReadLog().Contains("residente iniciado", StringComparison.Ordinal));
+        return resident;
     }
 
     /// <summary>Abre la app y espera a que su ventana tenga contenido.</summary>
@@ -134,6 +149,14 @@ public sealed class PublishedApp : IDisposable
             }
         }
         return null;
+    }
+
+    /// <summary>Espera a que se abra el overlay de captura y devuelve su ventana.</summary>
+    public static nint WaitForOverlay()
+    {
+        nint overlay = 0;
+        WaitUntil("el overlay", () => (overlay = Native.FindWindowW("SnapTools.Overlay", null)) != 0);
+        return overlay;
     }
 
     public static void WaitUntil(string what, Func<bool> condition) => WaitFor(what, () => condition() ? what : null);

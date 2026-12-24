@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using SnapTools.Core.Imaging;
 
 namespace SnapTools.Core.Settings;
 
@@ -69,6 +70,11 @@ public sealed class AppSettings
 
     public int TimerSeconds { get; set; } = 3;
 
+    /// <summary>Lo elegido en la ventana principal (QOL-20): qué capturar y cuántos segundos esperar antes.</summary>
+    public CaptureKind MainCaptureKind { get; set; } = CaptureKind.Region;
+
+    public int MainDelaySeconds { get; set; }
+
     public bool ShowMagnifier { get; set; } = true;
 
     /// <summary>Confirmar la región al soltar el ratón, sin pulsar Enter.</summary>
@@ -81,6 +87,15 @@ public sealed class AppSettings
 
     /// <summary>Ya se ha mostrado la ventana de bienvenida (primer arranque).</summary>
     public bool WelcomeShown { get; set; }
+
+    /// <summary>Al cerrar la ventana principal, seguir en la bandeja para que funcionen los atajos (QOL-21).</summary>
+    public bool KeepInTray { get; set; } = true;
+
+    /// <summary>Ya se ha avisado de que SnapTools sigue en la bandeja.</summary>
+    public bool TrayNoticeShown { get; set; }
+
+    /// <summary>Barra de modos arriba, mientras se elige qué capturar (OVL-09).</summary>
+    public bool ShowModeBar { get; set; } = true;
 
     /// <summary>Barra de acciones rápidas al terminar de seleccionar (OVL-07).</summary>
     public bool ShowQuickBar { get; set; } = true;
@@ -125,6 +140,8 @@ public sealed class AppSettings
             if (!Hotkeys.TryGetValue(action, out var list) || list is null) Hotkeys[action] = keys;
         }
         TimerSeconds = Math.Clamp(TimerSeconds, 1, 60);
+        MainDelaySeconds = Math.Clamp(MainDelaySeconds, 0, 60);
+        if (MainCaptureKind is not (CaptureKind.Region or CaptureKind.Window or CaptureKind.Screen or CaptureKind.AllScreens)) MainCaptureKind = CaptureKind.Region;
         HistoryMaxItems = Math.Clamp(HistoryMaxItems, 1, 10000);
         HistoryMaxMegabytes = Math.Clamp(HistoryMaxMegabytes, 10, 100000);
         if (LastRegion is not { Length: 4 } || LastRegion[2] <= 0 || LastRegion[3] <= 0) LastRegion = null;

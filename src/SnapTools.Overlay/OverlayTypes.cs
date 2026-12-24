@@ -1,5 +1,6 @@
 using SnapTools.Capture;
 using SnapTools.Core.Geometry;
+using SnapTools.Core.Imaging;
 
 namespace SnapTools.Overlay;
 
@@ -20,10 +21,18 @@ public enum OverlayAction
     Ocr,
     /// <summary>Barra rápida o P: fijar en pantalla (QOL-07).</summary>
     Pin,
+    /// <summary>Barra de modos (OVL-09): esperar lo que dure el temporizador (CAP-08) y volver a abrir el overlay.</summary>
+    Timer,
 }
 
-/// <summary>Resultado del overlay. <see cref="Region"/> en coordenadas del escritorio virtual.</summary>
-public sealed record OverlayResult(OverlayAction Action, PixelRect Region, WindowInfo? Window);
+/// <summary>Botones de la barra de modos (OVL-09). Los cinco primeros responden también a las teclas 1 a 5.</summary>
+internal enum ModeCommand { Region, Window, Screen, AllScreens, Timer, Cancel }
+
+/// <summary>Resultado del overlay.</summary>
+/// <param name="Mode">Modo en el que estaba, para volver a él después del temporizador.</param>
+/// <param name="Region">En coordenadas del escritorio virtual.</param>
+/// <param name="Window">La ventana capturada, solo si <paramref name="Kind"/> es <see cref="CaptureKind.Window"/>.</param>
+public sealed record OverlayResult(OverlayAction Action, OverlayMode Mode, CaptureKind Kind, PixelRect Region, WindowInfo? Window);
 
 public sealed record OverlayOptions(
     OverlayMode InitialMode = OverlayMode.Region,
@@ -31,4 +40,5 @@ public sealed record OverlayOptions(
     bool ConfirmOnMouseUp = false,
     bool ShowQuickBar = true,
     bool SnapToEdges = true,
-    string? Purpose = null);
+    bool ShowModeBar = true,
+    int TimerSeconds = 3);

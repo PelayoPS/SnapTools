@@ -14,15 +14,25 @@ Los atajos globales se cambian en **Configuración → Atajos**. El resto son fi
 | `Ctrl+Mayús+O` | Copiar el texto de una región (OCR) |
 | `Ctrl+Mayús+H` | Abrir el historial |
 
-Un clic en el icono de la bandeja también captura una región; con el botón derecho se abre el menú completo.
+Un clic en el icono de la bandeja también captura una región. Con el botón derecho se abre el menú completo.
+
+Al abrir SnapTools sale su ventana principal, donde se elige qué capturar y con qué retardo. `Ctrl+N` empieza la
+captura. Si la cierras, SnapTools sigue en la bandeja para que funcionen los atajos. Para que se cierre del todo,
+quita **Configuración → General → Al cerrar la ventana, seguir en la bandeja**.
 
 Si `Impr Pant` abre la Herramienta Recortes, desactiva en Windows *Configuración → Accesibilidad → Teclado →
 Usar la tecla Imprimir pantalla para abrir la captura de pantalla*. SnapTools lo detecta y te lleva hasta allí.
 
 ## Al elegir qué capturar
 
+La barra de arriba tiene un botón para cada modo. Desaparece en cuanto empiezas a marcar una región y se puede quitar
+en **Configuración → Captura**; las teclas siguen funcionando.
+
 | Tecla o ratón | Qué hace |
 |---|---|
+| `1` · `2` | Modo región · modo ventana |
+| `3` · `4` | Capturar este monitor · todos los monitores |
+| `5` | Esperar unos segundos (se cambian en la configuración) y volver a elegir |
 | Arrastrar | Marcar una región |
 | Clic | Elegir la ventana o el monitor que hay debajo |
 | `Tab`, `Mayús+Tab` | Recorrer las ventanas visibles y los monitores |
@@ -59,6 +69,7 @@ Usar la tecla Imprimir pantalla para abrir la captura de pantalla*. SnapTools lo
 
 | Atajo | Qué hace |
 |---|---|
+| `Ctrl+N` | Nueva captura. El editor se minimiza para no salir en ella y vuelve si cancelas |
 | `Ctrl+C` | Copiar la imagen final |
 | `Ctrl+S` | Guardar en la carpeta de capturas |
 | `F12` o `Ctrl+Mayús+S` | Guardar como… (si `Ctrl+Mayús+S` es tu atajo de captura, usa `F12`) |
@@ -117,6 +128,7 @@ Al escribir un texto, `Esc` o `Ctrl+Intro` lo terminan. Al recortar, `Intro` apl
 ## Línea de órdenes
 
 ```text
+SnapTools.exe               Abrir la ventana principal
 SnapTools.exe --capture region|window|screen|all|timer|last|ocr
 SnapTools.exe --open "C:\ruta\imagen.png"
 SnapTools.exe --paste       Editar la imagen del portapapeles

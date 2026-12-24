@@ -1,3 +1,4 @@
+using SnapTools.Core.Diagnostics;
 using SnapTools.Services.Storage;
 
 namespace SnapTools.Services.Startup;
@@ -31,6 +32,27 @@ public static class StartupService
 {
     /// <summary>Argumento con el que Windows arranca la app: sin avisos si ya hay otra en marcha.</summary>
     public const string AutostartArgument = "--autostart";
+
+    /// <summary>
+    /// Windows ha arrancado el paquete MSIX al iniciar sesión. Su tarea de inicio no admite argumentos: es la
+    /// única forma de saber que no lo ha abierto el usuario.
+    /// </summary>
+    public static bool LaunchedAtSignIn
+    {
+        get
+        {
+            if (!AppPaths.IsPackaged) return false;
+            try
+            {
+                return Windows.ApplicationModel.AppInstance.GetActivatedEventArgs()?.Kind == Windows.ApplicationModel.Activation.ActivationKind.StartupTask;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"No se pudo saber cómo se ha abierto la app: {ex.Message}");
+                return false;
+            }
+        }
+    }
 
     /// <summary>El paquete MSIX declara una tarea de inicio; el resto usa la clave Run del usuario.</summary>
     public static IStartupRegistration Current { get; } = AppPaths.IsPackaged

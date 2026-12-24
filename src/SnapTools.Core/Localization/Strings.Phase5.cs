@@ -28,10 +28,13 @@ public static partial class Strings
     // Overlay para el lector de pantalla y el teclado
     public static string OverlayNameRegion => T(
         "SnapTools, select a region of the screen. Tab goes through the windows, arrows move the selection, Control plus arrows resize it, Enter confirms and Escape cancels.",
-        "SnapTools, selecciona una región de la pantalla. Tabulador recorre las ventanas, las flechas mueven la selección, Control más flechas cambian su tamaño, Intro confirma y Escape cancela.");
+        "SnapTools, selecciona una región de la pantalla. Tabulador recorre las ventanas, las flechas mueven la selección, Control más flechas cambian su tamaño, Intro confirma y Escape cancela.") + ModeKeys;
     public static string OverlayNameWindow => T(
         "SnapTools, choose a window. Tab goes to the next one, Enter captures it and Escape cancels.",
-        "SnapTools, elige una ventana. Tabulador pasa a la siguiente, Intro la captura y Escape cancela.");
+        "SnapTools, elige una ventana. Tabulador pasa a la siguiente, Intro la captura y Escape cancela.") + ModeKeys;
+    private static string ModeKeys => T(
+        " Keys 1 to 5 choose a region, a window, this monitor, all monitors or the timer.",
+        " Las teclas 1 a 5 eligen región, ventana, este monitor, todos los monitores o temporizador.");
     public static string TargetDescription(string name, int w, int h, int position, int count) =>
         T($"{name}, {w} by {h}, {position} of {count}", $"{name}, {w} por {h}, {position} de {count}");
     public static string SelectionDescription(int w, int h, int x, int y) => T($"{w} by {h}, at {x}, {y}", $"{w} por {h}, en {x}, {y}");

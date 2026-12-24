@@ -51,6 +51,26 @@ public static partial class Strings
         "Enter: confirm · Ctrl+C: copy · Arrows: move (Shift ×10) · Ctrl+arrows: resize · Tab: next window · Right click: clear",
         "Intro: confirmar · Ctrl+C: copiar · Flechas: mover (Mayús ×10) · Ctrl+flechas: tamaño · Tab: otra ventana · Clic derecho: deshacer");
 
+    // Barra de modos del overlay (OVL-09): se leen debajo de la barra, con la tecla entre paréntesis
+    public static string ModeRegion => T("Capture a region (1)", "Capturar una región (1)");
+    public static string ModeWindow => T("Capture a window (2)", "Capturar una ventana (2)");
+    public static string ModeScreen => T("Capture this whole monitor (3)", "Capturar este monitor completo (3)");
+    public static string ModeAllScreens => T("Capture all monitors (4)", "Capturar todos los monitores (4)");
+    public static string ModeTimer(int s) => T($"Wait {s} s, then choose what to capture (5)", $"Esperar {s} s y después elegir qué capturar (5)");
+
+    // Ventana principal (QOL-20)
+    public static string MainTitle => "SnapTools";
+    public static string MainHint(string keys) => T($"Press {keys} to start a capture", $"Pulsa {keys} para empezar una captura");
+    public static string MainHintNoShortcut => T("Choose New to start a capture", "Elige Nueva para empezar una captura");
+    public static string WhatToCapture => T("What to capture", "Qué capturar");
+    public static string Delay => T("Delay", "Retardo");
+    public static string DelayName(int s) => s == 0 ? T("No delay", "Sin retardo") : T($"{s} seconds", $"{s} segundos");
+    public static string KeepInTray => T("Keep SnapTools in the notification area when its window is closed", "Al cerrar la ventana, seguir en la bandeja");
+    public static string TrayNoticeTitle => T("SnapTools is still running", "SnapTools sigue en la bandeja");
+    public static string TrayNoticeText => T("That way the shortcuts keep working.", "Así siguen funcionando los atajos.");
+    public static string OpenApp => T("Open SnapTools", "Abrir SnapTools");
+    public static string ExitApp => T("Exit SnapTools", "Salir de SnapTools");
+
     // Avisos
     public static string CopiedText(int w, int h) => T($"{w} × {h} px on the clipboard", $"{w} × {h} px en el portapapeles");
     public static string HotkeyFailedTitle => T("Shortcut unavailable", "Atajo no disponible");
@@ -60,8 +80,6 @@ public static partial class Strings
     public static string PrintScreenText => T(
         "Windows uses Print Screen for Snipping Tool. Click to change it in Settings, or use Ctrl+Shift+S.",
         "Windows usa Impr Pant para Recortes. Haz clic para cambiarlo en Configuración o usa Ctrl+Mayús+S.");
-    public static string AlreadyRunningTitle => T("SnapTools is already running", "SnapTools ya está en ejecución");
-    public static string AlreadyRunningText => T("It is in the notification area.", "Está en el área de notificación de la barra de tareas.");
     public static string CaptureFailedTitle => T("Capture failed", "No se pudo capturar");
     public static string EditorFailedText => T("The editor could not be opened; the capture was copied.", "No se pudo abrir el editor; la captura se ha copiado.");
 
@@ -127,6 +145,8 @@ public static partial class Strings
     public static string SelectionCount(int n) => T(n == 1 ? "1 object selected" : $"{n} objects selected", n == 1 ? "1 objeto seleccionado" : $"{n} objetos seleccionados");
 
     // Editor: mensajes
+    public static string NewCapture => T("New", "Nueva");
+    public static string NewCaptureTip => T("New capture (Ctrl+N)", "Nueva captura (Ctrl+N)");
     public static string EditorTitle => T("SnapTools editor", "Editor de SnapTools");
     public static string CopiedToClipboard => T("Copied to the clipboard", "Copiado al portapapeles");
     public static string CopyFailed => T("Could not open the clipboard", "No se pudo abrir el portapapeles");

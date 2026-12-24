@@ -48,7 +48,11 @@ public sealed class WelcomeWindow : Window
             Margin = new Thickness(28, -8, 0, 0),
         });
 
-        var start = TextButton(Strings.WelcomeStart, Close).Accent();
+        var start = TextButton(Strings.WelcomeStart, () =>
+        {
+            UiProcess.Start(UiProcess.Main);
+            Close();
+        }).Accent();
         start.MinWidth = 120;
         var buttons = Horizontal(8, TextButton(Strings.Settings, () => UiProcess.Start(UiProcess.Settings)), start);
         buttons.HorizontalAlignment = HorizontalAlignment.Right;

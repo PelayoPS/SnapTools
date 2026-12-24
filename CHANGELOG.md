@@ -2,14 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [versionado semántico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [1.0.0-alpha.1] - 2026-12-24
 
-## [1.0.0-rc.1] - 2026-12-24
-
-Primera versión candidata: todo lo previsto para la 1.0, a falta de las pruebas en otros equipos.
+Primera versión de prueba, con todo lo previsto para la 1.0. Falta probarla en otros equipos y no está firmada.
 
 ### Añadido
 
+- **Ventana principal** al abrir SnapTools: nueva captura, qué capturar, retardo, extraer texto, historial y
+  configuración. Se aparta para no salir en la imagen. Al cerrarla, SnapTools sigue en la bandeja y te
+  avisa la primera vez; en la configuración puedes elegir que se cierre del todo.
+- **Barra de modos** al empezar una captura: región, ventana, este monitor, todos los monitores, temporizador y
+  cancelar, con el ratón o con las teclas `1` a `5`. Se puede quitar en la configuración.
+- **Nueva captura** desde el editor, con un botón o con `Ctrl+N`. El editor se minimiza para no salir en la imagen y
+  vuelve si cancelas.
 - **Bienvenida** en el primer arranque, con los atajos que tienes configurados y el aviso de que el historial
   guarda las capturas en el equipo.
 - **Iniciar con Windows**, también en la versión portable y sin permisos de administrador.
@@ -27,11 +32,21 @@ Primera versión candidata: todo lo previsto para la 1.0, a falta de las pruebas
 
 ### Cambiado
 
+- Abrir SnapTools muestra la ventana principal, también si ya está en marcha. Antes solo quedaba en la bandeja.
+- El rótulo de ayuda de la captura mide lo que ocupa su texto.
 - La app publicada usa los estilos actuales de Windows 11.
 - La sombra de las ventanas capturadas se calcula sin bloquear la bandeja ni los atajos.
 
 ### Corregido
 
+- El editor no llegaba a abrirse en pantallas pequeñas o muy ampliadas, como una de 1920 × 1080 al 150 %.
+- La lupa dejaba un rastro de rayas azules al mover el ratón con una ventana o una región seleccionada.
+- El borde azul de la ventana resaltada dejaba restos entre dos monitores con distinta escala, y al 100 % con un tema
+  de contraste.
+- Un clic en el escritorio en modo ventana captura el monitor, pero se guardaba en el historial como región y pasaba
+  a ser la que repite `Mayús+Impr Pant`.
+- Fijar una imagen con SnapTools cerrado dejaba el editor parado tres segundos.
+- Volver a abrir la configuración o el historial les quitaba el tamaño maximizado.
 - El tamaño de la selección y los datos de la lupa salían con el texto cortado.
 - La etiqueta de zoom y opacidad de las imágenes fijadas se cortaba con la pantalla al 200 %.
 - Al eliminar un objeto, la barra del editor seguía mostrando sus opciones; al deshacer un cambio de estilo,

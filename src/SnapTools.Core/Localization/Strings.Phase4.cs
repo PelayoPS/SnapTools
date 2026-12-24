@@ -100,6 +100,7 @@ public static partial class Strings
     public static string HistoryEnabled => T("Keep a history of captures", "Guardar un historial de capturas");
     public static string HistoryMaxItems => T("Maximum captures", "Máximo de capturas");
     public static string HistoryMaxMegabytes => T("Maximum size (MB)", "Tamaño máximo (MB)");
+    public static string ModeBar => T("Show the capture modes at the top of the screen", "Mostrar los modos de captura en la parte superior de la pantalla");
     public static string QuickBar => T("Show the quick action bar after selecting", "Mostrar la barra de acciones rápidas al seleccionar");
     public static string IncludeCursor => T("Include the mouse pointer", "Incluir el puntero del ratón");
     public static string SnapToEdges => T("Snap the selection to window edges (Alt disables)", "Ajustar la selección a los bordes de ventanas (Alt lo desactiva)");

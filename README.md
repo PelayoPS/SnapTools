@@ -5,20 +5,31 @@ Ligera, rápida, sin conexión y siempre a mano en la bandeja del sistema. En es
 
 ![Editor de SnapTools con una flecha, un rectángulo, dos contadores y una zona censurada](docs/img/editor.png)
 
-> **Estado:** 1.0.0-rc.1, versión candidata todavía sin publicar. Las fases 0-5 del [plan](plan-desarrollo.md) están
+> **Estado:** 1.0.0-alpha.1, versión de prueba todavía sin publicar. Las fases 0-5 del [plan](plan-desarrollo.md) están
 > hechas; faltan la firma y las [pruebas manuales](docs/testing-matrix.md) en otros equipos.
 > El detalle está en el [registro de avance](docs/progress.md) y en los [cambios](CHANGELOG.md).
 
 ## Qué hace
 
 - **Captura** una región, una ventana (también tapada o minimizada), un monitor o todos, con temporizador si hace
-  falta. Lupa con el color de cada píxel, imán a los bordes de las ventanas y repetición de la última región.
+  falta: se elige en una barra al empezar. Lupa con el color de cada píxel, imán a los bordes de las ventanas y
+  repetición de la última región.
 - **Anota** con flechas, formas, texto, resaltador, contadores numerados y foco. Todo se puede volver a editar.
 - **Censura** con pixelado, desenfoque o caja sólida. En lo que copias o guardas no quedan los píxeles originales.
 - **Guarda** en PNG, JPEG, WebP o BMP, copia, arrastra a otra aplicación o fija la imagen en pantalla.
 - **Copia el texto** de una captura (OCR) sin enviar nada a ningún sitio.
 - **Historial** con búsqueda y recuperación del trabajo tras un cierre inesperado.
 - Se maneja entera **con el teclado** ([guía de atajos](docs/shortcuts.md)) y con lector de pantalla.
+
+Al abrirla, una ventana pequeña elige qué capturar y con cuántos segundos de espera:
+
+![Ventana principal, con los botones de nueva captura, tipo, retardo y texto](docs/img/principal.png)
+
+Al empezar una captura, la barra de arriba elige el modo:
+
+![Inicio de una captura, con la barra de modos, la ayuda y la lupa](docs/img/modos.png)
+
+Con algo seleccionado, otra barra copia, guarda, edita, extrae el texto o fija la imagen:
 
 ![Selección de una ventana, con la lupa, el tamaño y la barra de acciones](docs/img/overlay.png)
 

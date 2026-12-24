@@ -33,10 +33,15 @@ public sealed class SingleInstance : IDisposable
         return null;
     }
 
+    /// <summary>Devuelve false si no hay ningún residente en marcha o no responde a tiempo.</summary>
     public static bool SendToPrimary(string[] args, int timeoutMs = 3000)
     {
         try
         {
+            // Sin residente no hay a quién esperar: se bloquearía el editor hasta agotar el tiempo.
+            if (!Mutex.TryOpenExisting(MutexName, out var primary)) return false;
+            primary.Dispose();
+
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             client.Connect(timeoutMs);
             var payload = Encoding.UTF8.GetBytes(string.Join('\n', args));

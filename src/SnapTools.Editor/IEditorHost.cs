@@ -29,6 +29,12 @@ public interface IEditorHost
     /// <summary>Diálogo "Abrir" (QOL-10): abre la imagen o el proyecto en un editor nuevo.</summary>
     void OpenFileDialog(nint owner);
 
+    /// <summary>
+    /// Empieza otra captura (QOL-19). La ventana <paramref name="owner"/> se minimiza para no salir en ella, y
+    /// vuelve si se cancela o si la captura no se abre en otro editor.
+    /// </summary>
+    void NewCapture(nint owner);
+
     /// <summary>Fija la imagen en pantalla (QOL-07); la ventana la mantiene el proceso residente.</summary>
     void Pin(PixelBuffer image);
 

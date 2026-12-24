@@ -86,6 +86,7 @@ public sealed class SettingsWindow : Window
             ApplyTheme(this, _root, theme);
         });
         AddCheck(Strings.ShowNotificationsOption, s.ShowNotifications, (x, v) => x.ShowNotifications = v);
+        AddCheck(Strings.KeepInTray, s.KeepInTray, (x, v) => x.KeepInTray = v);
         _page.Children.Add(StartupOption.Create());
         _page.Children.Add(TextButton(Strings.UsePrintScreen, PrintScreenKey.OpenWindowsSetting));
 
@@ -101,6 +102,7 @@ public sealed class SettingsWindow : Window
         AddNumber(Strings.TimerSecondsOption, s.TimerSeconds, 1, 30, (x, v) => x.TimerSeconds = v);
         AddCheck(Strings.MagnifierOption, s.ShowMagnifier, (x, v) => x.ShowMagnifier = v);
         AddCheck(Strings.ConfirmOnMouseUpOption, s.ConfirmOnMouseUp, (x, v) => x.ConfirmOnMouseUp = v);
+        AddCheck(Strings.ModeBar, s.ShowModeBar, (x, v) => x.ShowModeBar = v);
         AddCheck(Strings.QuickBar, s.ShowQuickBar, (x, v) => x.ShowQuickBar = v);
         AddCheck(Strings.SnapToEdges, s.SnapToEdges, (x, v) => x.SnapToEdges = v);
         AddCheck(Strings.IncludeCursor, s.IncludeCursor, (x, v) => x.IncludeCursor = v);

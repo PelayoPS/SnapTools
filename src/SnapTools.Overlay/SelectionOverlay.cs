@@ -2,6 +2,7 @@ using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Document;
 using SnapTools.Core.Geometry;
+using SnapTools.Core.Imaging;
 using SnapTools.Core.Localization;
 using SnapTools.Interop;
 
@@ -28,6 +29,7 @@ public sealed class SelectionOverlay : IDisposable
 
     private DragKind _drag;
     private int _pressedQuick = -1;
+    private ModeButton? _pressedMode;
     private readonly Dictionary<nint, List<PixelRect>> _childRects = [];
     private List<Target>? _targets;
     private int _targetIndex = -1;
@@ -38,6 +40,8 @@ public sealed class SelectionOverlay : IDisposable
     /// <summary>Lo que se puede elegir con Tab: una ventana visible o un monitor completo (Window null).</summary>
     private sealed record Target(string Name, PixelRect Bounds, WindowInfo? Window);
 
+    internal sealed record ModeButton(ModeCommand Command, string Glyph, Func<OverlayOptions, string> Tip);
+
     public event Action<OverlayResult>? Completed;
     public event Action<double>? FirstFrameShown;
 
@@ -45,6 +49,9 @@ public sealed class SelectionOverlay : IDisposable
     public event Action<string>? ColorPicked;
 
     public bool IsOpen => _windows.Count > 0;
+
+    /// <summary>Dónde está el ratón. Los tests ponen el suyo: el escritorio en el que se ejecutan no tiene.</summary>
+    internal Func<PixelPoint> CursorPosition { get; init; } = Monitors.CursorPosition;
 
     internal OverlayOptions Options { get; private set; } = new();
     internal OverlayMode Mode { get; private set; }
@@ -54,7 +61,24 @@ public sealed class SelectionOverlay : IDisposable
     internal WindowInfo? HoverWindow { get; private set; }
     internal PixelRect HoverRect { get; private set; }
     internal bool IsCreating => _drag == DragKind.Create;
+    private bool IsDragging => _drag is DragKind.Create or DragKind.Move or DragKind.Resize;
     internal ScreenSnapshot Snapshot => _snapshot ?? throw new InvalidOperationException("Overlay cerrado");
+
+    /// <summary>Barra de modos (OVL-09). Empieza por los dos modos, en el orden de <see cref="OverlayMode"/>.</summary>
+    private static readonly ModeButton[] s_modeButtons =
+    [
+        new(ModeCommand.Region, "\uF407", _ => Strings.ModeRegion),
+        new(ModeCommand.Window, "\uE737", _ => Strings.ModeWindow),
+        new(ModeCommand.Screen, "\uE7F4", _ => Strings.ModeScreen),
+        new(ModeCommand.AllScreens, "\uEBC6", _ => Strings.ModeAllScreens),
+        new(ModeCommand.Timer, "\uE916", o => Strings.ModeTimer(o.TimerSeconds)),
+        new(ModeCommand.Cancel, "\uE711", _ => Strings.QuickCancel),
+    ];
+
+    internal IReadOnlyList<ModeButton> ModeButtons { get; private set; } = s_modeButtons;
+
+    /// <summary>Botón de la barra de modos bajo el cursor.</summary>
+    internal ModeButton? ModeHover => ModeBar().IndexAt(Cursor) is >= 0 and var index ? ModeButtons[index] : null;
 
     /// <summary>Botones de la barra rápida (OVL-07): acción, icono (Segoe MDL2) y texto de ayuda.</summary>
     internal static readonly (OverlayAction Action, string Glyph, Func<string> Tip)[] QuickButtons =
@@ -70,7 +94,7 @@ public sealed class SelectionOverlay : IDisposable
     internal bool QuickBarVisible => Options.ShowQuickBar && HasSelection && Mode == OverlayMode.Region && _drag is DragKind.None;
 
     /// <summary>Botón de la barra rápida bajo el cursor, o -1.</summary>
-    internal int QuickHover => QuickBarVisible ? QuickIndexAt(Cursor) : -1;
+    internal int QuickHover => QuickBar().IndexAt(Cursor);
 
     public void Show(ScreenSnapshot snapshot, OverlayOptions options, PerfTimer sinceTrigger)
     {
@@ -83,10 +107,13 @@ public sealed class SelectionOverlay : IDisposable
         Selection = PixelRect.Empty;
         _drag = DragKind.None;
         _pressedQuick = -1;
+        _pressedMode = null;
         _childRects.Clear();
         _targets = null;
         _targetIndex = -1;
-        Cursor = Monitors.CursorPosition();
+        // Con un solo monitor, "todos los monitores" haría lo mismo que "este monitor".
+        ModeButtons = snapshot.Monitors.Count > 1 ? s_modeButtons : Array.FindAll(s_modeButtons, b => b.Command != ModeCommand.AllScreens);
+        Cursor = CursorPosition();
         UpdateHover();
         GdiKit.RefreshColors();
 
@@ -114,7 +141,7 @@ public sealed class SelectionOverlay : IDisposable
     internal void OnMouseMove()
     {
         if (!IsOpen) return;
-        var p = Monitors.CursorPosition();
+        var p = CursorPosition();
         if (p == Cursor && _drag == DragKind.None) return;
         Cursor = p;
         _targetIndex = -1; // el ratón manda: el siguiente Tab vuelve a empezar
@@ -160,9 +187,10 @@ public sealed class SelectionOverlay : IDisposable
     internal void OnMouseDown(OverlayMonitorWindow window)
     {
         User32.SetCapture(window.Handle);
-        Cursor = Monitors.CursorPosition();
+        Cursor = CursorPosition();
         _dragStart = Cursor;
-        if (Mode == OverlayMode.Window) return;
+        _pressedMode = ModeHover;
+        if (_pressedMode is not null || Mode == OverlayMode.Window) return;
 
         _pressedQuick = QuickHover;
         if (_pressedQuick >= 0) return; // clic en la barra rápida: no empieza ningún arrastre
@@ -190,6 +218,13 @@ public sealed class SelectionOverlay : IDisposable
         _drag = DragKind.None;
         User32.ReleaseCapture();
 
+        if (_pressedMode is { } button)
+        {
+            _pressedMode = null;
+            if (ModeHover == button) Run(button.Command);
+            return;
+        }
+
         if (Mode == OverlayMode.Window)
         {
             if (!HoverRect.IsEmpty) Finish(OverlayAction.Confirm);
@@ -200,7 +235,7 @@ public sealed class SelectionOverlay : IDisposable
         {
             int pressed = _pressedQuick;
             _pressedQuick = -1;
-            if (QuickIndexAt(Cursor) == pressed) Finish(QuickButtons[pressed].Action);
+            if (QuickHover == pressed) Finish(QuickButtons[pressed].Action);
             return;
         }
 
@@ -267,16 +302,13 @@ public sealed class SelectionOverlay : IDisposable
                 if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Confirm);
                 return;
             case VK.SPACE:
-                Mode = Mode == OverlayMode.Region ? OverlayMode.Window : OverlayMode.Region;
-                if (Mode == OverlayMode.Window)
-                {
-                    HasSelection = false;
-                    Selection = PixelRect.Empty;
-                }
-                _targetIndex = -1;
-                UpdateHover();
-                Refresh();
-                Announce(AccessibleName());
+                SetMode(Mode == OverlayMode.Region ? OverlayMode.Window : OverlayMode.Region);
+                return;
+            case >= '1' and <= '5' when !ctrl:
+                Run((ModeCommand)(vk - '1'));
+                return;
+            case >= VK.NUMPAD0 + 1 and <= VK.NUMPAD0 + 5 when !ctrl:
+                Run((ModeCommand)(vk - VK.NUMPAD0 - 1));
                 return;
             case VK.TAB:
                 if (_drag == DragKind.None) CycleTarget(backwards: shift);
@@ -322,6 +354,53 @@ public sealed class SelectionOverlay : IDisposable
                 return;
         }
     }
+
+    private void SetMode(OverlayMode mode)
+    {
+        Mode = mode;
+        if (mode == OverlayMode.Window)
+        {
+            HasSelection = false;
+            Selection = PixelRect.Empty;
+        }
+        _targetIndex = -1;
+        UpdateHover();
+        Refresh();
+        Announce(AccessibleName());
+    }
+
+    /// <summary>Botón o tecla de la barra de modos (OVL-09).</summary>
+    private void Run(ModeCommand command)
+    {
+        switch (command)
+        {
+            case ModeCommand.Region:
+                SetMode(OverlayMode.Region);
+                break;
+            case ModeCommand.Window:
+                SetMode(OverlayMode.Window);
+                break;
+            case ModeCommand.Timer:
+                Finish(OverlayAction.Timer);
+                break;
+            case ModeCommand.Cancel:
+                Finish(OverlayAction.Cancel);
+                break;
+            default: // un monitor o todos: no queda nada por elegir
+                HasSelection = false;
+                (HoverWindow, HoverRect) = (null, AreaOf(command));
+                Finish(OverlayAction.Confirm);
+                break;
+        }
+    }
+
+    /// <summary>Lo que captura directamente un botón de la barra de modos; vacío si no captura nada.</summary>
+    private PixelRect AreaOf(ModeCommand command) => command switch
+    {
+        ModeCommand.Screen => Snapshot.MonitorAt(Cursor).Monitor.Bounds,
+        ModeCommand.AllScreens => Snapshot.VirtualBounds,
+        _ => PixelRect.Empty,
+    };
 
     /// <summary>
     /// Tab y Mayús+Tab recorren las ventanas visibles, de la más alta a la más baja, y los monitores
@@ -407,7 +486,7 @@ public sealed class SelectionOverlay : IDisposable
 
     internal int CursorFor(PixelPoint p)
     {
-        if (Mode == OverlayMode.Window || QuickHover >= 0) return IDC.HAND;
+        if (Mode == OverlayMode.Window || QuickHover >= 0 || ModeHover is not null) return IDC.HAND;
         return (_drag == DragKind.Resize ? _resizeHandle : HitTest(p)) switch
         {
             Handle.TopLeft or Handle.BottomRight => IDC.SIZENWSE,
@@ -484,6 +563,12 @@ public sealed class SelectionOverlay : IDisposable
             HoverRect = PixelRect.Empty;
             return;
         }
+        if (ModeHover is { } button)
+        {
+            // Un clic aquí no elige la ventana que hay debajo: se resalta lo que capturaría el botón.
+            (HoverWindow, HoverRect) = (null, AreaOf(button.Command));
+            return;
+        }
         HoverWindow = Snapshot.WindowAt(Cursor);
         HoverRect = HoverWindow is not null
             ? HoverWindow.Bounds.Intersect(Snapshot.VirtualBounds)
@@ -493,6 +578,10 @@ public sealed class SelectionOverlay : IDisposable
     internal double ScaleAt(PixelPoint p) => Snapshot.MonitorAt(p).Monitor.Scale;
 
     internal static int HandleSize(double scale) => (int)Math.Round(7 * scale) | 1;
+
+    /// <summary>Grosor del borde de la zona activa, que va por fuera de ella. Con un tema de contraste, más marcado.</summary>
+    internal int BorderThickness(double scale) =>
+        (HasSelection ? Math.Max(1, (int)Math.Round(scale)) : Math.Max(2, (int)Math.Round(2 * scale))) + (GdiKit.Colors == Palette.Dark ? 0 : 2);
 
     // ---------------------------------------------------------------- Elementos visuales (coordenadas virtuales)
 
@@ -512,7 +601,7 @@ public sealed class SelectionOverlay : IDisposable
 
     internal PixelRect MagnifierRect()
     {
-        if (!Options.ShowMagnifier || _drag == DragKind.Move || QuickHover >= 0) return PixelRect.Empty;
+        if (!Options.ShowMagnifier || _drag == DragKind.Move || QuickHover >= 0 || ModeHover is not null) return PixelRect.Empty;
         var monitor = Snapshot.MonitorAt(Cursor).Monitor;
         double s = monitor.Scale;
         int box = MagnifierCells * MagnifierCellSize();
@@ -524,18 +613,25 @@ public sealed class SelectionOverlay : IDisposable
         return new PixelRect(x, y, w, h);
     }
 
-    // ---------------------------------------------------------------- Barra rápida (OVL-07)
+    // ---------------------------------------------------------------- Barra de modos (OVL-09) y barra rápida (OVL-07)
 
-    internal int QuickButtonSize() => (int)Math.Round(34 * ScaleAt(Selection.TopLeft));
+    /// <summary>Arriba, en el centro del monitor del cursor. Solo mientras no hay nada elegido: nunca tapa la selección.</summary>
+    internal IconBar ModeBar()
+    {
+        if (!Options.ShowModeBar || HasSelection || IsDragging) return default;
+        var monitor = Snapshot.MonitorAt(Cursor).Monitor;
+        var bar = IconBar.Measure(ModeButtons.Count, monitor.Scale);
+        return bar.At(monitor.Bounds.X + (monitor.Bounds.Width - bar.Bounds.Width) / 2, monitor.Bounds.Y + (int)(20 * monitor.Scale));
+    }
 
     /// <summary>Debajo de la selección, alineada a la derecha; si no cabe, encima; si tampoco, dentro.</summary>
-    internal PixelRect QuickBarRect()
+    internal IconBar QuickBar()
     {
-        if (!QuickBarVisible) return PixelRect.Empty;
+        if (!QuickBarVisible) return default;
         var monitor = Snapshot.MonitorAt(new PixelPoint(Selection.Right - 1, Selection.Bottom - 1)).Monitor;
-        double s = monitor.Scale;
-        int pad = (int)Math.Round(4 * s), gap = (int)Math.Round(8 * s);
-        int w = QuickButtons.Length * QuickButtonSize() + 2 * pad, h = QuickButtonSize() + 2 * pad;
+        var bar = IconBar.Measure(QuickButtons.Length, monitor.Scale);
+        var (_, _, w, h) = bar.Bounds;
+        int gap = (int)Math.Round(8 * monitor.Scale);
         var mb = monitor.Bounds;
         int x = Math.Clamp(Selection.Right - w, mb.Left, mb.Right - w);
         int y = Selection.Bottom + gap;
@@ -545,34 +641,14 @@ public sealed class SelectionOverlay : IDisposable
             // Encima está la etiqueta de tamaño: se alinea a la derecha para no pisarla.
             if (y < mb.Top) y = Selection.Bottom - gap - h;
         }
-        return new PixelRect(x, y, w, h);
-    }
-
-    internal PixelRect QuickButtonRect(int index) => QuickButtonRect(QuickBarRect(), QuickButtonSize(), index);
-
-    private static PixelRect QuickButtonRect(PixelRect bar, int size, int index)
-    {
-        int pad = (bar.Height - size) / 2;
-        return new PixelRect(bar.X + pad + index * size, bar.Y + pad, size, size);
-    }
-
-    private int QuickIndexAt(PixelPoint p)
-    {
-        var bar = QuickBarRect();
-        if (bar.IsEmpty || !bar.Contains(p)) return -1;
-        int size = QuickButtonSize();
-        for (int i = 0; i < QuickButtons.Length; i++)
-        {
-            if (QuickButtonRect(bar, size, i).Contains(p)) return i;
-        }
-        return -1;
+        return bar.At(x, y);
     }
 
     /// <summary>Texto de ayuda del botón bajo el cursor, junto a la barra.</summary>
     internal PixelRect QuickTipRect()
     {
         if (QuickHover < 0) return PixelRect.Empty;
-        var bar = QuickBarRect();
+        var bar = QuickBar().Bounds;
         double s = ScaleAt(bar.TopLeft);
         int w = (int)(200 * s), h = (int)(26 * s), gap = (int)(6 * s);
         var mb = Snapshot.MonitorAt(bar.TopLeft).Monitor.Bounds;
@@ -580,32 +656,40 @@ public sealed class SelectionOverlay : IDisposable
         return new PixelRect(Math.Clamp(bar.Right - w, mb.Left, mb.Right - w), y, w, h);
     }
 
-    internal string HintText() =>
-        Mode == OverlayMode.Window ? Strings.HintWindow : HasSelection ? Strings.HintSelected : Strings.HintRegion;
+    /// <summary>Sobre la barra de modos, qué hace ese botón; si no, qué se puede hacer con el ratón y el teclado.</summary>
+    internal string HintText() => ModeHover is { } button ? button.Tip(Options)
+        : Mode == OverlayMode.Window ? Strings.HintWindow : HasSelection ? Strings.HintSelected : Strings.HintRegion;
 
+    /// <summary>Arriba; con la barra de modos, justo debajo de ella. Del ancho de su texto.</summary>
     internal PixelRect HintRect()
     {
-        if (_drag is DragKind.Create or DragKind.Move or DragKind.Resize) return PixelRect.Empty;
+        if (IsDragging) return PixelRect.Empty;
         var monitor = Snapshot.MonitorAt(Cursor).Monitor;
+        var window = _windows.First(v => v.Bounds == monitor.Bounds);
         double s = monitor.Scale;
-        int w = Math.Min(monitor.Bounds.Width - (int)(40 * s), (int)(980 * s));
+        int w = Math.Min(monitor.Bounds.Width - (int)(40 * s), window.LabelWidth(HintText()) + (int)(16 * s));
         int h = (int)(34 * s);
-        return new PixelRect(monitor.Bounds.X + (monitor.Bounds.Width - w) / 2, monitor.Bounds.Y + (int)(20 * s), w, h);
+        var bar = ModeBar().Bounds;
+        int y = bar.IsEmpty ? monitor.Bounds.Y + (int)(20 * s) : bar.Bottom + (int)(6 * s);
+        return new PixelRect(monitor.Bounds.X + (monitor.Bounds.Width - w) / 2, y, w, h);
     }
 
+    /// <summary>Las zonas en las que se dibuja algo. Lo que se pinte fuera de ellas deja un rastro al mover el ratón.</summary>
     private List<PixelRect> VisualRects()
     {
-        var rects = new List<PixelRect>(5);
+        var rects = new List<PixelRect>(8);
+        // El borde y los tiradores van por fuera, y cada monitor los dibuja a su escala: se cuenta con la mayor.
+        double scale = Snapshot.Monitors.Max(m => m.Monitor.Scale);
         if (HasSelection)
         {
-            int pad = HandleSize(ScaleAt(Selection.TopLeft)) + 4;
-            rects.Add(Selection.Inflate(pad));
+            rects.Add(Selection.Inflate(HandleSize(scale) + 4));
             rects.Add(LabelRect());
         }
-        if (!HoverRect.IsEmpty) rects.Add(HoverRect.Inflate((int)Math.Ceiling(3 * ScaleAt(Cursor))));
+        if (!HoverRect.IsEmpty) rects.Add(HoverRect.Inflate(BorderThickness(scale)));
         rects.Add(MagnifierRect());
         rects.Add(HintRect());
-        rects.Add(QuickBarRect());
+        rects.Add(ModeBar().Bounds);
+        rects.Add(QuickBar().Bounds);
         rects.Add(QuickTipRect());
         return rects;
     }
@@ -632,10 +716,15 @@ public sealed class SelectionOverlay : IDisposable
     private void Finish(OverlayAction action)
     {
         var region = HasSelection ? Selection : HoverRect;
-        var window = !HasSelection ? HoverWindow : null;
-        if (action != OverlayAction.Cancel && region.IsEmpty) action = OverlayAction.Cancel;
+        if (region.IsEmpty && action != OverlayAction.Timer) action = OverlayAction.Cancel;
+        // Sin selección ni ventana, lo resaltado es un monitor completo o todos.
+        var kind = HasSelection ? CaptureKind.Region
+            : HoverWindow is not null ? CaptureKind.Window
+            : Snapshot.Monitors.Count > 1 && region == Snapshot.VirtualBounds ? CaptureKind.AllScreens
+            : CaptureKind.Screen;
+        var result = new OverlayResult(action, Mode, kind, region, HasSelection ? null : HoverWindow);
         Close();
-        Completed?.Invoke(new OverlayResult(action, region, window));
+        Completed?.Invoke(result);
     }
 
     public void Close()

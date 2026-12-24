@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Document;
+using SnapTools.Core.Geometry;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Localization;
 using SnapTools.Core.Settings;
@@ -91,9 +92,16 @@ public sealed partial class EditorWindow : Window
 
         // --- Barra de herramientas
         var toolbar = new Grid { Padding = new Thickness(8, 6, 8, 2), ColumnSpacing = 8 };
-        // Las herramientas ocupan el espacio libre y se desplazan si no caben: Guardar/Copiar/Más siempre visibles.
+        // Las herramientas ocupan el espacio libre y se desplazan si no caben: Nueva y Guardar/Copiar/Más siempre visibles.
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        // La primera, como en la Herramienta Recortes.
+        var newCapture = new Button { Content = Labeled("\uE710", Strings.NewCapture), VerticalAlignment = VerticalAlignment.Top };
+        newCapture.Tip(Strings.NewCaptureTip);
+        newCapture.Click += (_, _) => NewCapture();
+        toolbar.Children.Add(newCapture);
 
         // Con el teclado, las herramientas son una sola parada de Tab y se recorren con las flechas.
         var tools = new StackPanel
@@ -124,7 +132,9 @@ public sealed partial class EditorWindow : Window
         tools.Children.Add(Separator());
         tools.Children.Add(_undo);
         tools.Children.Add(_redo);
-        toolbar.Children.Add(HorizontalScroller(tools));
+        var toolsHost = HorizontalScroller(tools);
+        Grid.SetColumn(toolsHost, 1);
+        toolbar.Children.Add(toolsHost);
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top };
         _frameButton = new ToggleButton { Content = Icon("\uE81E"), Padding = s_iconPadding };
@@ -149,7 +159,7 @@ public sealed partial class EditorWindow : Window
         copy.Click += (_, _) => Copy();
         right.Children.Add(copy);
         right.Children.Add(MoreButton());
-        Grid.SetColumn(right, 1);
+        Grid.SetColumn(right, 2);
         toolbar.Children.Add(right);
         _root.Children.Add(toolbar);
 
@@ -270,19 +280,31 @@ public sealed partial class EditorWindow : Window
         _root.Loaded += (_, _) => _canvas.FocusCanvas();
     }
 
-    /// <summary>Tamaño inicial: la imagen al 100 % si cabe, como mucho el 90 % del área de trabajo.</summary>
-    public void PlaceOnMonitor(RectInt32 workArea, double scale)
+    /// <summary>Tamaño inicial: la imagen al 100 % si cabe y, como mínimo, el ancho en el que se ven todos los botones.</summary>
+    public void PlaceOnMonitor(PixelRect workArea, double scale)
     {
-        double chromeW = 48 * scale, chromeH = 200 * scale;
-        int minW = (int)(980 * scale), minH = (int)(620 * scale);
-        int w = (int)Math.Clamp(_document.BaseImage.Width + chromeW, minW, workArea.Width * 0.9);
-        int h = (int)Math.Clamp(_document.BaseImage.Height + chromeH, minH, workArea.Height * 0.9);
-        w = Math.Min(w, workArea.Width);
-        h = Math.Min(h, workArea.Height);
-        AppWindow.MoveAndResize(new RectInt32(workArea.X + (workArea.Width - w) / 2, workArea.Y + (workArea.Height - h) / 2, w, h));
+        var image = _document.BaseImage;
+        var (x, y, w, h) = WindowPlacement.Center(workArea, image.Width + 48 * scale, image.Height + 200 * scale,
+            minWidth: 1070 * scale, minHeight: 620 * scale);
+        AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
     }
 
     // ---------------------------------------------------------------- Acciones
+
+    /// <summary>Otra captura (QOL-19). Esta ventana se minimiza, así que no se pierde lo que tenga sin guardar.</summary>
+    private void NewCapture()
+    {
+        _canvas.FinishPendingEdit();
+        try
+        {
+            _host.NewCapture(Hwnd);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Editor: no se pudo empezar otra captura", ex);
+            ShowStatus(ex.Message);
+        }
+    }
 
     private void Copy()
     {
@@ -467,6 +489,9 @@ public sealed partial class EditorWindow : Window
                 return true;
             case VirtualKey.O:
                 _host.OpenFileDialog(Hwnd);
+                return true;
+            case VirtualKey.N:
+                NewCapture();
                 return true;
             case VirtualKey.Number0 or VirtualKey.NumberPad0:
                 _canvas.ZoomFit();

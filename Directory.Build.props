@@ -18,6 +18,6 @@
     <Copyright>Copyright (c) SnapTools contributors</Copyright>
     <!-- El MSIX usa solo el prefijo (1.0.0.0): su versión no admite sufijos. -->
     <VersionPrefix>1.0.0</VersionPrefix>
-    <VersionSuffix>rc.1</VersionSuffix>
+    <VersionSuffix>alpha.1</VersionSuffix>
   </PropertyGroup>
 </Project>

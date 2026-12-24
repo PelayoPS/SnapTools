@@ -1,3 +1,4 @@
+using System.Globalization;
 using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Imaging;
@@ -23,8 +24,6 @@ namespace SnapTools.App.Resident;
 /// </summary>
 internal sealed class ResidentApp : IDisposable
 {
-    private const uint ASFW_ANY = unchecked((uint)-1);
-
     private readonly SingleInstance _instance;
     private readonly UiDispatcher _dispatcher;
     private readonly SettingsService _settings;
@@ -43,13 +42,13 @@ internal sealed class ResidentApp : IDisposable
         if (instance is null)
         {
             // Ya hay un residente: le pasamos la orden (o "--show") y terminamos.
-            User32.AllowSetForegroundWindow(ASFW_ANY);
+            User32.AllowSetForegroundWindow(ASFW.ANY);
             return SingleInstance.SendToPrimary(args.Length > 0 ? args : ["--show"]) ? 0 : 1;
         }
 
         Log.Initialize(AppPaths.LogDirectory);
         Log.Info($"SnapTools {AppInfo.Version} residente iniciado (portable: {AppPaths.IsPortable})");
-        using var app = new ResidentApp(instance, interactive: args.Length == 0);
+        using var app = new ResidentApp(instance, interactive: args.Length == 0 && !StartupService.LaunchedAtSignIn);
         app.HandleCommand(args, startup: true);
         MessageLoop.Run();
         Log.Info("SnapTools residente cerrado.");
@@ -93,6 +92,7 @@ internal sealed class ResidentApp : IDisposable
         {
             _tray.ShowBalloon(Strings.PortableReadOnlyTitle, Strings.PortableReadOnlyText, warning: true);
         }
+        if (interactive && !welcome) OpenMainWindow(); // la bienvenida la abre al terminar
 
         _instance.StartListening(args => _dispatcher.Post(() => HandleCommand(args, startup: false)));
 
@@ -131,9 +131,20 @@ internal sealed class ResidentApp : IDisposable
                 MessageLoop.Quit();
                 break;
             case "--show" when !startup:
-                _tray.ShowBalloon(Strings.AlreadyRunningTitle, Strings.AlreadyRunningText);
+                OpenMainWindow(); // han vuelto a abrir la app (QOL-20)
                 break;
-            case "--pin" when args.Length > 1:
+            case UiProcess.MainCapture when args.Length > 3 && nint.TryParse(args[1], CultureInfo.InvariantCulture, out var main)
+                && ParseCapture(args[2]) is { } chosen && int.TryParse(args[3], CultureInfo.InvariantCulture, out int delay):
+                _capture.Start(chosen, PerfTimer.Start(), main, closeCaller: true, delaySeconds: Math.Clamp(delay, 0, 60));
+                ScheduleTrim();
+                break;
+            case UiProcess.NewCapture when args.Length > 1 && nint.TryParse(args[1], CultureInfo.InvariantCulture, out var editor):
+                StartCapture(CaptureCommand.Region, PerfTimer.Start(), editor);
+                break;
+            case UiProcess.MainClosed when !startup:
+                OnMainWindowClosed();
+                break;
+            case UiProcess.Pin when args.Length > 1:
                 PinFromFile(args[1]);
                 break;
             case "--paste":
@@ -149,22 +160,38 @@ internal sealed class ResidentApp : IDisposable
                 break;
             case "--capture":
                 var kind = args.Length > 1 ? args[1] : "region";
-                CaptureCommand? cmd = kind switch
-                {
-                    "region" => CaptureCommand.Region,
-                    "window" => CaptureCommand.Window,
-                    "screen" => CaptureCommand.Screen,
-                    "all" => CaptureCommand.AllScreens,
-                    "timer" => CaptureCommand.Timer,
-                    "last" => CaptureCommand.RepeatRegion,
-                    "ocr" => CaptureCommand.Ocr,
-                    _ => null,
-                };
-                if (cmd is { } c) StartCapture(c, PerfTimer.Start());
+                if (ParseCapture(kind) is { } c) StartCapture(c, PerfTimer.Start());
                 else Log.Warn($"Tipo de captura desconocido: {kind}");
                 break;
         }
     }
+
+    /// <summary>Al cerrar la ventana principal se sigue en la bandeja, avisando la primera vez, o se sale (QOL-21).</summary>
+    private void OnMainWindowClosed()
+    {
+        var settings = _settings.Current;
+        if (!settings.KeepInTray)
+        {
+            // Salir cerraría también las imágenes fijadas o una captura a medias.
+            if (PinWindow.Count == 0 && !_capture.IsBusy) MessageLoop.Quit();
+            return;
+        }
+        if (settings.TrayNoticeShown) return;
+        _settings.Update(s => s.TrayNoticeShown = true);
+        ActionToast.Show(Strings.TrayNoticeTitle, Strings.TrayNoticeText, null, [new(Strings.Settings, OpenSettingsWindow)], lifetimeMs: 10_000);
+    }
+
+    private static CaptureCommand? ParseCapture(string kind) => kind switch
+    {
+        "region" => CaptureCommand.Region,
+        "window" => CaptureCommand.Window,
+        "screen" => CaptureCommand.Screen,
+        "all" => CaptureCommand.AllScreens,
+        "timer" => CaptureCommand.Timer,
+        "last" => CaptureCommand.RepeatRegion,
+        "ocr" => CaptureCommand.Ocr,
+        _ => null,
+    };
 
     // ---------------------------------------------------------------- Atajos
 
@@ -244,9 +271,10 @@ internal sealed class ResidentApp : IDisposable
         }
     }
 
-    private void StartCapture(CaptureCommand command, PerfTimer trigger)
+    /// <param name="caller">Editor minimizado que pide la captura (QOL-19), o 0.</param>
+    private void StartCapture(CaptureCommand command, PerfTimer trigger, nint caller = 0)
     {
-        _capture.Start(command, trigger);
+        _capture.Start(command, trigger, caller);
         ScheduleTrim();
     }
 
@@ -290,6 +318,8 @@ internal sealed class ResidentApp : IDisposable
         bool busy = _capture.IsBusy;
         return
         [
+            new(Strings.OpenApp, OpenMainWindow),
+            TrayMenuItem.Separator,
             new(WithKey(Strings.CaptureRegion, HotkeyAction.CaptureRegion), () => StartCapture(CaptureCommand.Region, PerfTimer.Start()), !busy),
             new(WithKey(Strings.CaptureWindow, HotkeyAction.CaptureWindow), () => StartCapture(CaptureCommand.Window, PerfTimer.Start()), !busy),
             new(WithKey(Strings.CaptureScreen, HotkeyAction.CaptureScreen), () => StartCapture(CaptureCommand.Screen, PerfTimer.Start()), !busy),
@@ -327,6 +357,8 @@ internal sealed class ResidentApp : IDisposable
         var keys = _settings.Current.Hotkeys.GetValueOrDefault(action);
         return keys is { Count: > 0 } && Hotkey.TryParse(keys[0], out var hk) ? $"{text}\t{hk.ToDisplayString()}" : text;
     }
+
+    private static void OpenMainWindow() => UiProcess.Start(UiProcess.Main);
 
     private static void OpenSettingsWindow() => UiProcess.Start(UiProcess.Settings);
 

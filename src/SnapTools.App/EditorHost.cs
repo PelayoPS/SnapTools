@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Document;
@@ -9,7 +10,6 @@ using SnapTools.Effects;
 using SnapTools.Interop;
 using SnapTools.Services.Clipboard;
 using SnapTools.Services.Export;
-using SnapTools.Services.Ipc;
 using SnapTools.Services.Ocr;
 using SnapTools.Services.Settings;
 using SnapTools.Services.Storage;
@@ -127,7 +127,13 @@ internal sealed class EditorHost : IEditorHost, IDisposable
         var path = TempFiles.NewPinPath();
         RawImageFile.Write(path, image);
         // El residente mantiene las imágenes fijadas: sobreviven al cierre del editor.
-        if (!SingleInstance.SendToPrimary(["--pin", path])) UiProcess.Start("--pin", path);
+        UiProcess.SendToResident(UiProcess.Pin, path);
+    }
+
+    public void NewCapture(nint owner)
+    {
+        WindowActivation.MinimizeNow(owner); // si no, el editor taparía lo que se quiere capturar
+        UiProcess.SendToResident(UiProcess.NewCapture, owner.ToString(CultureInfo.InvariantCulture));
     }
 
     public async Task<string> ExtractTextAsync(PixelBuffer image)

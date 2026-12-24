@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Windows.Automation;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Shouldly;
@@ -23,6 +24,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
 
     /// <summary>T5.2: a todo lo que se llega con el teclado hay que poder ponerle nombre un lector de pantalla.</summary>
     [Theory]
+    [InlineData("--main", 5)]
     [InlineData("--welcome", 4)]
     [InlineData("--settings", 30)]
     [InlineData("--history", 2)]
@@ -78,12 +80,132 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         app.ShouldHaveNoErrors();
     });
 
+    /// <summary>QOL-19: el editor se quita de en medio para capturar y vuelve si se cancela.</summary>
+    [Fact]
+    public void New_capture_from_the_editor_can_be_cancelled() => app.Run(() =>
+    {
+        const int Escape = 0x1B;
+        var (process, window) = app.Open($"--open \"{SampleImage()}\"");
+        nint editor = window.Current.NativeWindowHandle;
+
+        // La primera vez no hay residente y lo arranca el editor; la segunda ya está en marcha.
+        for (int i = 0; i < 2; i++)
+        {
+            Native.PressKey(editor, 'N', ctrl: true);
+            var overlay = PublishedApp.WaitForOverlay();
+            Native.IsIconic(editor).ShouldBeTrue("si no, taparía lo que se quiere capturar");
+            Native.PostKey(overlay, Escape);
+            PublishedApp.WaitUntil("que vuelva el editor", () => !Native.IsIconic(editor));
+            Native.FindWindowW("SnapTools.Overlay", null).ShouldBe(0);
+        }
+
+        app.Close(process, window);
+        app.ShouldHaveNoErrors();
+    });
+
+    /// <summary>QOL-20: al abrir la app sale su ventana, una sola; se aparta para capturar y vuelve si se cancela.</summary>
+    [Fact]
+    public void Opening_the_app_shows_its_main_window() => app.Run(() =>
+    {
+        const int Escape = 0x1B;
+        const string WindowClass = "WinUIDesktopWin32WindowClass";
+        app.WriteSettings("""{ "language": "en", "welcomeShown": true }""");
+        app.Launch("");
+        nint main = 0;
+        PublishedApp.WaitUntil("la ventana principal", () => (main = Native.FindWindowW(WindowClass, "SnapTools")) != 0);
+
+        var second = app.Launch("");
+        second.WaitForExit(10000).ShouldBeTrue("solo avisa al que ya está en marcha");
+        second.ExitCode.ShouldBe(0);
+
+        NewCapture(main);
+        var overlay = PublishedApp.WaitForOverlay();
+        Native.IsIconic(main).ShouldBeTrue("si no, saldría en la captura");
+        Native.PostKey(overlay, Escape);
+        PublishedApp.WaitUntil("que vuelva la ventana", () => !Native.IsIconic(main));
+
+        NewCapture(main);
+        Native.PostKey(PublishedApp.WaitForOverlay(), '3'); // el monitor completo
+        PublishedApp.WaitUntil("que el editor ocupe su lugar", () =>
+            Native.FindWindowW(WindowClass, "SnapTools") == 0 && Native.FindWindowW(WindowClass, null) != 0);
+        app.ShouldHaveNoErrors();
+    });
+
+    /// <summary>El tipo y el retardo elegidos en la ventana principal: monitor completo, sin pasar por el overlay.</summary>
+    [Fact]
+    public void Main_window_captures_what_was_chosen_after_the_delay() => app.Run(() =>
+    {
+        app.WriteSettings("""{ "language": "en", "welcomeShown": true, "mainCaptureKind": "Screen", "mainDelaySeconds": 1 }""");
+        app.LaunchResident();
+        var (process, window) = app.Open("--main");
+        NewCapture(window.Current.NativeWindowHandle);
+        PublishedApp.WaitUntil("la cuenta atrás", () => Native.FindWindowW("SnapTools.Countdown", null) != 0);
+        process.WaitForExit(20000).ShouldBeTrue("con la captura hecha, la ventana se cierra");
+        Native.FindWindowW("SnapTools.Overlay", null).ShouldBe(0);
+        Native.FindWindowW("SnapTools.Toast", null).ShouldBe(0); // la ha cerrado la app, no el usuario
+        PublishedApp.WaitUntil("el editor", () => Native.FindWindowW("WinUIDesktopWin32WindowClass", null) != 0);
+        app.ShouldHaveNoErrors();
+    });
+
+    /// <summary>QOL-21: cerrar la ventana deja la app en la bandeja y lo dice una vez, o la cierra si así se ha elegido.</summary>
+    [Fact]
+    public void Closing_the_main_window_keeps_the_app_in_the_tray_or_exits() => app.Run(() =>
+    {
+        app.WriteSettings("""{ "language": "en", "welcomeShown": true }""");
+        var resident = app.LaunchResident();
+        CloseMainWindow();
+        PublishedApp.WaitUntil("el aviso", () => Native.FindWindowW("SnapTools.Toast", null) != 0);
+        resident.HasExited.ShouldBeFalse();
+        app.Launch("--exit");
+        resident.WaitForExit(10000).ShouldBeTrue();
+
+        // Con el aviso ya visto no se repite.
+        resident = app.LaunchResident();
+        CloseMainWindow();
+        Thread.Sleep(700);
+        Native.FindWindowW("SnapTools.Toast", null).ShouldBe(0);
+        resident.HasExited.ShouldBeFalse();
+        app.Launch("--exit");
+        resident.WaitForExit(10000).ShouldBeTrue();
+
+        app.WriteSettings("""{ "language": "en", "welcomeShown": true, "keepInTray": false }""");
+        resident = app.LaunchResident();
+        CloseMainWindow();
+        resident.WaitForExit(10000).ShouldBeTrue("con la opción quitada, cerrar la ventana cierra la app");
+
+        // Tras cancelar una captura, cerrarla minimizada (desde la barra de tareas) sigue siendo cosa del usuario.
+        resident = app.LaunchResident();
+        var (main, mainWindow) = app.Open("--main");
+        nint handle = mainWindow.Current.NativeWindowHandle;
+        NewCapture(handle);
+        Native.PostKey(PublishedApp.WaitForOverlay(), 0x1B);
+        PublishedApp.WaitUntil("que vuelva la ventana", () => !Native.IsIconic(handle));
+        Thread.Sleep(300);
+        var pattern = (WindowPattern)mainWindow.GetCurrentPattern(WindowPattern.Pattern);
+        pattern.SetWindowVisualState(WindowVisualState.Minimized);
+        PublishedApp.WaitUntil("que se minimice", () => Native.IsIconic(handle));
+        app.Close(main, mainWindow);
+        resident.WaitForExit(10000).ShouldBeTrue("también minimizada");
+        app.ShouldHaveNoErrors();
+
+        void CloseMainWindow()
+        {
+            var (process, window) = app.Open("--main");
+            app.Close(process, window);
+        }
+    });
+
+    private static void NewCapture(nint window)
+    {
+        var button = PublishedApp.WaitFor("el botón Nueva", () => PublishedApp.Named(AutomationElement.FromHandle(window), "New capture"));
+        ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+    }
+
     /// <summary>NFR-03 y NFR-07: menos de 40 MB en reposo y ninguna conexión de red.</summary>
     [Fact]
     public void Resident_is_light_offline_and_exits_on_command() => app.Run(() =>
     {
-        var resident = app.Launch("--autostart");
-        PublishedApp.WaitFor("el proceso residente", () => app.ReadLog().Contains("residente iniciado", StringComparison.Ordinal) ? app : null);
+        var resident = app.LaunchResident();
         Thread.Sleep(4000); // deja pasar las tareas de limpieza del arranque
 
         resident.Refresh();
