@@ -28,6 +28,11 @@
     <StackTraceSupport>true</StackTraceSupport>
   </PropertyGroup>
 
+  <!-- "usuario/repositorio" de GitHub en el que buscar versiones nuevas (ADR-023). Vacío: no se busca. -->
+  <ItemGroup Condition="'$(UpdateRepository)' != ''">
+    <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(Spike)' != 'true'">
     <Compile Remove="Spike\**" />
   </ItemGroup>

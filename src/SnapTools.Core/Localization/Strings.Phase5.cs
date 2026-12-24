@@ -66,8 +66,19 @@ public static partial class Strings
         "Las capturas se guardan solo en este equipo y tal como se hicieron (antes de censurar nada).");
     public static string SectionAbout => T("About", "Acerca de");
     public static string LicenseName => T("MIT license", "Licencia MIT");
-    public static string PrivacySummary => T("SnapTools does not connect to the Internet or collect any data.",
-        "SnapTools no se conecta a Internet ni recoge ningún dato.");
+    public static string PrivacySummary => T("SnapTools does not collect any data. It only goes online to look for new versions on GitHub, if you let it.",
+        "SnapTools no recoge ningún dato. Solo se conecta a Internet para buscar versiones nuevas en GitHub, si se lo permites.");
+
+    // Versiones nuevas (QOL-17)
+    public static string CheckForUpdates => T("Look for new versions once a week", "Buscar versiones nuevas una vez por semana");
+    public static string UpdateSearch => T("Look for updates now", "Buscar ahora");
+    public static string UpdateSearching => T("Looking…", "Buscando…");
+    public static string UpdateNone => T("You have the latest version.", "Tienes la última versión.");
+    public static string UpdateFailed => T("Could not check. Try again later.", "No se pudo comprobar. Prueba más tarde.");
+    public static string UpdateTitle(string version) => T($"SnapTools {version} is available", $"Ya está disponible SnapTools {version}");
+    public static string UpdateText => T("See what is new and download it.", "Mira qué cambia y descárgala.");
+    public static string UpdateView => T("View version", "Ver versión");
+    public static string UpdateMenu(string version) => T($"New version: {version}", $"Versión nueva: {version}");
     public static string UserData(string path) => T($"Your settings are in {path}", $"Tu configuración está en {path}");
     public static string PortableData(string path) => T($"Portable mode: everything is stored in {path}", $"Modo portable: todo se guarda en {path}");
     public static string OpenDataFolder => T("Open data folder", "Abrir carpeta de datos");

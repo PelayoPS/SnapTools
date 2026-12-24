@@ -8,13 +8,15 @@ Primera versión de prueba, con todo lo previsto para la 1.0. Falta probarla en 
 
 ### Añadido
 
-- **Ventana principal** al abrir SnapTools: nueva captura, qué capturar, retardo, extraer texto, historial y
-  configuración. Se aparta para no salir en la imagen. Al cerrarla, SnapTools sigue en la bandeja y te
+- **Ventana principal** al abrir SnapTools: nueva captura, qué capturar, espera antes de capturar, extraer texto,
+  historial y configuración. Se aparta para no salir en la imagen. Al cerrarla, SnapTools sigue en la bandeja y te
   avisa la primera vez; en la configuración puedes elegir que se cierre del todo.
 - **Barra de modos** al empezar una captura: región, ventana, este monitor, todos los monitores, temporizador y
   cancelar, con el ratón o con las teclas `1` a `5`. Se puede quitar en la configuración.
 - **Nueva captura** desde el editor, con un botón o con `Ctrl+N`. El editor se minimiza para no salir en la imagen y
   vuelve si cancelas.
+- **Aviso de versiones nuevas**: SnapTools mira una vez por semana si hay una en GitHub y abre su página si quieres. No
+  envía ningún dato y se puede desactivar.
 - **Bienvenida** en el primer arranque, con los atajos que tienes configurados y el aviso de que el historial
   guarda las capturas en el equipo.
 - **Iniciar con Windows**, también en la versión portable y sin permisos de administrador.
@@ -33,12 +35,14 @@ Primera versión de prueba, con todo lo previsto para la 1.0. Falta probarla en 
 ### Cambiado
 
 - Abrir SnapTools muestra la ventana principal, también si ya está en marcha. Antes solo quedaba en la bandeja.
+- El ZIP portable lleva todo dentro de una carpeta e incluye las licencias completas de sus componentes.
 - El rótulo de ayuda de la captura mide lo que ocupa su texto.
 - La app publicada usa los estilos actuales de Windows 11.
 - La sombra de las ventanas capturadas se calcula sin bloquear la bandeja ni los atajos.
 
 ### Corregido
 
+- Los avisos de terceros decían que Windows App SDK tiene licencia MIT; se reparte con las condiciones de Microsoft.
 - El editor no llegaba a abrirse en pantallas pequeñas o muy ampliadas, como una de 1920 × 1080 al 150 %.
 - La lupa dejaba un rastro de rayas azules al mover el ratón con una ventana o una región seleccionada.
 - El borde azul de la ventana resaltada dejaba restos entre dos monitores con distinta escala, y al 100 % con un tema

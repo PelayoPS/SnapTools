@@ -29,7 +29,7 @@
     <Application Id="App" Executable="SnapTools.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="SnapTools"
-        Description="Private, offline screenshots: capture, annotate, redact and share"
+        Description="Private screenshots: capture, annotate, redact and share"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png" />

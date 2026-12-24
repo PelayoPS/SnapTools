@@ -201,6 +201,57 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
     }
 
+    /// <summary>QOL-17: avisa una vez de la versión nueva, se puede desactivar y el residente nunca se conecta.</summary>
+    [Fact]
+    public void New_versions_are_announced_once_unless_disabled() => app.Run(() =>
+    {
+        using var feed = new ReleaseServer("""[{ "tag_name": "v98.0.0", "draft": false }, { "tag_name": "v99.0.0-alpha.1", "draft": false }, { "tag_name": "v99.9.9", "draft": true }]""");
+        app.WriteSettings("""{ "language": "en", "welcomeShown": true, "checkForUpdates": false }""");
+        var resident = app.LaunchResident();
+        Thread.Sleep(2500);
+        feed.Requests.ShouldBeEmpty("está desactivado");
+        Exit(resident);
+
+        app.WriteSettings("""{ "language": "en", "welcomeShown": true }""");
+        resident = app.LaunchResident();
+        PublishedApp.WaitUntil("el aviso", () => Native.FindWindowW("SnapTools.Toast", null) != 0);
+        Native.FindWindowW("SnapTools.Toast", "SnapTools 99.0.0-alpha.1 is available").ShouldNotBe(0);
+        Native.CountSockets(resident.Id).ShouldBe(0);
+        feed.Requests.ShouldBe(["SnapTools"], "una consulta, sin más identificación que el nombre de la app");
+        Exit(resident);
+
+        // Ya se ha consultado esta semana.
+        resident = app.LaunchResident();
+        Thread.Sleep(2500);
+        feed.Requests.Count.ShouldBe(1);
+        Native.FindWindowW("SnapTools.Toast", null).ShouldBe(0);
+        Exit(resident);
+        app.ShouldHaveNoErrors();
+
+        void Exit(System.Diagnostics.Process process)
+        {
+            app.Launch("--exit");
+            process.WaitForExit(10000).ShouldBeTrue();
+        }
+    });
+
+    [Theory]
+    [InlineData("""[{ "tag_name": "v99.0.0", "draft": false }]""", "SnapTools 99.0.0 is available")]
+    [InlineData("""[{ "tag_name": "v0.1.0", "draft": false }]""", "You have the latest version.")]
+    [InlineData("""{ "message": "Not Found" }""", "Could not check. Try again later.")]
+    public void Settings_look_for_new_versions_on_demand(string response, string expected) => app.Run(() =>
+    {
+        using var feed = new ReleaseServer(response);
+        app.WriteSettings("""{ "language": "en", "welcomeShown": true, "checkForUpdates": false }""");
+        var (process, window) = app.Open("--settings");
+        var search = PublishedApp.WaitFor("el botón", () => PublishedApp.Named(window, "Look for updates now"));
+        ((InvokePattern)search.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        PublishedApp.WaitFor(expected, () => PublishedApp.Named(window, expected));
+        Native.CountSockets(process.Id).ShouldBe(0);
+        app.Close(process, window);
+        app.ShouldHaveNoErrors();
+    });
+
     /// <summary>NFR-03 y NFR-07: menos de 40 MB en reposo y ninguna conexión de red.</summary>
     [Fact]
     public void Resident_is_light_offline_and_exits_on_command() => app.Run(() =>

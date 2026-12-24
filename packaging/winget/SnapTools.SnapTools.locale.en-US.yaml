@@ -7,11 +7,11 @@ PackageName: SnapTools
 PackageUrl: {{Repository}}
 License: MIT
 LicenseUrl: {{Repository}}/blob/main/LICENSE
-ShortDescription: Private, offline screenshots. Capture, annotate, redact and share.
+ShortDescription: Private screenshots. Capture, annotate, redact and share.
 Description: |-
   Native screenshot tool for Windows that lives in the notification area.
   Capture a region, a window or the whole screen, annotate it, blur or pixelate anything private and copy or save the result.
-  It works offline, collects no data and is fully usable from the keyboard.
+  It works without a connection, collects no data and is fully usable from the keyboard.
 Moniker: snaptools
 Tags:
 - annotate

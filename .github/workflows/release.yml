@@ -18,7 +18,7 @@ jobs:
     # Los secretos de la firma viven en este entorno, que conviene proteger con aprobación manual:
     #   SIGNING_PFX           certificado .pfx en Base64
     #   SIGNING_PFX_PASSWORD  su contraseña
-    # Sin ellos todo sale sin firmar: el ZIP funciona, pero Windows no instala un MSIX sin firma.
+    # Sin ellos solo sale el ZIP, sin firmar: Windows no instala un MSIX sin firma.
     environment: release
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +47,7 @@ jobs:
           SIGNING_PFX: ${{ secrets.SIGNING_PFX }}
           SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
         run: |
-          $signing = @{}
+          $signing = @{ SkipMsix = $true } # sin firma, Windows no deja instalar el MSIX: solo se reparte el ZIP
           if ($env:SIGNING_PFX) {
             $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
             [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_PFX))

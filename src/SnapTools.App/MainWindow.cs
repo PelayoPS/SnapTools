@@ -232,10 +232,10 @@ public sealed class MainWindow : Window
         if (delay > 0) clock.Children.Add(new TextBlock { Text = $"{delay} s" });
         clock.Children.Add(Icon("\uE70D", 10));
         _delayButton.Content = clock;
-        Describe(_delayButton, $"{Strings.Delay}: {Strings.DelayName(delay)}");
+        Describe(_delayButton, Strings.DelayTip(delay));
 
         _hint.Text = Shortcut(settings) is { } keys ? Strings.MainHint(keys) : Strings.MainHintNoShortcut;
-        _summary.Text = $"{kindName} · {Strings.DelayName(delay)}";
+        _summary.Text = delay == 0 ? kindName : $"{kindName} · {Strings.DelaySummary(delay)}";
         ApplyTheme(this, (FrameworkElement)Content, settings.Theme);
     }
 

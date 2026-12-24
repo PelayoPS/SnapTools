@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using SnapTools.App.Updates;
 
 namespace SnapTools.App;
 
@@ -12,6 +13,7 @@ namespace SnapTools.App;
 /// <item><c>--settings</c>: proceso de UI con la ventana de configuración (una sola instancia).</item>
 /// <item><c>--history</c>: proceso de UI con el historial (una sola instancia).</item>
 /// <item><c>--main</c>: proceso de UI con la ventana principal, la que se ve al abrir la app (una sola instancia).</item>
+/// <item><c>--check-updates</c>: consulta en GitHub si hay una versión nueva, la escribe y termina.</item>
 /// <item><c>--welcome</c>: proceso de UI con la bienvenida del primer arranque.</item>
 /// <item><c>--open RUTA</c> o una ruta suelta ("Abrir con"): proceso de UI con el editor y esa imagen o proyecto.</item>
 /// </list>
@@ -36,6 +38,7 @@ public static class Program
 #if SPIKE
         uiProcess |= args is ["--spike", ..];
 #endif
+        if (args is [UpdateCheck.Command]) return UpdateCheck.Run();
         if (!uiProcess) return Resident.ResidentApp.Run(args);
 
         WinRT.ComWrappersSupport.InitializeComWrappers();

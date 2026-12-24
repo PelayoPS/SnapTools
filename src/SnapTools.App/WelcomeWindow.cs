@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using SnapTools.App.Updates;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Input;
 using SnapTools.Core.Localization;
@@ -38,6 +39,7 @@ public sealed class WelcomeWindow : Window
         options.Margin = new Thickness(0, 8, 0, 0);
         page.Children.Add(options);
         page.Children.Add(StartupOption.Create());
+        if (UpdateCheck.IsAvailable) page.Children.Add(Check(Strings.CheckForUpdates, settings.CheckForUpdates, v => Save(service, x => x.CheckForUpdates = v)));
         page.Children.Add(Check(Strings.HistoryEnabled, settings.HistoryEnabled, v => Save(service, x => x.HistoryEnabled = v)));
         page.Children.Add(new TextBlock
         {

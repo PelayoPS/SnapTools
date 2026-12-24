@@ -1,7 +1,7 @@
 # SnapTools
 
 App nativa de Windows para capturar, anotar, censurar y guardar capturas de pantalla.
-Ligera, rápida, sin conexión y siempre a mano en la bandeja del sistema. En español y en inglés.
+Ligera, rápida, privada y siempre a mano en la bandeja del sistema. En español y en inglés.
 
 ![Editor de SnapTools con una flecha, un rectángulo, dos contadores y una zona censurada](docs/img/editor.png)
 
@@ -23,7 +23,7 @@ Ligera, rápida, sin conexión y siempre a mano en la bandeja del sistema. En es
 
 Al abrirla, una ventana pequeña elige qué capturar y con cuántos segundos de espera:
 
-![Ventana principal, con los botones de nueva captura, tipo, retardo y texto](docs/img/principal.png)
+![Ventana principal, con los botones de nueva captura, tipo, espera y texto](docs/img/principal.png)
 
 Al empezar una captura, la barra de arriba elige el modo:
 
@@ -37,14 +37,19 @@ En reposo ocupa unos 6 MB de memoria: el editor es un proceso aparte que solo ex
 
 ## Privacidad
 
-SnapTools no se conecta a internet ni recoge datos. Qué guarda en tu equipo, dónde y cómo borrarlo:
+SnapTools no recoge datos y solo se conecta a internet para buscar versiones nuevas en GitHub, algo que se puede
+desactivar. Qué guarda en tu equipo, dónde y cómo borrarlo:
 [aviso de privacidad](docs/privacy.md).
 
 ## Instalar
 
 Aún no hay descargas. Mientras tanto se puede [compilar](#desarrollo): `packaging/build.ps1` deja en `artifacts` un
-ZIP portable listo para usar. Es para Windows 11 y Windows 10 desde la versión 2004, de 64 bits (en Windows 10 aún
+ZIP portable listo para usar: extráelo y abre `SnapTools.exe` dentro de la carpeta `SnapTools`. Es para Windows 11 y Windows 10 desde la versión 2004, de 64 bits (en Windows 10 aún
 no se ha probado).
+
+El programa no está firmado, así que Windows puede avisar de que «protegió su PC» la primera vez. Comprueba que lo
+has bajado de la página oficial y que su SHA-256 es el de `SHA256SUMS.txt`; después, *Más información → Ejecutar de
+todas formas*. Si tienes activado el *Control inteligente de aplicaciones*, Windows puede bloquearlo sin dar esa opción.
 
 La versión portable guarda todo en su propia carpeta. Si borras `portable.flag`, usa tu perfil de Windows.
 

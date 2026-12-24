@@ -13,7 +13,8 @@
 .PARAMETER TimestampUrl
   Servidor de sellado de tiempo: sin sello, la firma deja de valer cuando caduca el certificado.
 .PARAMETER DownloadUrl
-  Dirección desde la que se descargará el MSIX. Con ella y un certificado se generan los manifiestos de winget.
+  Dirección de GitHub desde la que se descargará. La app busca ahí sus versiones nuevas; con un certificado se
+  generan también los manifiestos de winget.
 .EXAMPLE
   pwsh packaging/build.ps1
 #>
@@ -62,14 +63,40 @@ Remove-Item (Join-Path $Output 'SnapTools-*'), (Join-Path $Output 'SHA256SUMS.tx
 $results = [System.Collections.Generic.List[string]]::new()
 
 # ---------------------------------------------------------------- ZIP portable
-dotnet publish $project -c Release -r win-x64 -o $publish -v q --nologo
+# Con la dirección de descarga se sabe el repositorio en el que la app busca versiones nuevas (ADR-023).
+$updates = $DownloadUrl -match '^https://github\.com/([\w.-]+/[\w.-]+)/releases/' ? @("-p:UpdateRepository=$($Matches[1])") : @()
+dotnet publish $project -c Release -r win-x64 -o $publish @updates -v q --nologo
 $exe = Join-Path $publish 'SnapTools.exe'
 if ((Get-Size $exe) -gt $MaxExeMB) { throw "SnapTools.exe ocupa $(Get-Size $exe) MB (máximo: $MaxExeMB)" }
 Remove-Item (Join-Path $publish '*.pdb')
 Set-Signature $exe
+
+# Textos legales, sacados de los mismos paquetes que se han usado: así no se quedan atrás al actualizarlos.
+$licenses = New-Item (Join-Path $publish 'licenses') -ItemType Directory -Force
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $publish 'LICENSE.txt')
+Copy-Item (Join-Path $root 'third_party/licenses/*') $licenses
+$assets = Get-Content (Join-Path $root 'src/SnapTools.App/obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
+$bundled = '^(Microsoft\.WindowsAppSDK\.|Microsoft\.Web\.WebView2/|runtime\.win-x64\.Microsoft\.DotNet\.ILCompiler/)'
+foreach ($library in $assets.libraries.Keys -match $bundled) {
+    $folder = Join-Path @($assets.packageFolders.Keys)[0] $assets.libraries[$library].path
+    foreach ($file in Get-ChildItem $folder -File | Where-Object Name -Match '^(license|notice|third-party-notices)\.') {
+        Copy-Item $file (Join-Path $licenses "$(($library -split '/')[0])-$($file.Name)")
+    }
+}
+foreach ($required in 'Microsoft.WindowsAppSDK.WinUI-license.txt', 'Microsoft.Web.WebView2-LICENSE.txt',
+    'runtime.win-x64.Microsoft.DotNet.ILCompiler-THIRD-PARTY-NOTICES.TXT', 'Win2D-LICENSE.txt', 'dotnet-LICENSE.txt', 'libwebp-COPYING.txt') {
+    if (-not (Test-Path (Join-Path $licenses $required))) { throw "Falta la licencia $required" }
+}
+
 New-Item (Join-Path $publish 'portable.flag') -ItemType File | Out-Null
 $zip = Join-Path $Output "SnapTools-$version-portable-win-x64.zip"
-[System.IO.Compression.ZipFile]::CreateFromDirectory($publish, $zip, [System.IO.Compression.CompressionLevel]::SmallestSize, $false)
+# Todo dentro de una carpeta, para que al extraerlo no queden decenas de archivos sueltos.
+$archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
+foreach ($file in Get-ChildItem $publish -File -Recurse) {
+    $entry = 'SnapTools/' + [System.IO.Path]::GetRelativePath($publish, $file.FullName).Replace('\', '/')
+    [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entry, 'SmallestSize')
+}
+$archive.Dispose()
 $results.Add($zip)
 
 # ---------------------------------------------------------------- MSIX
@@ -79,7 +106,7 @@ if (-not $SkipMsix) {
         $subject = [System.Security.Cryptography.X509Certificates.X509CertificateLoader]::LoadPkcs12FromFile($Certificate, $CertificatePassword).Subject
         $publisher = @("-p:MsixPublisher=$($subject.Replace(',', '%2c').Replace(';', '%3b'))")
     }
-    dotnet build $project -c Release -r win-x64 -p:Msix=true "-p:AppxPackageDir=$msixDir\" @publisher -v q --nologo
+    dotnet build $project -c Release -r win-x64 -p:Msix=true "-p:AppxPackageDir=$msixDir\" @publisher @updates -v q --nologo
     $msix = Join-Path $Output "SnapTools-$version-win-x64.msix"
     Move-Item (Get-ChildItem $msixDir -Recurse -Filter *.msix).FullName $msix
     Remove-Item $msixDir -Recurse -Force

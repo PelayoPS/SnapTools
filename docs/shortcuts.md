@@ -16,7 +16,7 @@ Los atajos globales se cambian en **Configuración → Atajos**. El resto son fi
 
 Un clic en el icono de la bandeja también captura una región. Con el botón derecho se abre el menú completo.
 
-Al abrir SnapTools sale su ventana principal, donde se elige qué capturar y con qué retardo. `Ctrl+N` empieza la
+Al abrir SnapTools sale su ventana principal, donde se elige qué capturar y cuánto esperar antes. `Ctrl+N` empieza la
 captura. Si la cierras, SnapTools sigue en la bandeja para que funcionen los atajos. Para que se cierre del todo,
 quita **Configuración → General → Al cerrar la ventana, seguir en la bandeja**.
 

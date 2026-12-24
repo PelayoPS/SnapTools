@@ -7,7 +7,7 @@ PackageName: SnapTools
 PackageUrl: {{Repository}}
 License: MIT
 LicenseUrl: {{Repository}}/blob/main/LICENSE
-ShortDescription: Capturas de pantalla privadas y sin conexión. Captura, anota, censura y comparte.
+ShortDescription: Capturas de pantalla privadas. Captura, anota, censura y comparte.
 Description: |-
   Herramienta de capturas nativa para Windows que vive en el área de notificación.
   Captura una región, una ventana o toda la pantalla, anótala, desenfoca o pixela lo privado y copia o guarda el resultado.

@@ -1,4 +1,5 @@
 using System.Globalization;
+using SnapTools.App.Updates;
 using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Imaging;
@@ -32,6 +33,7 @@ internal sealed class ResidentApp : IDisposable
     private readonly TrayIcon _tray;
     private readonly EditorLauncher _editor;
     private readonly CaptureController _capture;
+    private readonly UpdateScheduler _updates;
     private readonly Dictionary<int, HotkeyAction> _hotkeyIds = [];
     private PerfTimer _idleTrim;
     private List<string> _unclosedEdits = [];
@@ -78,6 +80,8 @@ internal sealed class ResidentApp : IDisposable
         _editor = new EditorLauncher();
         _capture = new CaptureController(_settings, _clipboard, _tray, _editor);
 
+        _updates = new UpdateScheduler(_settings, _dispatcher.Post);
+
         _hotkeys = new HotkeyService();
         _hotkeys.HotkeyPressed += OnHotkey;
         // Primer arranque: la bienvenida ya explica los atajos, Impr Pant y el historial local.
@@ -102,6 +106,7 @@ internal sealed class ResidentApp : IDisposable
             Housekeeping();
             _dispatcher.Post(OfferRecovery);
         }, TaskScheduler.Default);
+        _updates.Start();
     }
 
     /// <summary>Limpieza de temporales y entrada de inicio con Windows; se ejecuta en segundo plano.</summary>
@@ -319,6 +324,7 @@ internal sealed class ResidentApp : IDisposable
         return
         [
             new(Strings.OpenApp, OpenMainWindow),
+            .. _updates.Available is { } update ? [new TrayMenuItem(Strings.UpdateMenu(update), () => UpdateCheck.OpenReleasePage(update))] : Array.Empty<TrayMenuItem>(),
             TrayMenuItem.Separator,
             new(WithKey(Strings.CaptureRegion, HotkeyAction.CaptureRegion), () => StartCapture(CaptureCommand.Region, PerfTimer.Start()), !busy),
             new(WithKey(Strings.CaptureWindow, HotkeyAction.CaptureWindow), () => StartCapture(CaptureCommand.Window, PerfTimer.Start()), !busy),
@@ -489,6 +495,7 @@ internal sealed class ResidentApp : IDisposable
 
     public void Dispose()
     {
+        _updates.Dispose();
         _capture.Dispose();
         _editor.Dispose();
         _hotkeys.Dispose();

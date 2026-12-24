@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using SnapTools.App.Updates;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Document;
 using SnapTools.Core.Imaging;
@@ -157,12 +158,50 @@ public sealed class SettingsWindow : Window
         // ---------------------------------------------------------------- Acerca de
         Section(Strings.SectionAbout);
         _page.Children.Add(new TextBlock { Text = $"SnapTools {AppInfo.Version} · {Strings.LicenseName}" });
+        if (UpdateCheck.IsAvailable) AddUpdates();
         _page.Children.Add(Hint(Strings.PrivacySummary));
         _page.Children.Add(Hint(AppPaths.IsPortable ? Strings.PortableData(AppPaths.DataDirectory) : Strings.UserData(AppPaths.DataDirectory)));
         _page.Children.Add(Horizontal(8,
             TextButton(Strings.OpenDataFolder, () => OpenFolder(AppPaths.DataDirectory)),
             TextButton(Strings.OpenLogFolder, () => OpenFolder(AppPaths.LogDirectory)),
             TextButton(Strings.ShowWelcome, () => UiProcess.Start(UiProcess.Welcome))));
+    }
+
+    /// <summary>Búsqueda semanal de versiones nuevas y botón para buscar ahora (QOL-17).</summary>
+    private void AddUpdates()
+    {
+        AddCheck(Strings.CheckForUpdates, Settings.CheckForUpdates, (x, v) => x.CheckForUpdates = v);
+        var result = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        string? found = UpdateCheck.IsNewer(Settings.AvailableUpdate) ? Settings.AvailableUpdate : null;
+        var view = TextButton(Strings.UpdateView, () => { if (found is not null) UpdateCheck.OpenReleasePage(found); });
+        Button search = null!;
+        search = TextButton(Strings.UpdateSearch, async () =>
+        {
+            search.IsEnabled = false;
+            result.Text = Strings.UpdateSearching;
+            var version = await UpdateCheck.FindAsync();
+            search.IsEnabled = true;
+            if (version is not null)
+            {
+                Update(x =>
+                {
+                    x.LastUpdateCheck = DateTime.UtcNow;
+                    x.AvailableUpdate = version.Length > 0 ? version : null;
+                });
+            }
+            found = version is { Length: > 0 } ? version : null;
+            Show(version switch { null => Strings.UpdateFailed, "" => Strings.UpdateNone, _ => Strings.UpdateTitle(version) });
+            Announce(search, result.Text);
+        });
+
+        void Show(string text)
+        {
+            result.Text = text;
+            view.Visibility = found is null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        Show(found is null ? "" : Strings.UpdateTitle(found));
+        _page.Children.Add(Horizontal(8, search, view, result));
     }
 
     private static void OpenFolder(string path)

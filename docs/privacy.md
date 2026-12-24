@@ -1,8 +1,21 @@
 # Privacidad
 
-**SnapTools no se conecta a internet y no recoge ningún dato.** No hay cuentas, telemetría, anuncios ni
-búsqueda de actualizaciones. Todo lo que captura se queda en tu equipo. Lo comprueba una prueba automática en
-cada compilación: arranca la app publicada y verifica que no abre ninguna conexión de red.
+**SnapTools no recoge ningún dato.** No hay cuentas, telemetría ni anuncios. Todo lo que captura se queda en tu equipo.
+
+## Cuándo se conecta a internet
+
+Solo para una cosa: **buscar versiones nuevas**. Una vez por semana, y cuando pulsas *Buscar ahora*, pide a GitHub la
+lista pública de versiones de SnapTools.
+
+- **No envía nada tuyo ni de tus capturas.** GitHub recibe lo mismo que al visitar una página: tu dirección IP y el
+  nombre del programa, «SnapTools». Lo que hace con ello está en la
+  [política de privacidad de GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+- **No descarga ni instala nada por su cuenta.** Si hay una versión nueva, avisa y abre su página si se lo pides.
+- **Se puede desactivar** en la bienvenida o en *Configuración → Acerca de*. La primera consulta espera cinco minutos.
+- Si lo compilas tú, no busca versiones salvo que indiques un repositorio.
+
+Lo comprueban pruebas automáticas en cada compilación: la app publicada no abre conexiones, y con la búsqueda
+desactivada no se hace ninguna consulta.
 
 ## Qué guarda en tu equipo
 
