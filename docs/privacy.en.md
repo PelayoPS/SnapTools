@@ -2,7 +2,7 @@
 
 [Español](privacy.md) · **English**
 
-Last updated: December 24, 2026.
+Last updated: December 25, 2026.
 
 **SnapTools does not collect any data.** There are no accounts, telemetry or ads. What it captures stays on your computer
 unless you share it.
@@ -60,9 +60,9 @@ In the Windows Registry it only writes the *Start with Windows* entry, and only 
 ## Worth knowing before you share
 
 - **Redaction cannot be undone** in the images you copy, save or drag: the original pixels are not in the file.
-- **The history and `.snapt` projects keep the original image, without redaction**, so that you can go on editing it. When
-  you save a project with redacted areas, SnapTools warns you and offers to save it with the redaction already applied.
-  Do not share a `.snapt` file if you did not choose that option.
+- **The history and `.snapt` projects keep the original image, neither redacted nor cropped**, so that you can go on
+  editing it. When you save a project that is cropped or has redacted areas, SnapTools warns you and offers to save it
+  without what you removed. Do not share a `.snapt` file if you did not choose that option.
 - **The clipboard belongs to Windows.** If you have turned on clipboard history or its sync across devices, the images
   and texts you copy go through there too. You can turn that off in *Windows Settings → System → Clipboard*.
 - Saved images carry no metadata: no author, computer or program.

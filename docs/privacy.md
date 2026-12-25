@@ -2,7 +2,7 @@
 
 **Español** · [English](privacy.en.md)
 
-Última actualización: 24 de diciembre de 2026.
+Última actualización: 25 de diciembre de 2026.
 
 **SnapTools no recoge ningún dato.** No hay cuentas, telemetría ni anuncios. Lo que captura se queda en
 tu equipo si tú no lo compartes.
@@ -60,9 +60,9 @@ En el Registro de Windows solo escribe la entrada de *Iniciar con Windows*, y so
 
 - **La censura no se puede deshacer** en las imágenes que copias, guardas o arrastras: los píxeles originales no
   están en el archivo.
-- **El historial y los proyectos `.snapt` conservan la imagen original, sin censurar**, para que puedas seguir
-  editándola. Al guardar un proyecto con zonas censuradas, SnapTools avisa y ofrece guardarlo con la censura ya
-  aplicada. No compartas un `.snapt` si no elegiste esa opción.
+- **El historial y los proyectos `.snapt` conservan la imagen original, sin censurar ni recortar**, para que puedas
+  seguir editándola. Al guardar un proyecto recortado o con zonas censuradas, SnapTools avisa y ofrece guardarlo sin lo
+  que has quitado. No compartas un `.snapt` si no elegiste esa opción.
 - **El portapapeles es de Windows.** Si tienes activado el historial del portapapeles o su sincronización entre
   dispositivos, las imágenes y los textos que copies pasan también por ahí. Se desactiva en
   *Configuración de Windows → Sistema → Portapapeles*.

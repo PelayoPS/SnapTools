@@ -2,6 +2,38 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [versionado semántico](https://semver.org/lang/es/).
 
+## [1.0.0-alpha.2] - 2026-12-25
+
+### Añadido
+
+- Al cerrar el editor con cambios sin guardar ni copiar, pregunta si quieres guardarlos.
+- Al guardar un proyecto `.snapt` recortado se puede elegir entre conservar la imagen entera o guardar solo la zona
+  recortada, como ya pasaba con las censuras.
+
+### Seguridad
+
+- Cambiar el color o el grosor de varios objetos a la vez ya no cambia el tipo ni la intensidad de las censuras.
+- Una censura que se queda a medio dibujar ya no se ve en el lienzo como si estuviera puesta.
+- Borrar el historial borra todas sus imágenes. Si otro programa está usando una, sigue en la lista para volver a
+  intentarlo.
+
+### Corregido
+
+- Si falla el guardado o no se abre el editor, la captura está en el historial.
+- Dos guardados seguidos ya no se pisan ni chocan por usar el mismo nombre.
+- Avisa cuando no se puede copiar al portapapeles o guardar una imagen fijada.
+- El editor usa la carpeta y el formato que se cambien con él abierto y, al cerrarse, no deshace lo que hayan guardado
+  otras ventanas.
+- Las imágenes demasiado largas para la tarjeta gráfica y los proyectos dañados muestran un mensaje, en el idioma
+  elegido, en lugar de cerrar el editor.
+- Los proyectos conservan su borde y su sombra al abrirlos, y abrir el panel de borde y sombra no cambia lo que se
+  aplica a las capturas nuevas.
+- Al editar un texto, la barra muestra y cambia su estilo, y el fondo se ajusta a la letra nueva.
+- Un número escrito en la barra se aplica al objeto que se estaba editando, aunque se elija otro.
+- El recorte con proporción fija la mantiene junto a los bordes de la imagen.
+- El foco se ve en el editor igual que en la imagen exportada cuando hay censuras.
+- Las imágenes fijadas con sombra o esquinas redondeadas tienen el fondo blanco, no negro.
+
 ## [1.0.0-alpha.1] - 2026-12-24
 
 Primera versión de prueba, con todo lo previsto para la 1.0. Falta probarla en otros equipos y no está firmada.
