@@ -9,7 +9,7 @@ on:
     inputs:
       version:
         description: Versión que se ensaya, sin la "v"
-        default: 0.0.1-ensayo.1
+        default: 1.0.0-ensayo.1
         required: true
 
 permissions:
