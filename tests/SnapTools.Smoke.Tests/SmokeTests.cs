@@ -124,13 +124,14 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
 
     /// <summary>Lo que no se puede abrir explica por qué, en lugar de cerrarse sin más.</summary>
     [Theory]
-    [InlineData("larga.png", "the image is too large (8 × 20000 px).")]
-    [InlineData("roto.snapt", "the project file is damaged.")]
-    public void A_file_that_cannot_be_opened_says_why(string name, string reason) => app.Run(() =>
+    [InlineData(true, "the image is too large (20000000 × 1 px).")]
+    [InlineData(false, "the project file is damaged.")]
+    public void A_file_that_cannot_be_opened_says_why(bool tooLarge, string reason) => app.Run(() =>
     {
-        var path = Path.Combine(app.Folder, name);
-        if (ProjectFile.IsProject(path)) SaveProject(path, new StrokeObject(1, [], new StrokeStyle(ArgbColor.Red, 4), Highlighter: false)); // un trazo sin puntos
-        else SaveImage(path, 8, 20000); // más de lo que admite una tarjeta gráfica
+        // Demasiado grande para cualquier equipo: sin tarjeta gráfica, como en la CI, el límite es de millones de píxeles.
+        var path = tooLarge
+            ? SaveProject("enorme", new PixelBuffer(20_000_000, 1))
+            : SaveProject("roto", new PixelBuffer(300, 200), new StrokeObject(1, [], new StrokeStyle(ArgbColor.Red, 4), Highlighter: false)); // un trazo sin puntos
         app.WriteSettings("""{ "language": "en" }""");
 
         var process = app.Launch($"--open \"{path}\"");
@@ -358,16 +359,16 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
     private string SampleProject()
     {
         var red = ArgbColor.FromRgb(255, 0, 0);
-        return SaveProject(Path.Combine(app.Folder, "muestra" + ProjectFile.Extension),
-            new ShapeObject(1, ShapeKind.Rectangle, new RectF(100, 50, 100, 100), new StrokeStyle(red, 4), FillMode.Both, red));
-    }
-
-    private static string SaveProject(string path, Annotation annotation)
-    {
         var image = new PixelBuffer(300, 200);
         image.Data.AsSpan().Fill(255);
+        return SaveProject("muestra", image, new ShapeObject(1, ShapeKind.Rectangle, new RectF(100, 50, 100, 100), new StrokeStyle(red, 4), FillMode.Both, red));
+    }
+
+    private string SaveProject(string name, PixelBuffer image, params Annotation[] annotations)
+    {
+        var path = Path.Combine(app.Folder, name + ProjectFile.Extension);
         var document = new EditorDocument(image, new CaptureInfo(DateTime.Now, CaptureKind.File));
-        document.History.Apply(document.State.Add(annotation), "muestra");
+        foreach (var annotation in annotations) document.History.Apply(document.State.Add(annotation), "muestra");
         ProjectFile.Save(path, document);
         return path;
     }
@@ -375,17 +376,13 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
     private string SampleImage()
     {
         var path = Path.Combine(app.Folder, "muestra.png");
-        if (!File.Exists(path)) SaveImage(path, 640, 400);
-        return path;
-    }
-
-    private static void SaveImage(string path, int width, int height)
-    {
-        var pixels = new byte[width * height * 4];
+        if (File.Exists(path)) return path;
+        var pixels = new byte[640 * 400 * 4];
         new Random(1).NextBytes(pixels);
         var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, pixels, width * 4)));
+        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(640, 400, 96, 96, PixelFormats.Bgr32, null, pixels, 640 * 4)));
         using var file = File.Create(path);
         encoder.Save(file);
+        return path;
     }
 }

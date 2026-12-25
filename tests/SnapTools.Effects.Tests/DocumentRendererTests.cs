@@ -36,11 +36,15 @@ public class DocumentRendererTests
         output.Data.ShouldBe(doc.BaseImage.Data);
     }
 
+    /// <summary>El límite depende del equipo: 16384 px con casi todas las tarjetas y millones sin tarjeta, como en la CI.</summary>
     [Fact]
     public void Imagenes_que_no_caben_en_la_gpu()
     {
+        int max = RenderDevice.Shared.MaximumBitmapSizeInPixels;
         RenderDevice.Fits(1920, 1080).ShouldBeTrue();
-        RenderDevice.Fits(800, 100_000).ShouldBeFalse();
+        RenderDevice.Fits(max, max).ShouldBeTrue();
+        RenderDevice.Fits(max + 1, 1).ShouldBeFalse();
+        RenderDevice.Fits(1, max + 1).ShouldBeFalse();
     }
 
     /// <summary>
