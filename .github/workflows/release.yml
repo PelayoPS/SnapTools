@@ -32,7 +32,7 @@ jobs:
     # Sin ellos solo sale el ZIP, sin firmar: Windows no instala un MSIX sin firma.
     environment: release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # los cambios se sacan de las etiquetas y los commits anteriores
 
