@@ -28,6 +28,8 @@ if (-not $changes) {
         ForEach-Object { "- $($Matches[3].Substring(0, 1).ToUpper())$($Matches[3].Substring(1))" }
     $changes = $lines ? "### Cambios`n`n$($lines -join "`n")" : 'Mejoras internas, sin cambios visibles.'
 }
+# En una versión, GitHub muestra cada salto de línea como un corte: se unen los que solo parten un párrafo o un punto de una lista.
+$changes = $changes -replace '(?<=\S)\r?\n *(?!\s|[-*+]\s|[#>|]|\d+\.\s|```)', ' '
 if ($Version.Contains('-')) { $changes = "> Versión de prueba: puede fallar. / Test version: it may fail.`n`n$changes" }
 
 $values = @{
