@@ -1,5 +1,6 @@
 using Microsoft.Win32;
 using Shouldly;
+using SnapTools.Core.History;
 using SnapTools.Core.Imaging;
 using SnapTools.Services.Export;
 using SnapTools.Services.History;
@@ -208,5 +209,79 @@ public sealed class ServicesTests : IDisposable
         store.TryGet("no-existe").ShouldBeNull();
         File.Delete(store.ImagePath(entry.Id));
         store.TryGet(entry.Id).ShouldBeNull();
+    }
+
+    private static HistoryEntry AddTo(HistoryStore store) =>
+        store.Add(new PixelBuffer(4, 4), new CaptureInfo(new DateTime(2026, 12, 24), CaptureKind.Region, "app", "x"), 100, long.MaxValue);
+
+    /// <summary>Si la imagen no se puede borrar, tiene que seguir viéndose en el historial para volver a intentarlo.</summary>
+    [Fact]
+    public void An_image_in_use_stays_in_the_history()
+    {
+        var store = new HistoryStore(_folder);
+        var entry = AddTo(store);
+        using (File.Open(store.ImagePath(entry.Id), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            store.Delete(entry.Id).ShouldBeFalse();
+            store.Clear();
+            store.List().ShouldBe([entry]);
+        }
+        store.Delete(entry.Id).ShouldBeTrue();
+        Directory.EnumerateFiles(_folder).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Clearing_the_history_also_deletes_images_without_metadata()
+    {
+        var store = new HistoryStore(_folder);
+        var entry = AddTo(store);
+        AddTo(store);
+        File.Delete(Path.Combine(_folder, entry.Id + ".json"));
+        File.WriteAllText(Path.Combine(_folder, "20260101-000000-000-abcd.png.tmp"), "a medias");
+        var other = Path.Combine(_folder, "vacaciones.png");
+        File.WriteAllText(other, "no es del historial");
+        store.Clear();
+        Directory.EnumerateFiles(_folder).ShouldBe([other]);
+    }
+
+    [Fact]
+    public void Old_remains_are_deleted_and_recent_ones_may_be_a_capture_in_progress()
+    {
+        var store = new HistoryStore(_folder);
+        var complete = AddTo(store);
+        var orphan = AddTo(store);
+        File.Delete(Path.Combine(_folder, orphan.Id + ".json"));
+
+        store.DeleteOrphans(DateTime.UtcNow);
+        File.Exists(store.ImagePath(orphan.Id)).ShouldBeTrue();
+
+        store.DeleteOrphans(DateTime.UtcNow.AddHours(1));
+        File.Exists(store.ImagePath(orphan.Id)).ShouldBeFalse();
+        File.Exists(store.ThumbPath(orphan.Id)).ShouldBeFalse();
+        store.List().ShouldBe([complete]);
+    }
+
+    // ---------------------------------------------------------------- Guardado rápido
+
+    [Fact]
+    public async Task Simultaneous_saves_get_different_names()
+    {
+        var settings = new Core.Settings.AppSettings { SaveFolder = _folder, FileNameTemplate = "captura" };
+        var info = new CaptureInfo(new DateTime(2026, 12, 24), CaptureKind.Region);
+        var paths = await Task.WhenAll(Enumerable.Range(1, 12).Select(i => Task.Run(() => QuickSave.SaveAsync(new PixelBuffer(i, 1), info, settings))));
+
+        paths.Distinct().Count().ShouldBe(12);
+        var widths = new List<int>();
+        foreach (var path in paths) widths.Add((await ImageDecoder.DecodeFileAsync(path)).Width);
+        widths.ShouldBe(Enumerable.Range(1, 12)); // cada uno tiene su imagen, no la de otro
+        Directory.EnumerateFiles(_folder).Count().ShouldBe(12); // sin temporales
+    }
+
+    [Fact]
+    public async Task A_failed_save_leaves_no_empty_file()
+    {
+        // WebP no admite más de 16383 px de lado.
+        await Should.ThrowAsync<Exception>(() => ImageEncoder.SaveNewAsync(new PixelBuffer(20000, 1), _folder, "larga", Core.Settings.ExportFormat.WebP));
+        Directory.EnumerateFiles(_folder).ShouldBeEmpty();
     }
 }

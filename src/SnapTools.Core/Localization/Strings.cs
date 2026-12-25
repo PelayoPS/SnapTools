@@ -83,6 +83,7 @@ public static partial class Strings
         "Windows uses Print Screen for Snipping Tool. Click to change it in Settings, or use Ctrl+Shift+S.",
         "Windows usa Impr Pant para Recortes. Haz clic para cambiarlo en Configuración o usa Ctrl+Mayús+S.");
     public static string CaptureFailedTitle => T("Capture failed", "No se pudo capturar");
+    public static string EditorAndCopyFailedText => T("The editor could not be opened and the capture could not be copied.", "No se pudo abrir el editor ni copiar la captura.");
     public static string EditorFailedText => T("The editor could not be opened; the capture was copied.", "No se pudo abrir el editor; la captura se ha copiado.");
 
     // Editor: herramientas (con su tecla)
@@ -152,6 +153,7 @@ public static partial class Strings
     public static string EditorTitle => T("SnapTools editor", "Editor de SnapTools");
     public static string CopiedToClipboard => T("Copied to the clipboard", "Copiado al portapapeles");
     public static string CopyFailed => T("Could not open the clipboard", "No se pudo abrir el portapapeles");
+    public static string CopyFailedText => T("Another app may be using it. Try again.", "Puede que lo esté usando otra aplicación. Inténtalo de nuevo.");
     public static string SavedTo(string path) => T($"Saved: {path}", $"Guardado: {path}");
     public static string SaveFailed(string error) => T($"Could not save: {error}", $"No se pudo guardar: {error}");
     public static string ColorPicked(string hex) => T($"Color {hex}", $"Color {hex}");

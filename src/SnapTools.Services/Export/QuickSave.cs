@@ -15,11 +15,8 @@ public static class QuickSave
 
     public static async Task<string> SaveAsync(PixelBuffer image, CaptureInfo info, AppSettings settings)
     {
-        var folder = Folder(settings);
-        Directory.CreateDirectory(folder);
         var format = settings.SaveFormat;
-        var path = FileNamer.UniquePath(folder, FileNamer.Build(settings.FileNameTemplate, info, image.Width, image.Height), ImageEncoder.Extension(format));
-        await ImageEncoder.SaveAsync(image, path, format, ImageEncoder.QualityFor(format, settings)).ConfigureAwait(false);
-        return path;
+        return await ImageEncoder.SaveNewAsync(image, Folder(settings), FileNamer.Build(settings.FileNameTemplate, info, image.Width, image.Height),
+            format, ImageEncoder.QualityFor(format, settings)).ConfigureAwait(false);
     }
 }

@@ -126,7 +126,7 @@ internal sealed class CaptureController(
         _snapshot = ScreenCapturer.CaptureAll(includeCursor: s.IncludeCursor && !ocr);
         _overlay = new SelectionOverlay();
         _overlay.Completed += OnOverlayCompleted;
-        _overlay.ColorPicked += hex => clipboard.SetText(hex);
+        _overlay.ColorPicked += hex => CopyText(hex);
         _overlay.Show(_snapshot, new OverlayOptions(
             _request.Mode,
             s.ShowMagnifier,
@@ -177,11 +177,15 @@ internal sealed class CaptureController(
 
             if (isWindow && action != OverlayAction.Ocr) image = await AddShadowAsync(image);
 
+            if (action == OverlayAction.Ocr)
+            {
+                await RecognizeAsync(image);
+                return; // el texto no entra en el historial
+            }
+
+            AddToHistory(image, info); // antes de entregarla: si guardar o abrir el editor falla, no se pierde
             switch (action)
             {
-                case OverlayAction.Ocr:
-                    await RecognizeAsync(image);
-                    return; // el texto no entra en el historial
                 case OverlayAction.Pin:
                     Pin(image, isWindow ? null : result.Region, info);
                     break;
@@ -198,7 +202,6 @@ internal sealed class CaptureController(
                     await DeliverAsync(image, info, settings.Current.AfterCapture);
                     break;
             }
-            AddToHistory(image, info);
         }
         catch (Exception ex)
         {
@@ -228,7 +231,14 @@ internal sealed class CaptureController(
     {
         var current = settings.Current.LastRegion;
         if (current is [var x, var y, var w, var h] && x == r.X && y == r.Y && w == r.Width && h == r.Height) return;
-        settings.Update(s => s.LastRegion = [r.X, r.Y, r.Width, r.Height]);
+        try
+        {
+            settings.Update(s => s.LastRegion = [r.X, r.Y, r.Width, r.Height]);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"No se pudo recordar la región: {ex.Message}"); // la captura sigue adelante
+        }
     }
 
     /// <summary>Captura al instante la misma región que la última vez, sin overlay.</summary>
@@ -286,8 +296,8 @@ internal sealed class CaptureController(
     {
         try
         {
+            AddToHistory(image, info); // antes de entregarla: si algo falla, no se pierde
             await DeliverAsync(image, info, action);
-            AddToHistory(image, info);
         }
         catch (Exception ex)
         {
@@ -338,14 +348,18 @@ internal sealed class CaptureController(
         catch (Exception ex)
         {
             Log.Error("No se pudo abrir el editor; se copia la captura", ex);
-            clipboard.SetImage(image);
-            tray.ShowBalloon(Strings.CaptureFailedTitle, Strings.EditorFailedText, warning: true);
+            bool copied = clipboard.SetImage(image);
+            tray.ShowBalloon(Strings.CaptureFailedTitle, copied ? Strings.EditorFailedText : Strings.EditorAndCopyFailedText, warning: true);
         }
     }
 
     private void Copy(PixelBuffer image, CaptureInfo info, bool notify)
     {
-        if (!clipboard.SetImage(image)) return;
+        if (!clipboard.SetImage(image))
+        {
+            NotifyCopyFailed();
+            return;
+        }
         Log.Info($"Captura copiada ({image.Width}×{image.Height})");
         if (!notify || !settings.Current.ShowNotifications) return;
         ActionToast.Show(Strings.NotifyCopied, Strings.CopiedText(image.Width, image.Height), image,
@@ -353,6 +367,30 @@ internal sealed class CaptureController(
             new(Strings.NotifyEdit, () => _ = OpenEditorAsync(image, info), Primary: true),
             new(Strings.PinToScreen, () => Pin(image, null, info)),
         ]);
+    }
+
+    private bool CopyText(string text)
+    {
+        if (clipboard.SetText(text)) return true;
+        NotifyCopyFailed();
+        return false;
+    }
+
+    /// <summary>Se avisa aunque las notificaciones estén quitadas: si no, se pegaría lo que había antes.</summary>
+    private void NotifyCopyFailed() => tray.ShowBalloon(Strings.CopyFailed, Strings.CopyFailedText, warning: true);
+
+    /// <summary>Guardado pedido desde una imagen fijada: nadie espera el resultado, así que el fallo se avisa aquí.</summary>
+    private async Task SavePinnedAsync(PixelBuffer image, CaptureInfo info)
+    {
+        try
+        {
+            await SaveAsync(image, info, notify: true);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("No se pudo guardar la imagen fijada", ex);
+            tray.ShowBalloon("SnapTools", Strings.SaveFailed(ex.Message), warning: true);
+        }
     }
 
     private async Task SaveAsync(PixelBuffer image, CaptureInfo info, bool notify)
@@ -377,7 +415,7 @@ internal sealed class CaptureController(
     {
         _ = new PinWindow(image, screenRect, new PinActions(
             Copy: img => Copy(img, info, notify: false),
-            Save: img => _ = SaveAsync(img, info, notify: true),
+            Save: img => _ = SavePinnedAsync(img, info),
             Edit: img => _ = OpenEditorAsync(img, info)));
         Log.Info($"Imagen fijada ({image.Width}×{image.Height}); fijadas: {PinWindow.Count}");
     }
@@ -402,7 +440,7 @@ internal sealed class CaptureController(
             ActionToast.Show(Strings.OcrTitle, Strings.OcrNothing, image, []);
             return;
         }
-        clipboard.SetText(text);
+        if (!CopyText(text)) return;
         var preview = text.Length > 160 ? text[..160] + "…" : text;
         ActionToast.Show(Strings.OcrCopied(text.Length), preview.ReplaceLineEndings(" ⏎ "), null, []);
     }

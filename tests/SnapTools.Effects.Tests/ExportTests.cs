@@ -159,7 +159,7 @@ public class ExportTests
     {
         var image = new PixelBuffer(1, 1);
         image.SetPixel(0, 0, 0x80800000); // rojo al 50 % premultiplicado (BGRA: 0xAARRGGBB)
-        ImageEncoder.FlattenOnWhite(image).GetPixel(0, 0).ShouldBe(0xFFFF7F7Fu);
+        ImageOps.FlattenOnWhite(image).GetPixel(0, 0).ShouldBe(0xFFFF7F7Fu);
     }
 
     [Fact]

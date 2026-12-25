@@ -132,6 +132,13 @@ public sealed partial class HistoryWindow : Window
             : Strings.HistoryCount(_entries.Count, bytes < 1024 * 1024 ? $"{Math.Max(1, bytes / 1024)} KB" : $"{bytes / (1024.0 * 1024):0.#} MB");
     }
 
+    /// <summary>Mensaje en el sitio del resumen, que vuelve al filtrar o al cambiar el historial.</summary>
+    private void ShowMessage(string text)
+    {
+        _summary.Text = text;
+        Announce(_summary, text);
+    }
+
     private Button Card(HistoryEntry entry)
     {
         var image = new Image { Stretch = Stretch.Uniform, Height = 160 };
@@ -194,7 +201,7 @@ public sealed partial class HistoryWindow : Window
         try
         {
             var image = await ImageDecoder.DecodeFileAsync(_store.ImagePath(entry.Id));
-            if (_clipboard.SetImage(image)) Announce(_summary, Strings.CopiedToClipboard);
+            ShowMessage(_clipboard.SetImage(image) ? Strings.CopiedToClipboard : Strings.CopyFailed);
         }
         catch (Exception ex)
         {
@@ -205,7 +212,11 @@ public sealed partial class HistoryWindow : Window
     private void Delete(HistoryEntry entry)
     {
         int index = _cards.TryGetValue(entry.Id, out var card) ? _grid.Children.IndexOf(card) : -1;
-        _store.Delete(entry.Id);
+        if (!_store.Delete(entry.Id))
+        {
+            ShowMessage(Strings.HistoryDeleteFailed);
+            return;
+        }
         _folderTime = FolderTime();
         _entries.Remove(entry);
         _cards.Remove(entry.Id);

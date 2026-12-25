@@ -85,6 +85,7 @@ public static partial class Strings
     public static string HistoryCopy => T("Copy", "Copiar");
     public static string HistoryShowFile => T("Show in folder", "Mostrar en la carpeta");
     public static string HistoryDelete => T("Delete", "Eliminar");
+    public static string HistoryDeleteFailed => T("Could not delete it: another app is using it", "No se pudo eliminar: la está usando otra aplicación");
     public static string HistoryClear => T("Delete all", "Eliminar todo");
     public static string HistoryClearConfirm => T("Delete all captures from the history? This cannot be undone.",
         "¿Eliminar todas las capturas del historial? No se puede deshacer.");

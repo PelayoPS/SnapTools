@@ -48,7 +48,7 @@ public static class ImageEncoder
         var directory = Path.GetDirectoryName(Path.GetFullPath(path));
         if (directory is not null) Directory.CreateDirectory(directory);
 
-        var temp = path + ".tmp";
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp"; // propio: puede haber otro guardado en marcha
         try
         {
             await using (var file = new FileStream(temp, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16, useAsync: true))
@@ -60,6 +60,23 @@ public static class ImageEncoder
         finally
         {
             if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    /// <summary>Guarda con un nombre libre de la carpeta y devuelve la ruta.</summary>
+    public static async Task<string> SaveNewAsync(PixelBuffer image, string folder, string baseName, ExportFormat format, int quality = 90)
+    {
+        Directory.CreateDirectory(folder);
+        var path = FileNamer.Reserve(folder, baseName, Extension(format));
+        try
+        {
+            await SaveAsync(image, path, format, quality).ConfigureAwait(false);
+            return path;
+        }
+        catch
+        {
+            File.Delete(path); // solo es la reserva vacía
+            throw;
         }
     }
 
@@ -75,7 +92,7 @@ public static class ImageEncoder
                 await output.WriteAsync(webp);
                 break;
             default:
-                var flat = await Task.Run(() => FlattenOnWhite(image));
+                var flat = await Task.Run(() => ImageOps.FlattenOnWhite(image));
                 using (var stream = new InMemoryRandomAccessStream())
                 {
                     await EncodeWicAsync(flat, stream, format, quality);
@@ -103,21 +120,5 @@ public static class ImageEncoder
         }
         encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)image.Width, (uint)image.Height, 96, 96, image.Data);
         await encoder.FlushAsync();
-    }
-
-    /// <summary>Compone sobre blanco (premultiplicado: resultado = color + blanco × (1 − α)).</summary>
-    public static PixelBuffer FlattenOnWhite(PixelBuffer image)
-    {
-        var data = (byte[])image.Data.Clone();
-        for (int i = 0; i < data.Length; i += 4)
-        {
-            int inv = 255 - data[i + 3];
-            if (inv == 0) continue;
-            data[i] = (byte)(data[i] + inv);
-            data[i + 1] = (byte)(data[i + 1] + inv);
-            data[i + 2] = (byte)(data[i + 2] + inv);
-            data[i + 3] = 255;
-        }
-        return new PixelBuffer(image.Width, image.Height, data) { SourceDpi = image.SourceDpi };
     }
 }

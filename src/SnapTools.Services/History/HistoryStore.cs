@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.History;
 using SnapTools.Core.Imaging;
@@ -12,7 +13,7 @@ namespace SnapTools.Services.History;
 /// metadatos, en <c>%LOCALAPPDATA%\SnapTools\history</c> (local: no viaja con el perfil
 /// itinerante). Al añadir se borran las más antiguas si se superan los límites.
 /// </summary>
-public sealed class HistoryStore(string folder)
+public sealed partial class HistoryStore(string folder)
 {
     public const int ThumbWidth = 240, ThumbHeight = 160;
 
@@ -42,6 +43,7 @@ public sealed class HistoryStore(string folder)
         WriteAtomic(MetaPath(id), JsonSerializer.SerializeToUtf8Bytes(entry, HistoryJsonContext.Default.HistoryEntry));
 
         foreach (var old in HistoryEntry.SelectForRemoval(List(), maxItems, maxBytes)) Delete(old.Id);
+        DeleteOrphans(DateTime.UtcNow);
         return entry;
     }
 
@@ -74,18 +76,75 @@ public sealed class HistoryStore(string folder)
         }
     }
 
-    public void Delete(string id)
+    /// <summary>
+    /// Borra una captura. Los metadatos van al final y solo si la imagen ya no está: sin ellos, una imagen que
+    /// no se ha podido borrar dejaría de verse en el historial y se quedaría en el disco.
+    /// </summary>
+    /// <returns>False si la imagen sigue en el disco (la está usando otro programa): la captura se queda en el historial.</returns>
+    public bool Delete(string id)
     {
-        foreach (var path in new[] { MetaPath(id), ImagePath(id), ThumbPath(id) })
+        if (!TryDelete(ImagePath(id))) return false;
+        TryDelete(ThumbPath(id));
+        TryDelete(MetaPath(id));
+        return true;
+    }
+
+    /// <summary>Borra todas las capturas, también las que no salen en la lista (sin metadatos o a medio escribir).</summary>
+    public void Clear()
+    {
+        foreach (var file in Files().ToList())
         {
-            try { File.Delete(path); }
-            catch (IOException ex) { Log.Warn($"Historial: no se pudo borrar {Path.GetFileName(path)}: {ex.Message}"); }
+            if (Path.GetExtension(file.Path) is ".tmp") TryDelete(file.Path);
+            else Delete(file.Id);
         }
     }
 
-    public void Clear()
+    /// <summary>
+    /// Restos de una escritura o un borrado que no terminó: archivos sin su imagen o sin sus metadatos.
+    /// Los recientes se dejan: otra captura se puede estar guardando ahora mismo.
+    /// </summary>
+    internal void DeleteOrphans(DateTime utcNow)
     {
-        foreach (var e in List()) Delete(e.Id);
+        foreach (var file in Files().ToList())
+        {
+            bool complete = Path.GetExtension(file.Path) is not ".tmp" && File.Exists(MetaPath(file.Id)) && File.Exists(ImagePath(file.Id));
+            if (!complete && utcNow - File.GetLastWriteTimeUtc(file.Path) > s_orphanAge) TryDelete(file.Path);
+        }
+    }
+
+    private static readonly TimeSpan s_orphanAge = TimeSpan.FromMinutes(10);
+
+    /// <summary>Archivos del historial, reconocidos por su nombre: lo demás que haya en la carpeta no se toca.</summary>
+    private IEnumerable<(string Id, string Path)> Files()
+    {
+        if (!Directory.Exists(Folder)) yield break;
+        foreach (var path in Directory.EnumerateFiles(Folder))
+        {
+            if (FileNamePattern().Match(Path.GetFileName(path)) is { Success: true } match) yield return (match.Groups[1].Value, path);
+        }
+    }
+
+    /// <summary>Los nombres que escribe <see cref="Add"/>, con el identificador de <see cref="HistoryEntry.NewId"/>.</summary>
+    [GeneratedRegex(@"^(\d{8}-\d{6}-\d{3}-[0-9a-f]{4})(\.thumb)?\.(png|json)(\.tmp)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FileNamePattern();
+
+    /// <summary>True si el archivo ya no está.</summary>
+    private static bool TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Historial: no se pudo borrar {Path.GetFileName(path)}: {ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>Miniatura que cabe en <see cref="ThumbWidth"/>×<see cref="ThumbHeight"/> (nunca amplía).</summary>

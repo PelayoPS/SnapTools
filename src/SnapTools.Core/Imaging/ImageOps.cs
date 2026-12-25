@@ -35,6 +35,28 @@ public static class ImageOps
         return result;
     }
 
+    /// <summary>Copia compuesta sobre blanco, para lo que no admite transparencia.</summary>
+    public static PixelBuffer FlattenOnWhite(PixelBuffer image)
+    {
+        var result = image.Clone();
+        FlattenOnWhite(result.Data);
+        return result;
+    }
+
+    /// <summary>Compone sobre blanco, en el sitio, píxeles BGRA premultiplicados (resultado = color + blanco × (1 − α)).</summary>
+    public static void FlattenOnWhite(Span<byte> bgra)
+    {
+        for (int i = 0; i < bgra.Length; i += 4)
+        {
+            int inv = 255 - bgra[i + 3];
+            if (inv == 0) continue;
+            bgra[i] = (byte)Math.Min(255, bgra[i] + inv);
+            bgra[i + 1] = (byte)Math.Min(255, bgra[i + 1] + inv);
+            bgra[i + 2] = (byte)Math.Min(255, bgra[i + 2] + inv);
+            bgra[i + 3] = 255;
+        }
+    }
+
     /// <summary>
     /// Redimensiona con calidad: al reducir, media por área (sin aliasing); al ampliar, bicúbica
     /// Catmull-Rom. Separable (primero horizontal, después vertical).

@@ -33,9 +33,15 @@ public sealed unsafe class ClipboardService : NativeWindow
         try
         {
             User32.EmptyClipboard(); // nos convierte en propietarios
-            _pending = image;
+            _pending = null;
             var dib = CreateDibV5(image);
-            if (User32.SetClipboardData(CF.DIBV5, dib) == 0) Kernel32.GlobalFree(dib);
+            if (User32.SetClipboardData(CF.DIBV5, dib) == 0)
+            {
+                Kernel32.GlobalFree(dib);
+                Log.Warn("El portapapeles no ha aceptado la imagen.");
+                return false;
+            }
+            _pending = image;
             User32.SetClipboardData(_pngFormat, 0); // diferido
             return true;
         }
@@ -58,8 +64,10 @@ public sealed unsafe class ClipboardService : NativeWindow
             text.AsSpan().CopyTo(new Span<char>(ptr, text.Length));
             ptr[text.Length] = '\0';
             Kernel32.GlobalUnlock(mem);
-            if (User32.SetClipboardData(CF.UNICODETEXT, mem) == 0) Kernel32.GlobalFree(mem);
-            return true;
+            if (User32.SetClipboardData(CF.UNICODETEXT, mem) != 0) return true;
+            Kernel32.GlobalFree(mem);
+            Log.Warn("El portapapeles no ha aceptado el texto.");
+            return false;
         }
         finally
         {

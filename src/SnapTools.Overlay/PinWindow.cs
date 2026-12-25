@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using SnapTools.Capture;
 using SnapTools.Core.Geometry;
 using SnapTools.Core.Imaging;
@@ -44,7 +45,8 @@ public sealed unsafe class PinWindow : NativeWindow
         _image = image;
         _actions = actions;
         _dib = DibBitmap.FromPixelBuffer(image);
-        _dib.MakeOpaque();
+        // La ventana no es transparente: sin fondo, la sombra y las esquinas redondeadas saldrían negras.
+        ImageOps.FlattenOnWhite(MemoryMarshal.AsBytes(_dib.Pixels));
 
         var monitors = Monitors.GetAll();
         var monitor = Monitors.FromPoint(monitors, screenRect?.Center ?? Monitors.CursorPosition());
