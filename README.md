@@ -179,6 +179,81 @@ Con firma quedan además los manifiestos de winget como artefacto, para enviarlo
 
 ### Estructura
 
+**Qué proyecto usa a cuál.** Cada flecha significa «usa». Para que se lea bien, faltan los atajos: `App` usa todos los
+proyectos, `Overlay` también usa `Interop`, y todos usan `Core`.
+
+```mermaid
+flowchart TD
+    App["<b>SnapTools.App</b><br/>ejecutable"]
+    Overlay["<b>Overlay</b><br/>selección, avisos e imágenes fijadas"]
+    Editor["<b>Editor</b><br/>ventana y herramientas"]
+    Services["<b>Services</b><br/>atajos, bandeja, guardado, historial, OCR"]
+    Capture["<b>Capture</b><br/>monitores y ventanas"]
+    Effects["<b>Effects</b><br/>efectos e imagen final"]
+    Interop["<b>Interop</b><br/>llamadas a Windows"]
+    Core["<b>Core</b><br/>documento, geometría, ajustes y textos"]
+
+    App --> Overlay & Services & Editor
+    Overlay --> Capture
+    Capture --> Interop
+    Services --> Interop
+    Editor --> Effects
+    Interop --> Core
+    Effects --> Core
+```
+
+**Qué procesos hay.** Es un solo `SnapTools.exe` que trabaja en varios procesos. El residente ocupa poco y está siempre en
+marcha; los demás solo gastan memoria mientras están abiertos.
+
+```mermaid
+flowchart TD
+    Resident["<b>Residente</b> · Win32<br/>ResidentApp, CaptureController<br/>siempre en la bandeja"]
+    Editor["<b>Editor</b> · WinUI 3<br/>EditorWindow, EditorHost<br/>un proceso por cada editor"]
+    Windows["<b>Ventanas</b> · WinUI 3<br/>MainWindow, SettingsWindow,<br/>HistoryWindow, WelcomeWindow"]
+    Update["<b>Versiones nuevas</b><br/>UpdateCheck<br/>termina al responder"]
+    GitHub([GitHub])
+
+    Resident ==>|"imagen<br/>(ImageChannel)"| Editor
+    Resident -->|abre| Windows
+    Resident -->|cada semana| Update
+    Update --> GitHub
+    Editor -.->|"órdenes<br/>(SingleInstance)"| Resident
+    Windows -.->|"órdenes<br/>(SingleInstance)"| Resident
+```
+
+Las líneas de puntos son órdenes que vuelven al residente, como fijar una imagen o empezar otra captura. Todos leen el
+mismo archivo de configuración y se enteran cuando cambia.
+
+**Qué pasa en una captura**, si está configurada para abrir el editor al terminar. Para no hacer esperar, el editor
+arranca mientras eliges la región:
+
+```mermaid
+sequenceDiagram
+    participant R as ResidentApp
+    participant C as CaptureController
+    participant S as ScreenCapturer
+    participant O as SelectionOverlay
+    participant L as EditorLauncher
+    participant E as EditorWindow
+
+    R->>C: atajo, bandeja u orden
+    C->>S: congela la pantalla
+    S-->>C: ScreenSnapshot
+    C->>O: muestra la selección
+    C->>L: prepara el editor
+    L->>E: arranca el proceso
+    O-->>C: región y acción
+    alt Editar
+        C->>L: abre la captura
+        L->>E: imagen por ImageChannel
+        Note over E: DocumentRenderer pinta<br/>y aplana la imagen
+    else Copiar, guardar, fijar o texto
+        C->>L: cancela el editor preparado
+        Note over C: ClipboardService, QuickSave,<br/>PinWindow u OcrService
+    end
+    Note over C: HistoryStore la guarda, si está<br/>activado y no era solo texto
+```
+
 | Proyecto | Responsabilidad |
 |---|---|
 | `SnapTools.Core` | Documento, objetos, historial de cambios, geometría y textos (sin dependencias de Windows) |
