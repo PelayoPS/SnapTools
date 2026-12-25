@@ -5,7 +5,7 @@ using SnapTools.Services.Settings;
 
 namespace SnapTools.App.Updates;
 
-/// <summary>Busca versiones nuevas una vez por semana, si no se ha desactivado, y avisa una vez de cada una.</summary>
+/// <summary>Busca versiones nuevas una vez por semana, si no se ha desactivado, avisa una vez de cada una y las instala si se le pide.</summary>
 internal sealed class UpdateScheduler(SettingsService settings, Action<Action> post) : IDisposable
 {
     private static readonly TimeSpan s_period = TimeSpan.FromDays(7);
@@ -55,9 +55,27 @@ internal sealed class UpdateScheduler(SettingsService settings, Action<Action> p
         });
         if (!isNews) return;
         Log.Info($"Versión nueva disponible: {version}");
-        ActionToast.Show(Strings.UpdateTitle(version), Strings.UpdateText, null,
-            [new(Strings.UpdateView, () => UpdateCheck.OpenReleasePage(version), Primary: true)], lifetimeMs: 15_000);
+        var view = new ActionToast.Action(Strings.UpdateView, () => UpdateCheck.OpenReleasePage(version), Primary: !UpdateInstall.IsAvailable);
+        if (UpdateInstall.IsAvailable) ActionToast.Show(Strings.UpdateTitle(version), Strings.UpdateRestarts, null, [new(Strings.UpdateInstall, () => Install(version), Primary: true), view], lifetimeMs: 15_000);
+        else ActionToast.Show(Strings.UpdateTitle(version), Strings.UpdateText, null, [view], lifetimeMs: 15_000);
     }
+
+    private bool _installing;
+
+    /// <summary>Descarga y abre el instalador, que cerrará este proceso. Solo desde el hilo principal.</summary>
+    public async void Install(string version)
+    {
+        if (_installing) return;
+        _installing = true;
+        ActionToast.Show(Strings.UpdateDownloading(version), Strings.UpdateRestarts, null, [], lifetimeMs: 0);
+        var result = await UpdateInstall.StartAsync(version);
+        _installing = false;
+        if (_stop.IsCancellationRequested) return;
+        if (result == UpdateResult.Started) ActionToast.CloseCurrent();
+        else ActionToast.Show(Strings.UpdateNotInstalled, UpdateError(result), null, [new(Strings.UpdateView, () => UpdateCheck.OpenReleasePage(version), Primary: true)], lifetimeMs: 15_000);
+    }
+
+    public static string UpdateError(UpdateResult result) => result == UpdateResult.Untrusted ? Strings.UpdateUntrusted : Strings.UpdateDownloadFailed;
 
     public void Dispose() => _stop.Cancel();
 }

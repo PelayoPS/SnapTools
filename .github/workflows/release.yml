@@ -29,7 +29,8 @@ jobs:
     # Los secretos de la firma viven en este entorno, que conviene proteger con aprobación manual:
     #   SIGNING_PFX           certificado .pfx en Base64
     #   SIGNING_PFX_PASSWORD  su contraseña
-    # Sin ellos solo sale el ZIP, sin firmar: Windows no instala un MSIX sin firma.
+    # Sin ellos salen el instalador y el ZIP, sin firmar: Windows no instala un MSIX sin firma.
+    #   UPDATE_SIGNING_KEY    clave privada (PEM) de packaging/new-update-key.ps1, para el botón «Actualizar»
     environment: release
     steps:
       - uses: actions/checkout@v7
@@ -65,7 +66,7 @@ jobs:
           SIGNING_PFX: ${{ secrets.SIGNING_PFX }}
           SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
         run: |
-          $signing = @{ SkipMsix = $true } # sin firma, Windows no deja instalar el MSIX: solo se reparte el ZIP
+          $signing = @{ SkipMsix = $true } # sin firma, Windows no deja instalar el MSIX: no se reparte
           if ($env:SIGNING_PFX) {
             $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
             [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_PFX))
@@ -91,6 +92,22 @@ jobs:
           if ($version -ne $env:ReleaseVersion) { throw "El programa dice ser la versión $version" }
           $env:SNAPTOOLS_EXE = "$app/SnapTools.exe"
           dotnet test --project tests/SnapTools.Smoke.Tests -c Release
+
+      - name: Instalar, actualizar y desinstalar
+        shell: pwsh
+        run: ./packaging/test-installer.ps1 -Installer "artifacts/SnapTools-$env:ReleaseVersion-setup-win-x64.exe"
+
+      # Va en su propio paso para que nada más de la compilación vea la clave.
+      - name: Firmar el instalador para «Actualizar»
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if (-not (Test-Path packaging/update-key.pub) -and -not $env:UPDATE_SIGNING_KEY) {
+            Write-Host '::warning::Sin clave de actualización: esta versión no llevará el botón «Actualizar». Ver packaging/new-update-key.ps1'
+            exit 0
+          }
+          ./packaging/sign-update.ps1 -Installer "artifacts/SnapTools-$env:ReleaseVersion-setup-win-x64.exe" -Version $env:ReleaseVersion
 
       # Se sube como borrador, se descarga para comprobarlo y solo entonces se hace público.
       - name: Publicar

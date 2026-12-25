@@ -66,8 +66,8 @@ public static partial class Strings
         "Las capturas se guardan solo en este equipo y tal como se hicieron (antes de censurar nada).");
     public static string SectionAbout => T("About", "Acerca de");
     public static string LicenseName => T("MIT license", "Licencia MIT");
-    public static string PrivacySummary => T("SnapTools does not collect any data. It only goes online to look for new versions on GitHub, if you let it.",
-        "SnapTools no recoge ningún dato. Solo se conecta a Internet para buscar versiones nuevas en GitHub, si se lo permites.");
+    public static string PrivacySummary => T("SnapTools does not collect any data. It only goes online to look for new versions on GitHub, if you let it, and to download them if you ask.",
+        "SnapTools no recoge ningún dato. Solo se conecta a Internet para buscar versiones nuevas en GitHub, si se lo permites, y descargarlas si se lo pides.");
 
     // Versiones nuevas
     public static string CheckForUpdates => T("Look for new versions once a week", "Buscar versiones nuevas una vez por semana");
@@ -79,6 +79,14 @@ public static partial class Strings
     public static string UpdateText => T("See what is new and download it.", "Mira qué cambia y descárgala.");
     public static string UpdateView => T("View version", "Ver versión");
     public static string UpdateMenu(string version) => T($"New version: {version}", $"Versión nueva: {version}");
+    public static string UpdateInstall => T("Update", "Actualizar");
+    public static string UpdateRestarts => T("SnapTools will close and open again on its own.", "SnapTools se cerrará y se volverá a abrir solo.");
+    public static string UpdateDownloading(string version) => T($"Downloading SnapTools {version}…", $"Descargando SnapTools {version}…");
+    public static string UpdateNotInstalled => T("SnapTools has not been updated", "SnapTools no se ha actualizado");
+    public static string UpdateDownloadFailed => T("Could not download the new version. Try again later.", "No se pudo descargar la versión nueva. Prueba más tarde.");
+    public static string UpdateUntrusted => T("The download is not signed by SnapTools, so it was not opened.", "La descarga no lleva la firma de SnapTools y no se ha abierto.");
+    public static string UpdatedTitle(string version) => T($"SnapTools has been updated to {version}", $"SnapTools se ha actualizado a la {version}");
+    public static string UpdatedText => T("Your settings and history are still here.", "Tu configuración y tu historial siguen aquí.");
     public static string UserData(string path) => T($"Your settings are in {path}", $"Tu configuración está en {path}");
     public static string PortableData(string path) => T($"Portable mode: everything is stored in {path}", $"Modo portable: todo se guarda en {path}");
     public static string OpenDataFolder => T("Open data folder", "Abrir carpeta de datos");

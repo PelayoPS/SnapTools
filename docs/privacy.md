@@ -9,15 +9,21 @@ tu equipo si tú no lo compartes.
 
 ## Cuándo se conecta a internet
 
-Solo para una cosa: **buscar versiones nuevas**. Una vez por semana, y cuando pulsas *Buscar ahora*, pide a GitHub la
-lista pública de versiones de SnapTools.
+Solo para las versiones nuevas:
+
+- **Buscarlas.** Una vez por semana, y cuando pulsas *Buscar ahora*, pide a GitHub la lista pública de versiones de
+  SnapTools.
+- **Descargar una**, solo cuando pulsas *Actualizar* en la versión instalada. Baja de GitHub el instalador y su firma, y no
+  lo abre si la firma no es la del proyecto.
+
+En los dos casos:
 
 - **No envía nada tuyo ni de tus capturas.** GitHub recibe lo mismo que al visitar una página: tu dirección IP y el
   nombre del programa, «SnapTools». GitHub es una empresa de Estados Unidos. Lo que hace con esos datos está en la
   [política de privacidad de GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
-- **No descarga ni instala nada por su cuenta.** Si hay una versión nueva, avisa y abre su página si se lo pides.
-- **Se puede desactivar** en la bienvenida o en *Configuración → Acerca de*. La primera consulta espera cinco minutos.
-- **Quien mantiene SnapTools no recibe nada** de esa consulta. GitHub solo muestra cuántas veces se ha descargado cada
+- **No descarga ni instala nada por su cuenta.** Si hay una versión nueva, avisa y tú decides.
+- **La búsqueda se puede desactivar** en la bienvenida o en *Configuración → Acerca de*. La primera consulta espera cinco minutos.
+- **Quien mantiene SnapTools no recibe nada** de esas conexiones. GitHub solo muestra cuántas veces se ha descargado cada
   archivo, sin decir quién.
 - Si lo compilas tú, no busca versiones salvo que indiques un repositorio.
 
@@ -32,6 +38,7 @@ desactivada no se hace ninguna consulta.
 | **Historial**: la imagen tal como se capturó, una miniatura, el nombre de la app y el título de la ventana | Las últimas 200 capturas o 500 MB (se puede cambiar) | *Configuración → Historial*, o *Eliminar todo* en la ventana del historial |
 | **Copia de recuperación** de lo que estás editando | Se borra al cerrar el editor. Si se cierra de forma inesperada, hasta que decidas qué hacer con ella; si la recuperas, 7 días más | Al arrancar, SnapTools pregunta si la abres o la borras |
 | **Archivos temporales** de las imágenes que fijas en pantalla o arrastras a otra app | 10 minutos y 1 día. Se borran al arrancar y al cerrar SnapTools | — |
+| **Instalador descargado** con *Actualizar* | Se borra al arrancar SnapTools ya actualizado | — |
 | **Configuración** | Hasta que la borres | *Configuración → Abrir carpeta de datos* |
 | **Registro de errores**, para diagnosticar problemas | 2 MB como mucho, más el archivo anterior | Se puede borrar en cualquier momento |
 
@@ -45,16 +52,19 @@ Las capturas que solo sirven para copiar su texto (OCR) no se guardan en el hist
 
 | Versión | Configuración | Historial, recuperación, temporales y registro |
 |---|---|---|
-| Instalador (MSIX) | `%LOCALAPPDATA%\Packages\SnapTools_…\LocalState` | La misma carpeta |
+| Instalada | `%APPDATA%\SnapTools` | `%LOCALAPPDATA%\SnapTools` |
+| Paquete MSIX | `%LOCALAPPDATA%\Packages\SnapTools_…\LocalState` | La misma carpeta |
 | Portable | `Data`, dentro de la carpeta del programa | La misma carpeta |
 | Portable sin permiso para escribir en su carpeta | `%APPDATA%\SnapTools` | `%LOCALAPPDATA%\SnapTools` |
 
-Al desinstalar el MSIX, Windows borra esos datos. En la versión portable basta con borrar la carpeta del programa. Las
-capturas que has guardado se conservan al desinstalar el MSIX: están en `Imágenes\SnapTools` o en la carpeta que
+Al desinstalar la versión instalada, el desinstalador pregunta si quieres borrar esos datos; si dices que no, se quedan en
+esas carpetas. Con el MSIX los borra Windows. En la versión portable basta con borrar la carpeta del programa. Las
+capturas que has guardado se conservan al desinstalar: están en `Imágenes\SnapTools` o en la carpeta que
 elegiste. En la versión portable están en `Captures`, dentro de la carpeta del programa, si no elegiste otra: sácalas
 antes de borrarla.
 
-En el Registro de Windows solo escribe la entrada de *Iniciar con Windows*, y solo si activas esa opción.
+En el Registro de Windows, SnapTools solo escribe la entrada de *Iniciar con Windows*, y solo si activas esa opción. El
+instalador añade la que hace falta para que salga en *Aplicaciones instaladas*. Al desinstalar se quitan las dos.
 
 ## Lo que conviene saber antes de compartir
 

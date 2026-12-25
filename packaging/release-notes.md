@@ -4,18 +4,19 @@
 
 ### Descargar y abrir
 
-1. Descarga **`{{Zip}}`**, aquí abajo, en *Assets*.
-2. Extrae el ZIP entero donde quieras. No abras el programa desde dentro del ZIP.
-3. Abre `SnapTools.exe`, dentro de la carpeta `SnapTools`.
+Descarga uno de estos dos archivos, aquí abajo, en *Assets*:
 
-Necesita Windows 11, o Windows 10 desde la versión 2004, de 64 bits (x64). No hay que instalar nada ni ser administrador.
+- **`{{Setup}}`**, el instalador. Ábrelo y sigue los pasos: SnapTools queda en el menú Inicio.
+- **`{{Zip}}`**, la versión portable, que no se instala y guarda todo en su carpeta. Extrae el ZIP entero donde quieras y abre `SnapTools.exe`, dentro de la carpeta `SnapTools`. No abras el programa desde dentro del ZIP.
 
-**¿Ya lo usas?** Sal de SnapTools, extrae esta versión en otra carpeta y copia en ella las carpetas `Data` y `Captures` de la anterior.
+Necesita Windows 11, o Windows 10 desde la versión 2004, de 64 bits (x64). No hace falta ser administrador.
 
-**El programa no está firmado**, así que Windows puede avisar de que «protegió su PC». Antes de seguir, comprueba que el SHA-256 del ZIP es el de `SHA256SUMS.txt`:
+**¿Ya lo usas?** Si lo instalaste, abre el instalador nuevo: conserva tu configuración y tu historial. Si usas la portable, sal de SnapTools, extrae esta versión en otra carpeta y copia en ella las carpetas `Data` y `Captures` de la anterior.
+
+**El programa no está firmado**, así que Windows puede avisar de que «protegió su PC». Antes de seguir, comprueba que el SHA-256 del archivo es el de `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\{{Zip}}
+Get-FileHash .\{{Setup}}, .\{{Zip}} -ErrorAction Ignore
 ```
 
 Si coincide, elige *Más información → Ejecutar de todas formas*.
@@ -26,14 +27,15 @@ Si coincide, elige *Más información → Ejecutar de todas formas*.
 
 ### English
 
-1. Download **`{{Zip}}`** from *Assets* below.
-2. Extract the whole ZIP wherever you like. Do not open the program from inside the ZIP.
-3. Open `SnapTools.exe`, in the `SnapTools` folder.
+Download one of these two files from *Assets* below:
 
-It needs 64-bit (x64) Windows 11, or Windows 10 version 2004 or later. There is nothing to install and no administrator rights are needed.
+- **`{{Setup}}`**, the installer. Open it and follow the steps: SnapTools goes in the Start menu.
+- **`{{Zip}}`**, the portable version, which is not installed and keeps everything in its folder. Extract the whole ZIP wherever you like and open `SnapTools.exe`, in the `SnapTools` folder. Do not open the program from inside the ZIP.
 
-**Already using it?** Exit SnapTools, extract this version to another folder and copy the `Data` and `Captures` folders from the old one into it.
+It needs 64-bit (x64) Windows 11, or Windows 10 version 2004 or later. No administrator rights are needed.
 
-**The program is not signed**, so Windows may say that it "protected your PC". Before going on, check that the SHA-256 of the ZIP is the one in `SHA256SUMS.txt`, with the command above. If it matches, choose *More info → Run anyway*.
+**Already using it?** If you installed it, open the new installer: it keeps your settings and history. If you use the portable version, exit SnapTools, extract this version to another folder and copy the `Data` and `Captures` folders from the old one into it.
+
+**The program is not signed**, so Windows may say that it "protected your PC". Before going on, check that the SHA-256 of the file is the one in `SHA256SUMS.txt`, with the command above. If it matches, choose *More info → Run anyway*.
 
 [Full guide]({{Files}}/README.en.md) · [Changes, in Spanish]({{Files}}/CHANGELOG.md) · [Privacy]({{Files}}/docs/privacy.en.md) · [Report a problem]({{Repository}}/issues/new/choose)

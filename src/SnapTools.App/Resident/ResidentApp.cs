@@ -116,6 +116,7 @@ internal sealed class ResidentApp : IDisposable
         {
             TempFiles.Cleanup();
             RecoveryStore.Cleanup();
+            UpdateInstall.Cleanup();
             if (StartupService.Current is RunKeyStartup run && run.RepairPath()) Log.Info("Inicio con Windows: ruta actualizada tras mover el programa.");
         }
         catch (Exception ex)
@@ -134,6 +135,10 @@ internal sealed class ResidentApp : IDisposable
         {
             case "--exit":
                 MessageLoop.Quit();
+                break;
+            case "--updated": // lo abre el instalador después de «Actualizar»
+                ActionToast.Show(Strings.UpdatedTitle(AppInfo.Version), Strings.UpdatedText, null,
+                    [new(Strings.UpdateView, () => UpdateCheck.OpenReleasePage(AppInfo.Version))], lifetimeMs: 10_000);
                 break;
             case "--show" when !startup:
                 OpenMainWindow(); // han vuelto a abrir la app
@@ -324,7 +329,7 @@ internal sealed class ResidentApp : IDisposable
         return
         [
             new(Strings.OpenApp, OpenMainWindow),
-            .. _updates.Available is { } update ? [new TrayMenuItem(Strings.UpdateMenu(update), () => UpdateCheck.OpenReleasePage(update))] : Array.Empty<TrayMenuItem>(),
+            .. _updates.Available is { } update ? [UpdateMenu(update)] : Array.Empty<TrayMenuItem>(),
             TrayMenuItem.Separator,
             new(WithKey(Strings.CaptureRegion, HotkeyAction.CaptureRegion), () => StartCapture(CaptureCommand.Region, PerfTimer.Start()), !busy),
             new(WithKey(Strings.CaptureWindow, HotkeyAction.CaptureWindow), () => StartCapture(CaptureCommand.Window, PerfTimer.Start()), !busy),
@@ -355,6 +360,14 @@ internal sealed class ResidentApp : IDisposable
             TrayMenuItem.Separator,
             new(Strings.Exit, MessageLoop.Quit),
         ];
+    }
+
+    private TrayMenuItem UpdateMenu(string version)
+    {
+        void View() => UpdateCheck.OpenReleasePage(version);
+        return UpdateInstall.IsAvailable
+            ? new(Strings.UpdateMenu(version), Children: [new(Strings.UpdateInstall, () => _updates.Install(version)), new(Strings.UpdateView, View)])
+            : new(Strings.UpdateMenu(version), View);
     }
 
     /// <summary>Muestra el primer atajo de la acción alineado a la derecha del menú (separador \t).</summary>

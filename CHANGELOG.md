@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [versionado semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Añadido
+
+- **Instalador**, además del ZIP portable: se instala solo para tu usuario, sin administrador, en español o en inglés, con
+  acceso directo y desinstalador. Al desinstalar pregunta si quieres borrar también la configuración y el historial.
+- **Botón «Actualizar»** en la versión instalada: descarga el instalador nuevo, comprueba que lleva la firma del
+  proyecto, cierra SnapTools y lo vuelve a abrir ya actualizado. Conserva la configuración, el historial e *Iniciar con
+  Windows*, y pregunta antes si hay algo sin guardar en el editor. Solo se conecta a GitHub cuando lo pulsas.
+
 ## [1.0.0-alpha.2] - 2026-12-25
 
 ### Añadido

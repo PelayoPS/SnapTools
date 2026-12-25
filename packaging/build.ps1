@@ -1,13 +1,16 @@
 <#
 .SYNOPSIS
-  Construye lo que se distribuye: ZIP portable, MSIX, SHA256SUMS.txt y, si hay firma, los manifiestos de winget.
+  Construye lo que se distribuye: ZIP portable, instalador, MSIX, SHA256SUMS.txt y, si hay firma, los manifiestos de winget.
 .DESCRIPTION
   Sin certificado, el MSIX sale sin firmar: sirve para revisarlo, pero Windows no deja instalarlo.
-  Necesita el .NET SDK de global.json y las herramientas de C++ de Visual Studio (las pide Native AOT).
+  Necesita el .NET SDK de global.json y las herramientas de C++ de Visual Studio (las pide Native AOT),
+  además de Inno Setup 6 para el instalador.
 .PARAMETER Output
   Carpeta de salida. Se vacían y se vuelven a crear sus subcarpetas "publish" y "msix".
 .PARAMETER SkipMsix
-  Solo el ZIP portable.
+  Sin el MSIX.
+.PARAMETER SkipInstaller
+  Sin el instalador: no hace falta Inno Setup.
 .PARAMETER Certificate
   Archivo .pfx con el certificado de firma. El editor del MSIX se toma de su sujeto.
 .PARAMETER TimestampUrl
@@ -21,6 +24,7 @@
 param(
     [string]$Output = (Join-Path (Split-Path $PSScriptRoot) 'artifacts'),
     [switch]$SkipMsix,
+    [switch]$SkipInstaller,
     [string]$Certificate,
     [string]$CertificatePassword,
     [string]$TimestampUrl = 'http://timestamp.digicert.com',
@@ -50,6 +54,14 @@ function Set-Signature([string]$path) {
     if (-not $Certificate) { return }
     $timestamp = $TimestampUrl ? @('/tr', $TimestampUrl, '/td', 'SHA256') : @()
     & $signtool sign /q /fd SHA256 /f $Certificate /p $CertificatePassword @timestamp $path
+}
+
+# Se busca antes de compilar: si falta, se sabe al momento. winget lo instala solo para el usuario.
+$iscc = if (-not $SkipInstaller) {
+    $found = @("$env:LOCALAPPDATA\Programs", ${env:ProgramFiles(x86)}, $env:ProgramFiles) | ForEach-Object { Join-Path $_ 'Inno Setup 6\ISCC.exe' } |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $found) { throw 'Falta Inno Setup 6 (winget install JRSoftware.InnoSetup). Con -SkipInstaller se empaqueta sin el instalador.' }
+    $found
 }
 
 $version, $packageVersion = (dotnet msbuild $project -getProperty:Version -getProperty:VersionPrefix | ConvertFrom-Json).Properties |
@@ -98,6 +110,16 @@ foreach ($file in Get-ChildItem $publish -File -Recurse) {
 }
 $archive.Dispose()
 $results.Add($zip)
+
+# ---------------------------------------------------------------- Instalador
+if (-not $SkipInstaller) {
+    # Los mismos archivos que el ZIP, menos portable.flag: la copia instalada guarda sus datos en el perfil del usuario.
+    $repository = $updates ? @("/DRepository=$($DownloadUrl -replace '/releases/.*$', '')") : @()
+    & $iscc /Qp "/DVersion=$version" "/DFileVersion=$packageVersion" "/DSource=$((Resolve-Path $publish).Path)" "/DOutput=$((Resolve-Path $Output).Path)" @repository (Join-Path $PSScriptRoot 'installer.iss')
+    $setup = Join-Path $Output "SnapTools-$version-setup-win-x64.exe"
+    Set-Signature $setup
+    $results.Add($setup)
+}
 
 # ---------------------------------------------------------------- MSIX
 if (-not $SkipMsix) {

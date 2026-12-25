@@ -14,6 +14,8 @@ namespace SnapTools.App;
 /// <item><c>--history</c>: proceso de UI con el historial (una sola instancia).</item>
 /// <item><c>--main</c>: proceso de UI con la ventana principal, la que se ve al abrir la app (una sola instancia).</item>
 /// <item><c>--check-updates</c>: consulta en GitHub si hay una versión nueva, la escribe y termina.</item>
+/// <item><c>--install-update VERSIÓN</c>: descarga el instalador de esa versión, comprueba su firma, lo abre y termina.</item>
+/// <item><c>--close-all</c>: cierra todo lo que haya abierto de SnapTools y termina. Lo usa el instalador.</item>
 /// <item><c>--welcome</c>: proceso de UI con la bienvenida del primer arranque.</item>
 /// <item><c>--open RUTA</c> o una ruta suelta ("Abrir con"): proceso de UI con el editor y esa imagen o proyecto.</item>
 /// </list>
@@ -39,6 +41,8 @@ public static class Program
         uiProcess |= args is ["--spike", ..];
 #endif
         if (args is [UpdateCheck.Command]) return UpdateCheck.Run();
+        if (args is [UpdateInstall.Command, var version]) return UpdateInstall.Run(version);
+        if (args is [CloseCommand.Command]) return CloseCommand.Run();
         if (!uiProcess) return Resident.ResidentApp.Run(args);
 
         WinRT.ComWrappersSupport.InitializeComWrappers();

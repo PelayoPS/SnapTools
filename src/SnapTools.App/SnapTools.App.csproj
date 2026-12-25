@@ -33,6 +33,14 @@
     <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
   </ItemGroup>
 
+  <!-- Clave pública con la que se comprueba el instalador que descarga «Actualizar». Sin ella, ese botón no aparece. -->
+  <PropertyGroup Condition="'$(UpdateKey)' == '' And Exists('..\..\packaging\update-key.pub')">
+    <UpdateKey>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\packaging\update-key.pub').Trim())</UpdateKey>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UpdateKey)' != ''">
+    <AssemblyMetadata Include="UpdateKey" Value="$(UpdateKey)" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(Spike)' != 'true'">
     <Compile Remove="Spike\**" />
   </ItemGroup>

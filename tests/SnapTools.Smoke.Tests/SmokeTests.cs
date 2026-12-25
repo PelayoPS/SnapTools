@@ -106,20 +106,38 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         Saved().ShouldBe(1);
         app.ShouldHaveNoErrors();
 
-        (System.Diagnostics.Process, AutomationElement) OpenAndEdit()
-        {
-            const int Tab = 0x09, Delete = 0x2E;
-            var opened = app.Open($"--open \"{SampleProject()}\"");
-            nint hwnd = opened.Window.Current.NativeWindowHandle;
-            Native.PressKey(hwnd, 'V');
-            Native.PressKey(hwnd, Tab);
-            PublishedApp.WaitUntil("el botón de eliminar", () => PublishedApp.Named(opened.Window, "Delete") is not null);
-            Native.PressKey(hwnd, Delete);
-            PublishedApp.WaitUntil("que se pueda deshacer", () => PublishedApp.Named(opened.Window, "Undo") is { } undo && undo.Current.IsEnabled);
-            return opened;
-        }
-
         static void AskToClose(AutomationElement editor) => ((WindowPattern)editor.GetCurrentPattern(WindowPattern.Pattern)).Close();
+    });
+
+    /// <summary>Lo que hace el instalador antes de cambiar los archivos: cierra todo, pero nunca sin preguntar.</summary>
+    [Fact]
+    public void Closing_everything_respects_unsaved_changes() => app.Run(() =>
+    {
+        const int Discard = 2;
+        app.WriteSettings("""{ "language": "en", "welcomeShown": true, "checkForUpdates": false }""");
+        var resident = app.LaunchResident();
+        var (settings, _) = app.Open("--settings");
+        var (editor, _) = OpenAndEdit();
+
+        var close = app.Launch("--close-all");
+        Native.CancelDialog(WaitForDialog());
+        close.WaitForExit(20000).ShouldBeTrue();
+        close.ExitCode.ShouldBe(1, "el usuario ha cancelado");
+        settings.HasExited.ShouldBeTrue();
+        editor.HasExited.ShouldBeFalse();
+        resident.HasExited.ShouldBeFalse("si no se actualiza, SnapTools sigue en marcha");
+
+        close = app.Launch("--close-all");
+        Native.ChooseInDialog(WaitForDialog(), Discard);
+        close.WaitForExit(20000).ShouldBeTrue();
+        close.ExitCode.ShouldBe(0);
+        editor.HasExited.ShouldBeTrue();
+        resident.HasExited.ShouldBeTrue();
+
+        close = app.Launch("--close-all");
+        close.WaitForExit(20000).ShouldBeTrue();
+        close.ExitCode.ShouldBe(0, "no había nada abierto");
+        app.ShouldHaveNoErrors();
     });
 
     /// <summary>Lo que no se puede abrir explica por qué, en lugar de cerrarse sin más.</summary>
@@ -339,6 +357,20 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         tcp.Start();
         using var udp = new UdpClient(new IPEndPoint(IPAddress.IPv6Loopback, 0));
         Native.CountSockets(Environment.ProcessId).ShouldBe(before + 2);
+    }
+
+    /// <summary>Abre un proyecto en el editor y borra su único objeto: queda con un cambio sin guardar.</summary>
+    private (System.Diagnostics.Process, AutomationElement) OpenAndEdit()
+    {
+        const int Tab = 0x09, Delete = 0x2E;
+        var opened = app.Open($"--open \"{SampleProject()}\"");
+        nint hwnd = opened.Window.Current.NativeWindowHandle;
+        Native.PressKey(hwnd, 'V');
+        Native.PressKey(hwnd, Tab);
+        PublishedApp.WaitUntil("el botón de eliminar", () => PublishedApp.Named(opened.Window, "Delete") is not null);
+        Native.PressKey(hwnd, Delete);
+        PublishedApp.WaitUntil("que se pueda deshacer", () => PublishedApp.Named(opened.Window, "Undo") is { } undo && undo.Current.IsEnabled);
+        return opened;
     }
 
     private static nint WaitForDialog()

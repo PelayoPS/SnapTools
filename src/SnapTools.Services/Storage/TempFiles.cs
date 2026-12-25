@@ -25,6 +25,9 @@ public static class TempFiles
 
     public static void Cleanup() => Cleanup(AppPaths.TempDirectory, DateTime.UtcNow);
 
+    /// <summary>Borra lo que lleve más de ese tiempo en otra carpeta de la app.</summary>
+    public static void Cleanup(string directory, TimeSpan lifetime) => DeleteOld(directory, DateTime.UtcNow, _ => lifetime);
+
     internal static int Cleanup(string directory, DateTime utcNow) =>
         DeleteOld(directory, utcNow, file => file.EndsWith(".raw", StringComparison.OrdinalIgnoreCase) ? PinLifetime : DragLifetime);
 

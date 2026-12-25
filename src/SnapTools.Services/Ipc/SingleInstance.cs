@@ -33,14 +33,24 @@ public sealed class SingleInstance : IDisposable
         return null;
     }
 
+    /// <summary>Hay un residente en marcha, de esta copia o de otra.</summary>
+    public static bool IsRunning
+    {
+        get
+        {
+            if (!Mutex.TryOpenExisting(MutexName, out var primary)) return false;
+            primary.Dispose();
+            return true;
+        }
+    }
+
     /// <summary>Devuelve false si no hay ningún residente en marcha o no responde a tiempo.</summary>
     public static bool SendToPrimary(string[] args, int timeoutMs = 3000)
     {
         try
         {
             // Sin residente no hay a quién esperar: se bloquearía el editor hasta agotar el tiempo.
-            if (!Mutex.TryOpenExisting(MutexName, out var primary)) return false;
-            primary.Dispose();
+            if (!IsRunning) return false;
 
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             client.Connect(timeoutMs);

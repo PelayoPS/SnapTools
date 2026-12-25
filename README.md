@@ -40,38 +40,58 @@ No necesita permisos de administrador ni instalar nada más.
 
 ## Instalar
 
-1. Entra en la página de [versiones](../../releases) y, en la primera, descarga de *Assets* el archivo
-   `SnapTools-<versión>-portable-win-x64.zip`.
-2. Extráelo donde quieras y abre `SnapTools.exe`, dentro de la carpeta `SnapTools`.
+En la página de [versiones](../../releases), en la primera, descarga de *Assets* uno de estos dos archivos:
+
+| | Instalador | Portable |
+|---|---|---|
+| Archivo | `SnapTools-<versión>-setup-win-x64.exe` | `SnapTools-<versión>-portable-win-x64.zip` |
+| Para empezar | Ábrelo. Queda en el menú Inicio | Extráelo donde quieras y abre `SnapTools.exe`, dentro de la carpeta `SnapTools` |
+| Dónde guarda la configuración y el historial | En tu perfil de Windows | En su propia carpeta: se puede llevar en una memoria USB |
+| Versiones nuevas | Con el botón *Actualizar* | A mano |
+
+Ninguno necesita permisos de administrador. El instalador solo instala SnapTools para tu usuario.
 
 **El programa no está firmado**, así que Windows puede avisar de que «protegió su PC» la primera vez. Antes de seguir,
 comprueba que lo has bajado de esta página y que su SHA-256 es el que aparece en `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\SnapTools-*-portable-win-x64.zip
+Get-FileHash .\SnapTools-*-win-x64.*
 ```
 
 Si coincide, elige *Más información → Ejecutar de todas formas*. Con el *Control inteligente de aplicaciones*
 activado, Windows puede bloquearlo sin dar esa opción.
 
-La versión portable guarda todo en su propia carpeta. Si borras `portable.flag`, usa tu perfil de Windows.
+**Pasar de la portable a la instalada:** desactiva *Iniciar con Windows* en la portable si lo tenías activado y ejecuta
+el instalador, que la cerrará si está abierta. La instalada empieza con su propia configuración; la portable sigue en su
+carpeta, con su historial, hasta que la borres.
 
-**Desinstalar:** desactiva *Iniciar con Windows* si lo tenías activado, sal de SnapTools y borra su carpeta. Dentro
-están también tu historial y las capturas de `Captures`: guarda antes las que quieras conservar.
+**Desinstalar:**
+
+- **Instalada:** *Configuración de Windows → Aplicaciones → Aplicaciones instaladas*. Pregunta si quieres borrar también
+  la configuración y el historial. Las capturas que guardaste se conservan.
+- **Portable:** desactiva *Iniciar con Windows* si lo tenías activado, sal de SnapTools y borra su carpeta. Dentro están
+  también tu historial y las capturas de `Captures`: guarda antes las que quieras conservar.
 
 ## Actualizar
 
-SnapTools mira una vez por semana si hay una versión nueva en GitHub. Si la hay, te avisa y puedes abrir su página, pero
-**no descarga ni instala nada por su cuenta**. En la configuración puedes mirarlo en el momento, con *Buscar ahora*, o
-desactivar *Buscar versiones nuevas una vez por semana*. Con una versión de prueba te avisa también de las demás de
-prueba; con una definitiva, solo de las definitivas.
+SnapTools mira una vez por semana si hay una versión nueva en GitHub y te avisa, pero **no descarga ni instala nada si no
+se lo pides**. En la configuración puedes mirarlo en el momento, con *Buscar ahora*, o desactivar *Buscar versiones
+nuevas una vez por semana*. Con una versión de prueba te avisa también de las demás de prueba; con una definitiva, solo de
+las definitivas.
 
-Para pasar a la versión nueva sin perder nada:
+**Instalada:** pulsa *Actualizar* en el aviso, en el icono de la bandeja o en la configuración. SnapTools descarga el
+instalador, comprueba que lleva la firma del proyecto, se cierra, se actualiza y se vuelve a abrir. Si tienes algo sin
+guardar en el editor, pregunta antes. Conserva la configuración, el historial e *Iniciar con Windows*. También puedes
+descargar el instalador nuevo y abrirlo tú.
+
+**Portable:** para pasar a la versión nueva sin perder nada:
 
 1. Descarga su ZIP y extráelo en otra carpeta.
 2. Sal de SnapTools desde el icono de la bandeja.
 3. Copia las carpetas `Data` (configuración e historial) y `Captures` de la versión anterior a la nueva.
-4. Abre el `SnapTools.exe` nuevo. Cuando veas que todo está, borra la carpeta anterior.
+4. Cambia el nombre de la carpeta anterior, por ejemplo a `SnapTools-anterior`. Así, si tenías activado *Iniciar con
+   Windows*, pasará a abrir la versión nueva.
+5. Abre el `SnapTools.exe` nuevo. Cuando veas que todo está, borra la carpeta anterior.
 
 ## Primeros pasos
 
@@ -102,7 +122,7 @@ El resto está en la [guía de atajos](docs/shortcuts.md).
 ## Privacidad
 
 SnapTools no recoge datos: no hay cuentas, telemetría ni anuncios, y tus capturas no salen de tu equipo si tú no las
-compartes. Solo se conecta a internet para buscar versiones nuevas en GitHub, una vez por semana, y se puede desactivar. Al hacerlo, GitHub
+compartes. Solo se conecta a internet para buscar versiones nuevas en GitHub, una vez por semana, y se puede desactivar. También para descargarlas si pulsas *Actualizar*. Al hacerlo, GitHub
 recibe tu dirección IP, como al visitar cualquier página.
 
 El **historial** guarda en tu equipo las últimas capturas tal como se hicieron, sin censurar. Se puede limitar,
@@ -124,7 +144,8 @@ Es un proyecto personal, sin soporte garantizado ni plazos de respuesta. Solo se
 Hace falta:
 
 - .NET SDK 10.0.405 (fijado en `global.json`);
-- Visual Studio 2026 o sus Build Tools con la carga de trabajo **C++**, que necesita Native AOT.
+- Visual Studio 2026 o sus Build Tools con la carga de trabajo **C++**, que necesita Native AOT;
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php), solo para generar el instalador: `winget install JRSoftware.InnoSetup`.
 
 ```powershell
 dotnet build src/SnapTools.App/SnapTools.App.csproj
@@ -138,7 +159,7 @@ dotnet test --project tests/SnapTools.Effects.Tests
 pwsh packaging/build.ps1
 ```
 
-Deja en `artifacts` el ZIP portable, el MSIX y `SHA256SUMS.txt`. Con `-Certificate` firma el ejecutable y el MSIX; sin
+Deja en `artifacts` el ZIP portable, el instalador, el MSIX y `SHA256SUMS.txt`. Con `-SkipInstaller` no hace falta Inno Setup. Con `-Certificate` firma el ejecutable y el MSIX; sin
 él, el MSIX solo sirve para revisarlo, porque Windows no deja instalarlo.
 
 Las pruebas de humo usan el programa ya publicado, en un escritorio de Windows aparte que no se ve. No puede haber
@@ -149,14 +170,21 @@ $env:SNAPTOOLS_EXE = Resolve-Path artifacts/publish/SnapTools.exe
 dotnet test --project tests/SnapTools.Smoke.Tests -c Release
 ```
 
+El instalador se prueba instalando, actualizando y desinstalando de verdad. Si ya usas SnapTools en ese usuario de
+Windows, la prueba no empieza, para no tocar tus datos:
+
+```powershell
+pwsh packaging/test-installer.ps1 -Installer (Get-Item artifacts/SnapTools-*-setup-win-x64.exe)
+```
+
 ### Integración y publicación (CI/CD)
 
-GitHub Actions compila, prueba y publica. No hay que subir ningún ZIP a mano.
+GitHub Actions compila, prueba y publica. No hay que subir ningún archivo a mano.
 
 | Cuándo | Qué hace |
 |---|---|
-| Al subir a `main` o abrir un pull request ([`ci.yml`](.github/workflows/ci.yml)) | Busca dependencias con vulnerabilidades conocidas, pasa todas las pruebas y empaqueta. Deja el resultado como artefacto |
-| Al subir una etiqueta `v*` ([`release.yml`](.github/workflows/release.yml)) | Prueba, empaqueta, abre la app sacada del ZIP, comprueba el SHA-256 de la descarga y **publica la versión** |
+| Al subir a `main` o abrir un pull request ([`ci.yml`](.github/workflows/ci.yml)) | Busca dependencias con vulnerabilidades conocidas, pasa todas las pruebas, empaqueta y prueba el instalador. Deja el resultado como artefacto |
+| Al subir una etiqueta `v*` ([`release.yml`](.github/workflows/release.yml)) | Prueba, empaqueta, abre la app sacada del ZIP, prueba el instalador, lo firma para *Actualizar*, comprueba el SHA-256 de la descarga y **publica la versión** |
 | Cada semana ([Dependabot](.github/dependabot.yml)) | Propone actualizar las dependencias con un pull request |
 
 **Para publicar una versión** basta con subir su etiqueta, desde `main`:
@@ -174,8 +202,24 @@ git push origin v1.2.0
 - Para ensayarlo sin publicar: *Actions → Release → Run workflow*.
 
 Para firmar hacen falta los secretos `SIGNING_PFX` (en Base64) y `SIGNING_PFX_PASSWORD` en el entorno `release`, y quitar
-el aviso de que no está firmado de [`release-notes.md`](packaging/release-notes.md). Sin ellos solo se publica el ZIP.
+el aviso de que no está firmado de [`release-notes.md`](packaging/release-notes.md). Sin ellos se publican el instalador y el ZIP, sin firmar.
 Con firma quedan además los manifiestos de winget como artefacto, para enviarlos a mano.
+
+#### La clave de «Actualizar»
+
+El botón *Actualizar* solo abre instaladores firmados con una clave propia del proyecto, que no tiene nada que ver con el
+certificado de Windows. Se crea una vez:
+
+```powershell
+pwsh packaging/new-update-key.ps1 -PrivateKey "$HOME\snaptools-update-key.pem"
+```
+
+- La pública queda en `packaging/update-key.pub`: súbela al repositorio **antes** de publicar. Las versiones compiladas sin
+  ella no muestran el botón.
+- La privada va en el secreto `UPDATE_SIGNING_KEY` del entorno `release`; el script dice cómo. Guarda además una copia fuera
+  del equipo. Si la pierdes, quien ya tenga SnapTools instalado tendrá que descargar a mano la versión siguiente.
+- Protege de que alguien cambie los archivos de una versión, no de que entre en la cuenta de GitHub: quien pueda publicar,
+  puede firmar. Protege la cuenta con verificación en dos pasos.
 
 ### Estructura
 
@@ -210,12 +254,12 @@ flowchart TD
     Resident["<b>Residente</b> · Win32<br/>ResidentApp, CaptureController<br/>siempre en la bandeja"]
     Editor["<b>Editor</b> · WinUI 3<br/>EditorWindow, EditorHost<br/>un proceso por cada editor"]
     Windows["<b>Ventanas</b> · WinUI 3<br/>MainWindow, SettingsWindow,<br/>HistoryWindow, WelcomeWindow"]
-    Update["<b>Versiones nuevas</b><br/>UpdateCheck<br/>termina al responder"]
+    Update["<b>Versiones nuevas</b><br/>UpdateCheck, UpdateInstall<br/>termina al responder"]
     GitHub([GitHub])
 
     Resident ==>|"imagen<br/>(ImageChannel)"| Editor
     Resident -->|abre| Windows
-    Resident -->|cada semana| Update
+    Resident -->|"cada semana o al<br/>pulsar Actualizar"| Update
     Update --> GitHub
     Editor -.->|"órdenes<br/>(SingleInstance)"| Resident
     Windows -.->|"órdenes<br/>(SingleInstance)"| Resident

@@ -37,7 +37,7 @@ jobs:
           dotnet test --project tests/SnapTools.Core.Tests -c Release
           dotnet test --project tests/SnapTools.Effects.Tests -c Release
 
-      # ZIP portable y MSIX sin firmar; falla si el ejecutable pasa de 15 MB.
+      # ZIP portable, instalador y MSIX sin firmar; falla si el ejecutable pasa de 15 MB.
       - name: Empaquetar
         shell: pwsh
         run: ./packaging/build.ps1
@@ -47,6 +47,10 @@ jobs:
         run: |
           $env:SNAPTOOLS_EXE = Resolve-Path artifacts/publish/SnapTools.exe
           dotnet test --project tests/SnapTools.Smoke.Tests -c Release
+
+      - name: Instalar, actualizar y desinstalar
+        shell: pwsh
+        run: ./packaging/test-installer.ps1 -Installer (Get-Item artifacts/SnapTools-*-setup-win-x64.exe)
 
       - name: Resumen de tamaños
         shell: pwsh

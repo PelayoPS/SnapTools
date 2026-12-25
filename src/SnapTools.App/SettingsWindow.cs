@@ -171,10 +171,21 @@ public sealed class SettingsWindow : Window
     private void AddUpdates()
     {
         AddCheck(Strings.CheckForUpdates, Settings.CheckForUpdates, (x, v) => x.CheckForUpdates = v);
-        var result = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        var result = new TextBlock { TextWrapping = TextWrapping.Wrap };
         string? found = UpdateCheck.IsNewer(Settings.AvailableUpdate) ? Settings.AvailableUpdate : null;
         var view = TextButton(Strings.UpdateView, () => { if (found is not null) UpdateCheck.OpenReleasePage(found); });
-        Button search = null!;
+        Button search = null!, install = null!;
+        install = TextButton(Strings.UpdateInstall, async () =>
+        {
+            if (found is null) return;
+            search.IsEnabled = install.IsEnabled = false;
+            result.Text = Strings.UpdateDownloading(found);
+            Announce(install, result.Text);
+            var outcome = await UpdateInstall.StartAsync(found); // si va bien, el instalador cierra esta ventana
+            search.IsEnabled = install.IsEnabled = true;
+            result.Text = outcome == UpdateResult.Started ? Strings.UpdateRestarts : UpdateScheduler.UpdateError(outcome);
+            Announce(install, result.Text);
+        });
         search = TextButton(Strings.UpdateSearch, async () =>
         {
             search.IsEnabled = false;
@@ -198,10 +209,12 @@ public sealed class SettingsWindow : Window
         {
             result.Text = text;
             view.Visibility = found is null ? Visibility.Collapsed : Visibility.Visible;
+            install.Visibility = UpdateInstall.IsAvailable ? view.Visibility : Visibility.Collapsed;
         }
 
         Show(found is null ? "" : Strings.UpdateTitle(found));
-        _page.Children.Add(Horizontal(8, search, view, result));
+        _page.Children.Add(Horizontal(8, search, install, view));
+        _page.Children.Add(result);
     }
 
     private static void OpenFolder(string path)

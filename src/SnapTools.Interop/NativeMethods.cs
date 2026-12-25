@@ -169,6 +169,10 @@ public static unsafe partial class User32
 
     [LibraryImport(Dll)]
     [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindowEnabled(nint hwnd);
+
+    [LibraryImport(Dll)]
+    [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsIconic(nint hwnd);
 
     [LibraryImport(Dll)]

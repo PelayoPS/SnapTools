@@ -33,7 +33,7 @@ $changes = $changes -replace '(?<=\S)\r?\n *(?!\s|[-*+]\s|[#>|]|\d+\.\s|```)', '
 if ($Version.Contains('-')) { $changes = "> Versión de prueba: puede fallar. / Test version: it may fail.`n`n$changes" }
 
 $values = @{
-    Zip = "SnapTools-$Version-portable-win-x64.zip"; Repository = $Repository; Files = "$Repository/blob/v$Version"; Changes = $changes
+    Setup = "SnapTools-$Version-setup-win-x64.exe"; Zip = "SnapTools-$Version-portable-win-x64.zip"; Repository = $Repository; Files = "$Repository/blob/v$Version"; Changes = $changes
 }
 $text = Get-Content (Join-Path $PSScriptRoot 'release-notes.md') -Raw
 foreach ($key in $values.Keys) { $text = $text.Replace("{{$key}}", $values[$key]) }

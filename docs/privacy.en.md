@@ -9,16 +9,21 @@ unless you share it.
 
 ## When it goes online
 
-For one thing only: **looking for new versions**. Once a week, and when you press *Look for updates now*, it asks GitHub
-for the public list of SnapTools versions.
+Only for new versions:
+
+- **Looking for them.** Once a week, and when you press *Look for updates now*, it asks GitHub for the public list of
+  SnapTools versions.
+- **Downloading one**, only when you press *Update* in the installed version. It gets the installer and its signature from
+  GitHub, and does not open it if the signature is not the project's.
+
+In both cases:
 
 - **It sends nothing about you or your captures.** GitHub receives the same as when you visit a page: your IP address and
   the name of the program, "SnapTools". GitHub is a company based in the United States. What it does with that data is
   in the [GitHub privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
-- **It does not download or install anything on its own.** If there is a new version, it tells you and opens its page if
-  you ask it to.
-- **You can turn it off** in the welcome window or in *Settings → About*. The first check waits five minutes.
-- **The maintainer of SnapTools receives nothing** from that check. GitHub only shows how many times each file has been
+- **It does not download or install anything on its own.** If there is a new version, it tells you and you decide.
+- **You can turn the check off** in the welcome window or in *Settings → About*. The first check waits five minutes.
+- **The maintainer of SnapTools receives nothing** from those connections. GitHub only shows how many times each file has been
   downloaded, not by whom.
 - If you build it yourself, it does not look for versions unless you set a repository.
 
@@ -33,6 +38,7 @@ request is made.
 | **History**: the image exactly as captured, a thumbnail, the app name and the window title | The latest 200 captures or 500 MB (you can change it) | *Settings → History*, or *Delete all* in the history window |
 | **Recovery copy** of what you are editing | Deleted when the editor closes. After an unexpected exit, until you decide what to do with it; if you recover it, 7 more days | On startup, SnapTools asks whether to open or delete it |
 | **Temporary files** for images you pin to the screen or drag to another app | 10 minutes and 1 day. Deleted when SnapTools starts and exits | — |
+| **Installer downloaded** with *Update* | Deleted when the updated SnapTools starts | — |
 | **Settings** | Until you delete them | *Settings → Open data folder* |
 | **Error log**, to diagnose problems | 2 MB at most, plus the previous file | You can delete it at any time |
 
@@ -46,16 +52,19 @@ Captures made only to copy their text (OCR) are not kept in the history.
 
 | Version | Settings | History, recovery, temporary files and log |
 |---|---|---|
-| Installer (MSIX) | `%LOCALAPPDATA%\Packages\SnapTools_…\LocalState` | The same folder |
+| Installed | `%APPDATA%\SnapTools` | `%LOCALAPPDATA%\SnapTools` |
+| MSIX package | `%LOCALAPPDATA%\Packages\SnapTools_…\LocalState` | The same folder |
 | Portable | `Data`, inside the program folder | The same folder |
 | Portable without permission to write in its folder | `%APPDATA%\SnapTools` | `%LOCALAPPDATA%\SnapTools` |
 
-When you uninstall the MSIX, Windows deletes that data. With the portable version, just delete the program folder. The
-captures you saved are kept when the MSIX is uninstalled: they are in `Pictures\SnapTools` or in the folder you chose. In
+When you uninstall the installed version, the uninstaller asks whether to delete that data; if you say no, it stays in
+those folders. With the MSIX, Windows deletes it. With the portable version, just delete the program folder. The
+captures you saved are kept when you uninstall: they are in `Pictures\SnapTools` or in the folder you chose. In
 the portable version they are in `Captures`, inside the program folder, unless you chose another one: move them out
 before deleting it.
 
-In the Windows Registry it only writes the *Start with Windows* entry, and only if you turn that option on.
+In the Windows Registry, SnapTools only writes the *Start with Windows* entry, and only if you turn that option on. The
+installer adds the one needed to appear in *Installed apps*. Uninstalling removes both.
 
 ## Worth knowing before you share
 
