@@ -46,15 +46,24 @@ internal sealed class ShapeTool(EditorCanvas canvas, ToolKind kind) : EditorTool
         _down = false;
     }
 
-    public override void OnPointerEnded() => _down = false;
+    /// <summary>Si se pierde el ratón a medio dibujar no se crea nada: tampoco puede quedarse a la vista.</summary>
+    public override void OnPointerEnded() => Cancel();
+
+    public override void Deactivate() => Cancel();
 
     public override bool OnKeyDown(VirtualKey key, Modifiers mods)
     {
         if (key != VirtualKey.Escape || _preview is null) return false;
-        _preview = null;
-        _down = false;
-        Canvas.Invalidate();
+        Cancel();
         return true;
+    }
+
+    private void Cancel()
+    {
+        _down = false;
+        if (_preview is null) return;
+        _preview = null;
+        Canvas.Invalidate();
     }
 
     private string Label => Kind switch

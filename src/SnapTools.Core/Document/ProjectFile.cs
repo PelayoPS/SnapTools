@@ -81,8 +81,15 @@ public static class ProjectFile
         ProjectData data;
         using (var s = docEntry.Open())
         {
-            data = JsonSerializer.Deserialize(s, ProjectJsonContext.Default.ProjectData)
-                ?? throw new InvalidDataException(Strings.ProjectDamaged);
+            try
+            {
+                data = JsonSerializer.Deserialize(s, ProjectJsonContext.Default.ProjectData)
+                    ?? throw new InvalidDataException(Strings.ProjectDamaged);
+            }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException) // sin "type" no se sabe qué objeto es
+            {
+                throw new InvalidDataException(Strings.ProjectDamaged, ex);
+            }
         }
         if (data.Version > CurrentVersion) throw new InvalidDataException(Strings.ProjectTooNew(data.Version));
         long bytes = (long)data.Width * data.Height * PixelBuffer.BytesPerPixel;
@@ -96,6 +103,7 @@ public static class ProjectFile
         var image = new PixelBuffer(data.Width, data.Height, pixels) { SourceDpi = data.SourceDpi };
 
         var objects = data.Objects ?? ImmutableList<Annotation>.Empty;
+        if (!ProjectValidation.AreValid(objects)) throw new InvalidDataException(Strings.ProjectDamaged);
         var crop = data.Crop is { } c && !c.Intersect(image.Bounds).IsEmpty ? c.Intersect(image.Bounds) : (PixelRect?)null;
         var state = DocumentState.Empty with { Objects = objects, Crop = crop, Presentation = (data.Presentation ?? Presentation.None).Normalize() };
         return new EditorDocument(image, data.Info ?? new CaptureInfo(DateTime.Now, CaptureKind.File), state);

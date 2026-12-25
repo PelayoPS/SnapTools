@@ -61,10 +61,21 @@ internal sealed class PenTool(EditorCanvas canvas, ToolKind kind) : EditorTool(c
     public override bool OnKeyDown(VirtualKey key, Modifiers mods)
     {
         if (key != VirtualKey.Escape || _points.Count == 0) return false;
+        Cancel();
+        return true;
+    }
+
+    /// <summary>Si se pierde el ratón a medio trazo no se crea nada: tampoco puede quedarse a la vista.</summary>
+    public override void OnPointerEnded() => Cancel();
+
+    public override void Deactivate() => Cancel();
+
+    private void Cancel()
+    {
         _points.Clear();
+        if (_preview is null) return;
         _preview = null;
         Canvas.Invalidate();
-        return true;
     }
 
     private void UpdatePreview()

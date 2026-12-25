@@ -31,6 +31,9 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
 
     public bool IsEditing => _box is not null;
 
+    /// <summary>Se está editando un texto que ya estaba en el documento.</summary>
+    public bool IsEditingExisting => _editing is not null;
+
     public override void Deactivate() => CommitEdit();
 
     public override void OnPressed(Vector2 p, Modifiers mods)
@@ -96,10 +99,10 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
     }
 
     /// <summary>Cambio de estilo desde la barra de propiedades mientras se escribe.</summary>
-    public override void OnStyleChanged(ToolStyleSettings style)
+    public override void OnStyleChanged(Action<ToolStyleSettings> change)
     {
         if (_box is null) return;
-        _style = StyleFactory.Text(style);
+        _style = StyleFactory.Restyle(_style, change);
         ApplyStyleToBox();
         Remeasure();
     }

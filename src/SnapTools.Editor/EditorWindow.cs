@@ -56,6 +56,10 @@ public sealed partial class EditorWindow : Window
 
     private readonly EditorDocument _document;
     private readonly IEditorHost _host;
+    // Copia propia de los ajustes del editor y cómo estaban al abrirlo: al cerrar se guarda solo lo que ha cambiado aquí.
+    private readonly EditorSettings _settings, _openedSettings;
+    private readonly string _openedTheme;
+    private string _theme;
     private readonly EditorCanvas _canvas;
     private readonly Grid _root;
     private readonly StackPanel _properties;
@@ -74,14 +78,18 @@ public sealed partial class EditorWindow : Window
 
     public event Action? FirstDraw;
 
-    public EditorWindow(EditorDocument document, IEditorHost host)
+    /// <param name="isProject">Es un proyecto guardado: conserva su borde y su sombra, no toma los de las capturas nuevas.</param>
+    public EditorWindow(EditorDocument document, IEditorHost host, bool isProject = false)
     {
         _document = document;
         _host = host;
+        _openedSettings = host.Settings.Editor.Clone();
+        _settings = _openedSettings.Clone();
+        _theme = _openedTheme = host.Settings.Theme;
         Title = $"{Strings.EditorTitle} · {document.BaseImage.Width} × {document.BaseImage.Height}";
         SystemBackdrop = new MicaBackdrop();
 
-        var editor = host.Settings.Editor;
+        var editor = _settings;
         _canvas = new EditorCanvas(document, kind => editor.StyleFor(kind));
 
         _root = new Grid();
@@ -213,7 +221,7 @@ public sealed partial class EditorWindow : Window
         _root.Children.Add(statusBar);
 
         Content = _root;
-        ApplyTheme(this, _root, host.Settings.Theme);
+        ApplyTheme(this, _root, _theme);
 
         _statusTimer = DispatcherQueue.CreateTimer();
         _statusTimer.Interval = TimeSpan.FromSeconds(4);
@@ -227,7 +235,7 @@ public sealed partial class EditorWindow : Window
         _canvas.ToolChanged += OnToolChanged;
         _canvas.SelectionChanged += () =>
         {
-            if (_canvas.CurrentTool == ToolKind.Select) RebuildProperties();
+            ShowSelectionProperties();
             UpdateHint();
             AnnounceSelection();
         };
@@ -258,6 +266,7 @@ public sealed partial class EditorWindow : Window
         {
             if (e.Key == VirtualKey.Space) _canvas.SetSpaceDown(false);
         };
+        AppWindow.Closing += OnClosing;
         Closed += (_, _) =>
         {
             Log.Info($"Editor: {_canvas.FrameStats}");
@@ -266,11 +275,12 @@ public sealed partial class EditorWindow : Window
             SaveEditorSettings();
         };
 
-        if (editor.Presentation.ApplyByDefault)
+        if (editor.Presentation.ApplyByDefault && !isProject)
         {
             _document.History.Apply(_document.State.WithPresentation(editor.Presentation.ToPresentation()), "Borde y sombra");
             _document.History.EndMerge();
         }
+        _savedState = _document.State; // así se ha abierto: todavía no hay nada que perder
 
         var startTool = editor.LastTool;
         _canvas.SetTool(startTool == ToolKind.Select ? ToolKind.Arrow : startTool);
@@ -313,6 +323,7 @@ public sealed partial class EditorWindow : Window
             var timer = PerfTimer.Start();
             var image = _canvas.RenderOutput();
             bool ok = _host.CopyImage(image);
+            if (ok) _savedState = _document.State;
             Log.Info($"Editor: copiado {image.Width}×{image.Height} en {timer.ElapsedMs:F0} ms");
             ShowStatus(ok ? Strings.CopiedToClipboard : Strings.CopyFailed);
         }
@@ -323,34 +334,91 @@ public sealed partial class EditorWindow : Window
         }
     }
 
-    private async Task SaveAsync()
+    /// <returns>True si se ha guardado.</returns>
+    private Task<bool> SaveAsync() => TrackSave(async () => await _host.QuickSaveAsync(_canvas.RenderOutput(), _document.Info));
+
+    /// <returns>False si se cancela o falla.</returns>
+    private Task<bool> SaveAsAsync() => TrackSave(() => _host.SaveAsAsync(Hwnd, _document, _canvas.RenderOutput));
+
+    /// <summary>Guardados en marcha: cerrar la ventana los espera, porque con ella termina el proceso.</summary>
+    private Task _saves = Task.CompletedTask;
+
+    private Task<bool> TrackSave(Func<Task<string?>> save)
+    {
+        var task = SaveCoreAsync(save);
+        _saves = Task.WhenAll(_saves, task);
+        return task;
+    }
+
+    private async Task<bool> SaveCoreAsync(Func<Task<string?>> save)
     {
         try
         {
-            var image = _canvas.RenderOutput();
-            var path = await _host.QuickSaveAsync(image, _document.Info);
+            _canvas.FinishPendingEdit();
+            var state = _document.State; // lo que se dibuje mientras se guarda ya no va en el archivo
+            if (await save() is not { } path) return false;
+            _savedState = state;
             OnSaved(path);
+            return true;
         }
         catch (Exception ex)
         {
             Log.Error("Editor: fallo al guardar", ex);
             ShowStatus(Strings.SaveFailed(ex.Message));
+            return false;
         }
     }
 
-    private async Task SaveAsAsync()
+    // ---------------------------------------------------------------- Cerrar
+
+    /// <summary>
+    /// Lo último que se ha guardado o copiado. Se compara por referencia: los estados son inmutables y
+    /// deshacer hasta aquí devuelve este mismo.
+    /// </summary>
+    private DocumentState _savedState;
+    private bool _closeConfirmed, _confirmingClose;
+
+    private void OnClosing(AppWindow sender, AppWindowClosingEventArgs e)
     {
+        if (_closeConfirmed) return;
         _canvas.FinishPendingEdit();
+        if (_saves.IsCompleted && ReferenceEquals(_document.State, _savedState)) return;
+        e.Cancel = true;
+        if (!_confirmingClose) _ = ConfirmCloseAsync();
+    }
+
+    private async Task ConfirmCloseAsync()
+    {
+        _confirmingClose = true;
         try
         {
-            var path = await _host.SaveAsAsync(Hwnd, _document, _canvas.RenderOutput);
-            if (path is not null) OnSaved(path);
+            await _saves;
+            await Task.Yield(); // el diálogo no puede abrirse dentro del propio evento de cierre
+            if (!ReferenceEquals(_document.State, _savedState))
+            {
+                bool close = _host.AskUnsaved(Hwnd) switch
+                {
+                    UnsavedChoice.Save => await SaveAsync(),
+                    UnsavedChoice.SaveAs => await SaveAsAsync(),
+                    UnsavedChoice.Discard => true,
+                    _ => false,
+                };
+                if (!close) return;
+            }
         }
         catch (Exception ex)
         {
-            Log.Error("Editor: fallo en Guardar como", ex);
-            ShowStatus(Strings.SaveFailed(ex.Message));
+            Log.Error("Editor: no se pudo preguntar por los cambios sin guardar", ex);
+            ShowStatus(ex.Message);
+            _closeConfirmed = true; // la próxima vez se cierra: la ventana no puede quedarse sin forma de cerrarla
+            return;
         }
+        finally
+        {
+            _confirmingClose = false;
+        }
+        _closeConfirmed = true;
+        Close();
     }
 
     private void OnSaved(string path)
@@ -414,8 +482,15 @@ public sealed partial class EditorWindow : Window
     {
         _canvas.FinishPendingEdit();
         var tool = _canvas.CurrentTool;
-        if (tool.IsRememberable()) _host.Settings.Editor.LastTool = tool;
-        try { _host.SaveSettings(); }
+        if (tool.IsRememberable()) _settings.LastTool = tool;
+        try
+        {
+            _host.SaveSettings(s =>
+            {
+                s.Editor.MergeChanges(_openedSettings, _settings);
+                if (_theme != _openedTheme) s.Theme = _theme;
+            });
+        }
         catch (Exception ex) { Log.Warn($"No se pudieron guardar los ajustes del editor: {ex.Message}"); }
     }
 
@@ -591,7 +666,7 @@ public sealed partial class EditorWindow : Window
     /// <summary>Al deshacer o rehacer, el objeto elegido puede tener otro color o grosor: la barra lo refleja.</summary>
     private void ShowSelectionStyle()
     {
-        if (_canvas.CurrentTool == ToolKind.Select && _canvas.Selection.Count > 0) RebuildProperties();
+        if (_canvas.CurrentTool is ToolKind.Select or ToolKind.Text && _canvas.Selection.Count > 0) RebuildProperties();
     }
 
     private void DeleteSelection()
@@ -639,7 +714,7 @@ public sealed partial class EditorWindow : Window
     {
         var target = _eyedropperTarget;
         _eyedropperTarget = null;
-        _host.Settings.Editor.AddRecentColor(color);
+        _settings.AddRecentColor(color);
         ShowStatus(Strings.ColorPicked(color.ToString()));
         if (target is not null)
         {
@@ -656,7 +731,19 @@ public sealed partial class EditorWindow : Window
 
     // ---------------------------------------------------------------- Propiedades
 
-    private sealed record Context(ToolKind Kind, ToolStyleSettings Style, ToolKind ApplyAs);
+    /// <param name="Kind">Tipo de objeto al que pertenecen las propiedades.</param>
+    /// <param name="Style">Lo que muestra la barra.</param>
+    /// <param name="ApplyAs">Herramienta activa.</param>
+    private sealed record Context(ToolKind Kind, ToolStyleSettings Style, ToolKind ApplyAs)
+    {
+        /// <summary>
+        /// Objetos que se editan; null = los que estén seleccionados al hacer el cambio. Se fijan al
+        /// montar la barra: un número escrito se confirma al perder el foco, cuando la selección puede ser ya otra.
+        /// </summary>
+        public int[]? Targets { get; set; }
+    }
+
+    private Context? _shown;
 
     /// <summary>
     /// Qué estilo edita la barra: el de la herramienta de dibujo activa (se recuerda) o, con la
@@ -666,14 +753,22 @@ public sealed partial class EditorWindow : Window
     {
         var tool = _canvas.CurrentTool;
         if (tool is ToolKind.Pen or ToolKind.Highlighter or ToolKind.Arrow or ToolKind.Line or ToolKind.Rectangle or ToolKind.Ellipse
-            or ToolKind.Text or ToolKind.Redact or ToolKind.Counter or ToolKind.Spotlight)
+            or ToolKind.Redact or ToolKind.Counter or ToolKind.Spotlight)
         {
-            return new Context(tool, _host.Settings.Editor.StyleFor(tool), tool);
+            return new Context(tool, _settings.StyleFor(tool), tool);
+        }
+        if (tool == ToolKind.Text)
+        {
+            // Con un texto elegido (se está editando o se acaba de escribir), la barra muestra el suyo.
+            var remembered = _settings.StyleFor(tool);
+            return _canvas.SelectedObjects() is [TextObject text]
+                ? new Context(tool, StyleFactory.FromObject(text, remembered), tool) { Targets = [text.Id] }
+                : new Context(tool, remembered, tool) { Targets = [] };
         }
         if (tool == ToolKind.Select && _canvas.SelectedObjects() is [var first, ..])
         {
             var kind = StyleFactory.ToolFor(first);
-            return new Context(kind, StyleFactory.FromObject(first, _host.Settings.Editor.StyleFor(kind)), ToolKind.Select);
+            return new Context(kind, StyleFactory.FromObject(first, _settings.StyleFor(kind)), ToolKind.Select) { Targets = [.. _canvas.Selection] };
         }
         return null;
     }
@@ -681,28 +776,57 @@ public sealed partial class EditorWindow : Window
     private void ChangeStyle(Context ctx, Action<ToolStyleSettings> change, string property)
     {
         change(ctx.Style);
-        var updated = _canvas.SelectedObjects()
-            .Select(o => StyleFactory.ApplyTo(o, ctx.Style, ctx.ApplyAs))
+        if (ctx.ApplyAs != ToolKind.Select && _settings.StyleFor(ctx.ApplyAs) is var remembered && !ReferenceEquals(remembered, ctx.Style))
+        {
+            change(remembered); // lo que se cambia con una herramienta de dibujo se recuerda para lo siguiente
+        }
+        var targets = ctx.Targets is { } ids ? _document.State.Objects.Where(o => ids.Contains(o.Id)) : _canvas.SelectedObjects();
+        var updated = targets
+            .Select(o => StyleFactory.Restyle(o, change, ctx.Kind, ctx.ApplyAs))
             .OfType<Annotation>()
+            // Otra letra u otro tamaño ocupan otra cosa: el fondo y el marco del texto salen de su medida.
+            .Select(o => o is TextObject t ? t with { Size = AnnotationRenderer.MeasureText(_canvas.Device, t.Text, t.Style) } : o)
+            .Where(o => o != _document.State.Find(o.Id)) // sin cambios no hay nada que deshacer ni que guardar
             .ToList();
         if (updated.Count > 0) _canvas.Commit(_document.State.ReplaceAll(updated), "Estilo", "style:" + property);
-        _canvas.Tool.OnStyleChanged(ctx.Style);
+        _canvas.Tool.OnStyleChanged(change);
+    }
+
+    /// <summary>La barra sigue a la selección con las herramientas de selección y de texto.</summary>
+    private void ShowSelectionProperties()
+    {
+        if (_canvas.CurrentTool == ToolKind.Text)
+        {
+            // Pulsar un botón de la barra confirma el texto que se escribía. Rehacer la barra en ese
+            // momento se llevaría el botón antes de que llegue el clic, y no hace falta: el estilo es el mismo.
+            int[] ids = [.. _canvas.Selection];
+            bool editingAnother = _canvas.GetTool<Tools.TextTool>(ToolKind.Text).IsEditingExisting;
+            if (!editingAnother && ids.Length > 0 && _shown is { Kind: ToolKind.Text, Targets: { } shown } && (shown.Length == 0 || shown.SequenceEqual(ids)))
+            {
+                _shown.Targets = ids;
+                return;
+            }
+        }
+        else if (_canvas.CurrentTool != ToolKind.Select)
+        {
+            return;
+        }
+        RebuildProperties();
     }
 
     private void RebuildProperties()
     {
         _properties.Children.Clear();
         _cropWidth = _cropHeight = null;
+        _shown = null;
         if (_canvas.CurrentTool == ToolKind.Crop)
         {
             BuildCropProperties();
             return;
         }
-        if (EditContext() is not { } ctx)
-        {
-            return;
-        }
+        if (EditContext() is not { } ctx) return;
 
+        _shown = ctx;
         var s = ctx.Style;
         var kind = ctx.Kind;
         if (kind == ToolKind.Redact)
@@ -846,18 +970,20 @@ public sealed partial class EditorWindow : Window
     /// <summary>Panel de borde, esquinas y sombra. Los valores se recuerdan en los ajustes.</summary>
     private StackPanel BuildFramePanel()
     {
-        var ps = _host.Settings.Editor.Presentation;
+        // Una copia con lo que tiene el documento: abrir el panel no cambia lo recordado, que es también
+        // lo que reciben las capturas nuevas.
+        var ps = _settings.Presentation.With(_document.State.Presentation);
         var panel = new StackPanel { Spacing = 10, MinWidth = 300 };
 
         void Apply()
         {
-            var next = _document.State.WithPresentation(ps.Border || ps.Corners || ps.Shadow ? ps.ToPresentation() : Presentation.None);
+            bool any = ps.Border || ps.Corners || ps.Shadow;
+            if (any) _settings.Presentation = ps with { };
+            var next = _document.State.WithPresentation(any ? ps.ToPresentation() : Presentation.None);
             _canvas.Commit(next, "Borde y sombra", "presentation");
             _canvas.ZoomFit();
         }
 
-        // Sin presentación activa, el panel muestra los últimos valores con las casillas desmarcadas.
-        if (_document.State.Presentation.IsNone) ps.Border = ps.Corners = ps.Shadow = false;
         panel.Children.Add(Heading(Strings.Frame, 14, AutomationHeadingLevel.Level1));
 
         panel.Children.Add(Horizontal(8,
@@ -875,7 +1001,7 @@ public sealed partial class EditorWindow : Window
             Number(Strings.ShadowBlur, ps.ShadowBlur, 0, 200, v => { ps.ShadowBlur = (float)v; ps.Shadow = true; Apply(); }).View,
             Label(Strings.ShadowOffset),
             Number(Strings.ShadowOffset, ps.ShadowOffsetY, -200, 200, v => { ps.ShadowOffsetY = (float)v; ps.Shadow = true; Apply(); }).View));
-        panel.Children.Add(Check(Strings.ApplyToNewCaptures, ps.ApplyByDefault, v => ps.ApplyByDefault = v));
+        panel.Children.Add(Check(Strings.ApplyToNewCaptures, ps.ApplyByDefault, v => _settings.Presentation.ApplyByDefault = ps.ApplyByDefault = v));
         return panel;
     }
 
@@ -922,10 +1048,10 @@ public sealed partial class EditorWindow : Window
 
     private ColorButton ColorControl(string tooltip, string value, Action<string> onChange, bool rebuild = false)
     {
-        var button = new ColorButton(tooltip, ArgbColor.Parse(value, ArgbColor.Red), () => _host.Settings.Editor.RecentColors);
+        var button = new ColorButton(tooltip, ArgbColor.Parse(value, ArgbColor.Red), () => _settings.RecentColors);
         button.ColorChosen += c =>
         {
-            _host.Settings.Editor.AddRecentColor(c);
+            _settings.AddRecentColor(c);
             onChange(c.ToString());
             if (rebuild) RebuildProperties();
             _canvas.FocusCanvas();
@@ -977,7 +1103,7 @@ public sealed partial class EditorWindow : Window
             var item = new MenuFlyoutItem { Text = $"{Strings.Theme}: {text}" };
             item.Click += (_, _) =>
             {
-                _host.Settings.Theme = value;
+                _theme = value;
                 ApplyTheme(this, _root, value);
             };
             themeItems.Add((value, item));
@@ -987,7 +1113,7 @@ public sealed partial class EditorWindow : Window
         {
             foreach (var (value, item) in themeItems)
             {
-                item.Icon = _host.Settings.Theme == value ? new FontIcon { Glyph = "\uE73E" } : null; // marca de verificación
+                item.Icon = _theme == value ? new FontIcon { Glyph = "\uE73E" } : null; // marca de verificación
             }
         };
         more.Flyout = menu;
@@ -1055,7 +1181,7 @@ public sealed partial class EditorWindow : Window
             int w = (int)width.Value, h = (int)height.Value;
             flyout.Hide();
             if (w == w0 && h == h0) return;
-            if ((long)w * h > 400_000_000)
+            if ((long)w * h > 400_000_000 || !RenderDevice.Fits(w, h))
             {
                 ShowStatus(Strings.ResizeTooLarge(w, h));
                 return;

@@ -4,16 +4,23 @@ using SnapTools.Core.Settings;
 
 namespace SnapTools.Editor;
 
+/// <summary>Qué hacer con los cambios sin guardar al cerrar.</summary>
+public enum UnsavedChoice { Cancel, Save, SaveAs, Discard }
+
 /// <summary>
 /// Servicios que el proceso anfitrión presta al editor (portapapeles, guardado, ajustes).
 /// El editor no conoce Win32 ni el sistema de archivos: así se puede probar y reutilizar.
 /// </summary>
 public interface IEditorHost
 {
+    /// <summary>Lo último guardado por cualquier ventana. Solo para leer: se cambia con <see cref="SaveSettings"/>.</summary>
     AppSettings Settings { get; }
 
-    /// <summary>Guarda los ajustes del editor (estilos por herramienta, colores recientes, tema).</summary>
-    void SaveSettings();
+    /// <summary>Aplica un cambio sobre lo último guardado y lo guarda.</summary>
+    void SaveSettings(Action<AppSettings> change);
+
+    /// <summary>Se va a cerrar el editor con cambios sin guardar: pregunta qué hacer con ellos.</summary>
+    UnsavedChoice AskUnsaved(nint owner);
 
     bool CopyImage(PixelBuffer image);
 

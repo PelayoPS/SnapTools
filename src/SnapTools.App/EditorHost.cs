@@ -29,27 +29,22 @@ internal sealed class EditorHost : IEditorHost, IDisposable
     public EditorHost(SettingsService settingsService)
     {
         _settingsService = settingsService;
-        Settings = settingsService.Current;
+        settingsService.WatchForExternalChanges(); // la carpeta o el formato pueden cambiar con el editor abierto
     }
 
-    public AppSettings Settings { get; }
+    public AppSettings Settings => _settingsService.Current;
 
-    /// <summary>
-    /// Guarda solo lo que pertenece al editor; lo demás queda como lo tenga el archivo, que el
-    /// residente o la ventana de configuración pueden haber cambiado mientras tanto.
-    /// </summary>
-    public void SaveSettings()
-    {
-        var editor = Settings.Editor;
-        var theme = Settings.Theme;
-        var lastFolder = Settings.LastSaveAsFolder;
-        _settingsService.Update(s =>
+    public void SaveSettings(Action<AppSettings> change) => _settingsService.Update(change);
+
+    public UnsavedChoice AskUnsaved(nint owner) =>
+        TaskDialog.Choose(owner, "SnapTools", Strings.UnsavedChanges, Strings.UnsavedChangesText,
+            Strings.UnsavedSave, Strings.UnsavedSaveAs, Strings.UnsavedDiscard) switch
         {
-            s.Editor = editor;
-            s.Theme = theme;
-            s.LastSaveAsFolder = lastFolder;
-        });
-    }
+            0 => UnsavedChoice.Save,
+            1 => UnsavedChoice.SaveAs,
+            2 => UnsavedChoice.Discard,
+            _ => UnsavedChoice.Cancel,
+        };
 
     public bool CopyImage(PixelBuffer image) => _clipboard.SetImage(image);
 
@@ -79,12 +74,13 @@ internal sealed class EditorHost : IEditorHost, IDisposable
 
         if (ProjectFile.IsProject(chosen.Path))
         {
-            // El proyecto lleva la imagen original para poder quitar la censura después.
+            // El proyecto lleva la imagen original para poder quitar la censura o el recorte después.
             var project = document;
-            if (document.State.HasRedactions)
+            bool redacted = document.State.HasRedactions, cropped = document.State.Crop is not null;
+            if (redacted || cropped)
             {
-                int choice = TaskDialog.Choose(owner, "SnapTools", Strings.ProjectKeepsOriginal, Strings.ProjectKeepsOriginalText,
-                    Strings.ProjectSaveEditable, Strings.ProjectSaveRedacted);
+                int choice = TaskDialog.Choose(owner, "SnapTools", Strings.ProjectKeepsOriginal, Strings.ProjectKeepsOriginalText(redacted, cropped),
+                    Strings.ProjectSaveEditable(redacted), redacted ? Strings.ProjectSaveRedacted : Strings.ProjectSaveCropped);
                 if (choice < 0) return null;
                 if (choice == 1) project = RedactionFlattener.Flatten(document);
             }
@@ -96,19 +92,22 @@ internal sealed class EditorHost : IEditorHost, IDisposable
             var chosenFormat = ImageEncoder.FormatFromPath(chosen.Path) ?? (ExportFormat)Math.Min(chosen.FilterIndex, (int)ExportFormat.Bmp);
             await ImageEncoder.SaveAsync(image, chosen.Path, chosenFormat, ImageEncoder.QualityFor(chosenFormat, Settings));
         }
-        Settings.LastSaveAsFolder = Path.GetDirectoryName(chosen.Path);
-        SaveSettings();
+        try
+        {
+            SaveSettings(s => s.LastSaveAsFolder = Path.GetDirectoryName(chosen.Path));
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"No se pudo recordar la carpeta: {ex.Message}"); // el archivo sí se ha guardado
+        }
         return chosen.Path;
     }
 
     public async Task<string> CreateDragFileAsync(PixelBuffer image, CaptureInfo info)
     {
         TempFiles.Cleanup();
-        Directory.CreateDirectory(TempFiles.DragDirectory);
         var name = FileNamer.Build(Settings.FileNameTemplate, info, image.Width, image.Height);
-        var path = FileNamer.UniquePath(TempFiles.DragDirectory, name, ".png");
-        await ImageEncoder.SaveAsync(image, path, ExportFormat.Png);
-        return path;
+        return await ImageEncoder.SaveNewAsync(image, TempFiles.DragDirectory, name, ExportFormat.Png);
     }
 
     public void ShowInFolder(string path) => ShellDialogs.ShowInFolder(path);
@@ -141,8 +140,7 @@ internal sealed class EditorHost : IEditorHost, IDisposable
         var text = await OcrService.RecognizeAsync(image);
         if (text is null) return Strings.OcrNoLanguage;
         if (text.Length == 0) return Strings.OcrNothing;
-        _clipboard.SetText(text);
-        return Strings.OcrCopied(text.Length);
+        return _clipboard.SetText(text) ? Strings.OcrCopied(text.Length) : Strings.CopyFailed;
     }
 
     // ---------------------------------------------------------------- Recuperación

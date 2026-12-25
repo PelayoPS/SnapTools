@@ -170,14 +170,36 @@ public static partial class Strings
         _ => hex,
     };
 
-    // Proyecto con censuras
+    // Cerrar el editor con cambios
+    public static string UnsavedChanges => T("Save the changes before closing?", "¿Guardar los cambios antes de cerrar?");
+    public static string UnsavedChangesText => T("If you close now, what you have changed since you last saved or copied the image will be lost.",
+        "Si cierras ahora, se perderá lo que has cambiado desde la última vez que guardaste o copiaste la imagen.");
+    public static string UnsavedSave => T("Save the image\nIn your captures folder.", "Guardar la imagen\nEn tu carpeta de capturas.");
+    public static string UnsavedSaveAs => T("Save as…\nChoose the folder and the format, or an editable project.", "Guardar como…\nElige la carpeta y el formato, o un proyecto editable.");
+    public static string UnsavedDiscard => T("Close without saving", "Cerrar sin guardar");
+
+    // Proyecto con censuras o recorte
     public static string ProjectKeepsOriginal => T("The project keeps the original image", "El proyecto conserva la imagen original");
-    public static string ProjectKeepsOriginalText => T(
-        "Anyone who opens the .snapt file could remove the redaction and see what is underneath.",
-        "Quien abra el archivo .snapt podría quitar la censura y ver lo que hay debajo.");
-    public static string ProjectSaveEditable => T(
-        "Save it editable\nFor your own use: the redaction can be changed or removed later.",
-        "Guardarlo editable\nPara ti: podrás cambiar o quitar la censura más adelante.");
+    public static string ProjectKeepsOriginalText(bool redacted, bool cropped) => (redacted, cropped) switch
+    {
+        (true, true) => T(
+            "Anyone who opens the .snapt file could remove the redaction or the crop and see what they hide.",
+            "Quien abra el archivo .snapt podría quitar la censura o el recorte y ver lo que ocultan."),
+        (false, true) => T(
+            "Anyone who opens the .snapt file could remove the crop and see what was left out.",
+            "Quien abra el archivo .snapt podría quitar el recorte y ver lo que queda fuera."),
+        _ => T(
+            "Anyone who opens the .snapt file could remove the redaction and see what is underneath.",
+            "Quien abra el archivo .snapt podría quitar la censura y ver lo que hay debajo."),
+    };
+    public static string ProjectSaveEditable(bool redacted) => redacted
+        ? T("Save it editable\nFor your own use: the redaction can be changed or removed later.",
+            "Guardarlo editable\nPara ti: podrás cambiar o quitar la censura más adelante.")
+        : T("Save it editable\nFor your own use: the crop can be changed or removed later.",
+            "Guardarlo editable\nPara ti: podrás cambiar o quitar el recorte más adelante.");
+    public static string ProjectSaveCropped => T(
+        "Save only the cropped area\nTo share it: what is cropped out is not in the file. What you drew stays editable.",
+        "Guardar solo la zona recortada\nPara compartirlo: lo que queda fuera no va en el archivo. Lo dibujado sigue siendo editable.");
     public static string ProjectSaveRedacted => T(
         "Save it with the redaction applied\nTo share it: what is redacted or cropped out is not in the file. What you drew on top stays editable.",
         "Guardarlo con la censura aplicada\nPara compartirlo: lo censurado y lo recortado no van en el archivo. Lo dibujado encima sigue siendo editable.");

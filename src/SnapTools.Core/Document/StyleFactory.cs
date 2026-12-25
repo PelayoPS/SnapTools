@@ -1,10 +1,9 @@
-using SnapTools.Core.Document;
 using SnapTools.Core.Settings;
 
-namespace SnapTools.Editor;
+namespace SnapTools.Core.Document;
 
 /// <summary>Traduce el estilo recordado de una herramienta a los estilos de los objetos, y al revés.</summary>
-internal static class StyleFactory
+public static class StyleFactory
 {
     public static ArgbColor Color(this ToolStyleSettings s) => ArgbColor.Parse(s.Color, ArgbColor.Red);
 
@@ -38,9 +37,35 @@ internal static class StyleFactory
         Outline: s.TextOutline ? ArgbColor.Parse(s.TextOutlineColor, ArgbColor.White) : null);
 
     /// <summary>
-    /// Aplica el estilo de la herramienta a un objeto ya dibujado (al cambiar un control con
-    /// objetos seleccionados). Devuelve null si el objeto no admite ese estilo.
+    /// Cambia una sola propiedad de un objeto ya dibujado (al tocar un control con objetos seleccionados):
+    /// parte del estilo del propio objeto, así que lo demás se queda como estaba. Devuelve null si el
+    /// objeto no admite ese estilo.
     /// </summary>
+    /// <param name="shown">De qué tipo de objeto son las propiedades que muestra la barra.</param>
+    /// <param name="tool">Herramienta activa.</param>
+    public static Annotation? Restyle(Annotation obj, Action<ToolStyleSettings> change, ToolKind shown, ToolKind tool)
+    {
+        var kind = ToolFor(obj);
+        var style = FromObject(obj, ToolStyleSettings.DefaultFor(kind));
+        var (width, opacity) = (style.Width, style.Opacity);
+        change(style);
+        // El grosor de un contador es su radio y la opacidad de un foco, lo que oscurece: no son
+        // la misma propiedad que en los demás objetos.
+        if ((kind == ToolKind.Counter) != (shown == ToolKind.Counter)) style.Width = width;
+        if ((kind == ToolKind.Spotlight) != (shown == ToolKind.Spotlight)) style.Opacity = opacity;
+        return ApplyTo(obj, style, tool);
+    }
+
+    /// <summary>Lo mismo para el texto que se está escribiendo, que aún no es un objeto.</summary>
+    public static TextStyle Restyle(TextStyle text, Action<ToolStyleSettings> change)
+    {
+        var style = ToolStyleSettings.DefaultFor(ToolKind.Text);
+        CopyText(text, style);
+        change(style);
+        return Text(style) with { Italic = text.Italic };
+    }
+
+    /// <summary>Aplica un estilo completo a un objeto. Devuelve null si el objeto no lo admite.</summary>
     public static Annotation? ApplyTo(Annotation obj, ToolStyleSettings s, ToolKind tool) => obj switch
     {
         StrokeObject st when tool is ToolKind.Pen or ToolKind.Highlighter or ToolKind.Select =>
@@ -54,7 +79,7 @@ internal static class StyleFactory
                 Fill = s.Fill,
                 FillColor = ArgbColor.Parse(s.FillColor, s.Color()),
             },
-        TextObject t when tool is ToolKind.Text or ToolKind.Select => t with { Style = Text(s) },
+        TextObject t when tool is ToolKind.Text or ToolKind.Select => t with { Style = Text(s) with { Italic = t.Style.Italic } },
         RedactionObject r when tool is ToolKind.Redact or ToolKind.Select =>
             r with { Kind = s.Redaction, Strength = s.RedactionStrength, Color = ArgbColor.Parse(s.Color, ArgbColor.Black) },
         CounterObject c when tool is ToolKind.Counter or ToolKind.Select =>
@@ -93,7 +118,7 @@ internal static class StyleFactory
     /// <summary>Lleva el estilo de un objeto al estilo de herramienta (para editar lo seleccionado).</summary>
     public static ToolStyleSettings FromObject(Annotation obj, ToolStyleSettings baseStyle)
     {
-        var s = baseStyle.Clone();
+        var s = baseStyle with { };
         switch (obj)
         {
             case StrokeObject st:
@@ -114,14 +139,7 @@ internal static class StyleFactory
                 s.FillColor = sh.FillColor.ToString();
                 break;
             case TextObject t:
-                s.Color = t.Style.Color.ToString();
-                s.FontFamily = t.Style.FontFamily;
-                s.FontSize = t.Style.FontSize;
-                s.Bold = t.Style.Bold;
-                s.TextBackground = t.Style.Background is not null;
-                if (t.Style.Background is { } bg) s.TextBackgroundColor = bg.ToString();
-                s.TextOutline = t.Style.Outline is not null;
-                if (t.Style.Outline is { } o) s.TextOutlineColor = o.ToString();
+                CopyText(t.Style, s);
                 break;
             case RedactionObject r:
                 s.Redaction = r.Kind;
@@ -138,6 +156,18 @@ internal static class StyleFactory
                 break;
         }
         return s;
+    }
+
+    private static void CopyText(TextStyle style, ToolStyleSettings s)
+    {
+        s.Color = style.Color.ToString();
+        s.FontFamily = style.FontFamily;
+        s.FontSize = style.FontSize;
+        s.Bold = style.Bold;
+        s.TextBackground = style.Background is not null;
+        if (style.Background is { } bg) s.TextBackgroundColor = bg.ToString();
+        s.TextOutline = style.Outline is not null;
+        if (style.Outline is { } outline) s.TextOutlineColor = outline.ToString();
     }
 
     private static void CopyStroke(StrokeStyle style, ToolStyleSettings s)

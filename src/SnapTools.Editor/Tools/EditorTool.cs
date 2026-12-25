@@ -58,8 +58,8 @@ internal abstract class EditorTool(EditorCanvas canvas, ToolKind kind)
     /// <summary>Confirma lo que la herramienta tenga a medias (texto en edición) antes de copiar, guardar o cerrar.</summary>
     public virtual void CommitPending() { }
 
-    /// <summary>El estilo de la herramienta ha cambiado en la barra de propiedades.</summary>
-    public virtual void OnStyleChanged(ToolStyleSettings style) { }
+    /// <summary>Se ha cambiado una propiedad del estilo en la barra.</summary>
+    public virtual void OnStyleChanged(Action<ToolStyleSettings> change) { }
 
     /// <summary>Pinta en coordenadas de imagen, encima de la escena.</summary>
     public virtual void DrawDocument(CanvasDrawingSession ds) { }

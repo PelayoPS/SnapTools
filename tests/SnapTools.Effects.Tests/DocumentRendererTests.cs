@@ -37,6 +37,42 @@ public class DocumentRendererTests
     }
 
     [Fact]
+    public void Imagenes_que_no_caben_en_la_gpu()
+    {
+        RenderDevice.Fits(1920, 1080).ShouldBeTrue();
+        RenderDevice.Fits(800, 100_000).ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// La capa de las censuras se reutiliza mientras no cambie nada de lo que depende. Un foco puesto
+    /// encima la cambia: la capa oscura es una sola y pasa a pintarse en su posición.
+    /// </summary>
+    [Fact]
+    public void Un_foco_encima_de_una_censura_se_ve_como_se_exporta()
+    {
+        var doc = WhiteDocument();
+        Add(doc, new SpotlightObject(doc.NewId(), new RectF(0, 0, 40, 40), ShapeKind.Rectangle, 0.5f));
+        Add(doc, new RedactionObject(doc.NewId(), new RectF(60, 60, 20, 20), RedactionKind.Pixelate, 4, ArgbColor.Black));
+        using var device = new CanvasDevice(forceSoftwareRenderer: true);
+        using var baseImage = RenderDevice.ToCanvasBitmap(device, doc.BaseImage);
+        using var canvasCompositor = new RedactionCompositor(device); // el del lienzo, que se conserva entre fotogramas
+
+        for (int step = 0; step < 4; step++)
+        {
+            if (step == 1) Add(doc, new SpotlightObject(doc.NewId(), new RectF(50, 0, 40, 40), ShapeKind.Rectangle, 0.8f));
+            if (step == 2) doc.History.Undo();
+            if (step == 3) doc.History.Redo();
+
+            using var frame = new CanvasRenderTarget(device, 100, 100, 96);
+            using (var ds = frame.CreateDrawingSession())
+            {
+                DocumentRenderer.DrawScene(ds, baseImage, doc.State.Objects, CanvasImageInterpolation.NearestNeighbor, canvasCompositor);
+            }
+            frame.GetPixelBytes().ShouldBe(DocumentRenderer.Render(doc, device).Data, $"paso {step}");
+        }
+    }
+
+    [Fact]
     public void Rectangulo_relleno_y_contorno()
     {
         var doc = WhiteDocument();

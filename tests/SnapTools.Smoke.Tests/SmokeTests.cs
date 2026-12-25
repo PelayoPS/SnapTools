@@ -80,6 +80,65 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         app.ShouldHaveNoErrors();
     });
 
+    /// <summary>Con cambios sin guardar pregunta; se puede seguir editando, guardar o descartarlos.</summary>
+    [Fact]
+    public void Closing_the_editor_with_unsaved_changes_asks_first() => app.Run(() =>
+    {
+        const int Discard = 2;
+        app.WriteSettings("""{ "language": "en", "saveFolder": "Closing" }""");
+        int Saved() => Directory.EnumerateFiles(Path.Combine(app.Folder, "Closing"), "*.png").Count();
+        var (process, window) = OpenAndEdit();
+        AskToClose(window);
+        Native.CancelDialog(WaitForDialog());
+        PublishedApp.WaitUntil("que se cierre el diálogo", () => Native.FindWindowW("#32770", "SnapTools") == 0);
+        process.HasExited.ShouldBeFalse();
+
+        AskToClose(window);
+        Native.ChooseInDialog(WaitForDialog(), 0);
+        process.WaitForExit(20000).ShouldBeTrue("guarda y se cierra");
+        process.ExitCode.ShouldBe(0);
+        Saved().ShouldBe(1);
+
+        (process, window) = OpenAndEdit();
+        AskToClose(window);
+        Native.ChooseInDialog(WaitForDialog(), Discard);
+        process.WaitForExit(20000).ShouldBeTrue("se cierra sin guardar");
+        Saved().ShouldBe(1);
+        app.ShouldHaveNoErrors();
+
+        (System.Diagnostics.Process, AutomationElement) OpenAndEdit()
+        {
+            const int Tab = 0x09, Delete = 0x2E;
+            var opened = app.Open($"--open \"{SampleProject()}\"");
+            nint hwnd = opened.Window.Current.NativeWindowHandle;
+            Native.PressKey(hwnd, 'V');
+            Native.PressKey(hwnd, Tab);
+            PublishedApp.WaitUntil("el botón de eliminar", () => PublishedApp.Named(opened.Window, "Delete") is not null);
+            Native.PressKey(hwnd, Delete);
+            PublishedApp.WaitUntil("que se pueda deshacer", () => PublishedApp.Named(opened.Window, "Undo") is { } undo && undo.Current.IsEnabled);
+            return opened;
+        }
+
+        static void AskToClose(AutomationElement editor) => ((WindowPattern)editor.GetCurrentPattern(WindowPattern.Pattern)).Close();
+    });
+
+    /// <summary>Lo que no se puede abrir explica por qué, en lugar de cerrarse sin más.</summary>
+    [Theory]
+    [InlineData("larga.png", "the image is too large (8 × 20000 px).")]
+    [InlineData("roto.snapt", "the project file is damaged.")]
+    public void A_file_that_cannot_be_opened_says_why(string name, string reason) => app.Run(() =>
+    {
+        var path = Path.Combine(app.Folder, name);
+        if (ProjectFile.IsProject(path)) SaveProject(path, new StrokeObject(1, [], new StrokeStyle(ArgbColor.Red, 4), Highlighter: false)); // un trazo sin puntos
+        else SaveImage(path, 8, 20000); // más de lo que admite una tarjeta gráfica
+        app.WriteSettings("""{ "language": "en" }""");
+
+        var process = app.Launch($"--open \"{path}\"");
+        var message = AutomationElement.FromHandle(WaitForDialog());
+        PublishedApp.WaitFor("la explicación", () => PublishedApp.Named(message, "Could not open the file: " + reason));
+        app.Close(process, message);
+    });
+
     /// <summary>El editor se quita de en medio para capturar y vuelve si se cancela.</summary>
     [Fact]
     public void New_capture_from_the_editor_can_be_cancelled() => app.Run(() =>
@@ -281,6 +340,13 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         Native.CountSockets(Environment.ProcessId).ShouldBe(before + 2);
     }
 
+    private static nint WaitForDialog()
+    {
+        nint dialog = 0;
+        PublishedApp.WaitUntil("el diálogo", () => (dialog = Native.FindWindowW("#32770", "SnapTools")) != 0);
+        return dialog;
+    }
+
     private static Color Pixel(BitmapSource image, int x, int y)
     {
         var bgra = new byte[4];
@@ -291,13 +357,17 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
     /// <summary>Un proyecto con la imagen en blanco y un rectángulo rojo en el centro.</summary>
     private string SampleProject()
     {
-        var path = Path.Combine(app.Folder, "muestra" + ProjectFile.Extension);
         var red = ArgbColor.FromRgb(255, 0, 0);
+        return SaveProject(Path.Combine(app.Folder, "muestra" + ProjectFile.Extension),
+            new ShapeObject(1, ShapeKind.Rectangle, new RectF(100, 50, 100, 100), new StrokeStyle(red, 4), FillMode.Both, red));
+    }
+
+    private static string SaveProject(string path, Annotation annotation)
+    {
         var image = new PixelBuffer(300, 200);
         image.Data.AsSpan().Fill(255);
         var document = new EditorDocument(image, new CaptureInfo(DateTime.Now, CaptureKind.File));
-        document.History.Apply(document.State.Add(new ShapeObject(document.NewId(), ShapeKind.Rectangle, new RectF(100, 50, 100, 100),
-            new StrokeStyle(red, 4), FillMode.Both, red)), "muestra");
+        document.History.Apply(document.State.Add(annotation), "muestra");
         ProjectFile.Save(path, document);
         return path;
     }
@@ -305,13 +375,17 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
     private string SampleImage()
     {
         var path = Path.Combine(app.Folder, "muestra.png");
-        if (File.Exists(path)) return path;
-        var pixels = new byte[640 * 400 * 4];
+        if (!File.Exists(path)) SaveImage(path, 640, 400);
+        return path;
+    }
+
+    private static void SaveImage(string path, int width, int height)
+    {
+        var pixels = new byte[width * height * 4];
         new Random(1).NextBytes(pixels);
         var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(640, 400, 96, 96, PixelFormats.Bgr32, null, pixels, 640 * 4)));
+        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, pixels, width * 4)));
         using var file = File.Create(path);
         encoder.Save(file);
-        return path;
     }
 }

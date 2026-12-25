@@ -94,7 +94,7 @@ public class ColorAndSettingsTests
         back.Editor.Tools[ToolKind.Arrow].Arrow.ShouldBe(ArrowStyle.Double);
         back.Editor.RecentColors.ShouldBe(["#FFE600"]);
 
-        var clone = back.Editor.Tools[ToolKind.Arrow].Clone();
+        var clone = back.Editor.Tools[ToolKind.Arrow] with { };
         clone.Width = 99;
         back.Editor.Tools[ToolKind.Arrow].Width.ShouldNotBe(99);
     }

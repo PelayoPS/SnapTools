@@ -27,7 +27,7 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
     /// <summary>Ancho/alto; null = libre.</summary>
     public float? Aspect { get; private set; }
 
-    public PixelRect PendingRect => Round(_rect);
+    public PixelRect PendingRect => CropGeometry.ToPixels(_rect, Document.BaseImage.Width, Document.BaseImage.Height);
 
     public event Action? RectChanged;
 
@@ -74,12 +74,17 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
                 _rect = moved with { X = x, Y = y };
                 break;
             case Mode.Resize:
-                _rect = ApplyAspect(SelectTool.ResizeFrame(_startRect, _handle, p - _start, keepAspect: false), _handle).Intersect(image);
+                var resized = SelectTool.ResizeFrame(_startRect, _handle, p - _start, keepAspect: false);
+                var (sideX, sideY) = SidesOf(_handle);
+                _rect = Aspect is { } ratio
+                    ? CropGeometry.WithAspect(_startRect, resized, sideX, sideY, ratio, image)
+                    : resized.Intersect(image);
                 break;
             case Mode.Create:
                 var created = RectF.FromPoints(_start, p);
-                if (Aspect is { } a) created = FitAspect(created, a, anchor: _start, toward: p);
-                _rect = created.Intersect(image);
+                _rect = Aspect is { } a
+                    ? CropGeometry.WithAspect(new RectF(_start.X, _start.Y, 0, 0), created, 1, 1, a, image)
+                    : created.Intersect(image);
                 break;
         }
         if (_rect.Width < 1 || _rect.Height < 1) _rect = _rect with { Width = MathF.Max(1, _rect.Width), Height = MathF.Max(1, _rect.Height) };
@@ -150,36 +155,10 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
         RectChanged?.Invoke();
     }
 
-    private RectF ApplyAspect(RectF r, Handle h)
-    {
-        if (Aspect is not { } a) return r;
-        bool horizontal = h is Handle.Left or Handle.Right;
-        bool vertical = h is Handle.Top or Handle.Bottom;
-        float w = r.Width, height = r.Height;
-        if (horizontal) height = w / a;
-        else if (vertical) w = height * a;
-        else if (w / height > a) height = w / a;
-        else w = height * a;
-        float x = h is Handle.TopLeft or Handle.BottomLeft or Handle.Left ? r.Right - w : r.X;
-        float y = h is Handle.TopLeft or Handle.TopRight or Handle.Top ? r.Bottom - height : r.Y;
-        return new RectF(x, y, w, height);
-    }
-
-    private static RectF FitAspect(RectF r, float a, Vector2 anchor, Vector2 toward)
-    {
-        float w = r.Width, h = r.Height;
-        if (w / MathF.Max(h, 1e-3f) > a) h = w / a; else w = h * a;
-        float x = toward.X >= anchor.X ? anchor.X : anchor.X - w;
-        float y = toward.Y >= anchor.Y ? anchor.Y : anchor.Y - h;
-        return new RectF(x, y, w, h);
-    }
-
-    private static PixelRect Round(RectF r)
-    {
-        int l = (int)MathF.Round(r.Left), t = (int)MathF.Round(r.Top);
-        int rr = (int)MathF.Round(r.Right), b = (int)MathF.Round(r.Bottom);
-        return new PixelRect(l, t, Math.Max(1, rr - l), Math.Max(1, b - t));
-    }
+    /// <summary>Lados que mueve un tirador: -1 izquierda o arriba, 1 derecha o abajo, 0 ninguno.</summary>
+    private static (int X, int Y) SidesOf(Handle h) => (
+        h is Handle.TopLeft or Handle.Left or Handle.BottomLeft ? -1 : h is Handle.Top or Handle.Bottom ? 0 : 1,
+        h is Handle.TopLeft or Handle.Top or Handle.TopRight ? -1 : h is Handle.Left or Handle.Right ? 0 : 1);
 
     public override void DrawDocument(CanvasDrawingSession ds)
     {

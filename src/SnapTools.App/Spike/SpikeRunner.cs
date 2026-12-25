@@ -168,7 +168,9 @@ internal static class SpikeRunner
 internal sealed class SpikeEditorHost : IEditorHost
 {
     public AppSettings Settings { get; } = new();
-    public void SaveSettings() { }
+    public void SaveSettings(Action<AppSettings> change) { }
+    public UnsavedChoice AskUnsaved(nint owner) => UnsavedChoice.Discard;
+    public void NewCapture(nint owner) { }
     public bool CopyImage(PixelBuffer image) => true;
     public Task<string> QuickSaveAsync(PixelBuffer image, CaptureInfo info) => Task.FromResult("");
     public Task<string?> SaveAsAsync(nint owner, SnapTools.Core.Document.EditorDocument document, Func<PixelBuffer> render) => Task.FromResult<string?>(null);

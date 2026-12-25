@@ -220,4 +220,46 @@ public class DocumentToolsTests
         Should.Throw<InvalidDataException>(() => ProjectFile.Load(ms));
         ProjectFile.IsProject("a.SNAPT").ShouldBeTrue();
     }
+
+    private const string Stroke = "\"style\":{\"color\":\"#FF0000\",\"width\":3,\"opacity\":1,\"dash\":\"Solid\"}";
+    private const string Line = "{\"type\":\"line\",\"id\":1,\"start\":[0,0],\"end\":[5,5]," + Stroke + "}";
+
+    /// <summary>JSON correcto con objetos que el editor nunca crea: dibujarlos lo cerraría.</summary>
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{\"id\":1}")]                                                                      // sin tipo
+    [InlineData("{\"type\":\"stroke\",\"id\":1,\"highlighter\":false," + Stroke + "}")]             // sin puntos
+    [InlineData("{\"type\":\"stroke\",\"id\":1,\"points\":[],\"highlighter\":false," + Stroke + "}")]
+    [InlineData("{\"type\":\"line\",\"id\":1,\"start\":[0,0],\"end\":[5,5]}")]                      // sin estilo
+    [InlineData("{\"type\":\"line\",\"id\":1,\"start\":[0,0],\"end\":[1e999,5]," + Stroke + "}")]
+    [InlineData("{\"type\":\"line\",\"id\":2147483647,\"start\":[0,0],\"end\":[5,5]," + Stroke + "}")]
+    [InlineData(Line + "," + Line)]                                                                 // mismo id
+    [InlineData("{\"type\":\"text\",\"id\":1,\"position\":[0,0],\"text\":\"a\",\"size\":[1,1],\"style\":{\"fontFamily\":\"Arial\",\"fontSize\":0,\"color\":\"#FF0000\"}}")]
+    [InlineData("{\"type\":\"redaction\",\"id\":1,\"rect\":[0,0,-5,5],\"kind\":\"Solid\",\"strength\":5,\"color\":\"#000000\"}")]
+    [InlineData("{\"type\":\"redaction\",\"id\":1,\"rect\":[0,0,5,5],\"kind\":77,\"strength\":5,\"color\":\"#000000\"}")]
+    public void Projects_with_invalid_objects_are_rejected(string objects)
+    {
+        var error = Should.Throw<InvalidDataException>(() => ProjectFile.Load(ProjectWith(objects)));
+        error.Message.ShouldBe(SnapTools.Core.Localization.Strings.ProjectDamaged);
+    }
+
+    [Fact]
+    public void The_sample_used_for_invalid_projects_is_valid() =>
+        ProjectFile.Load(ProjectWith(Line)).State.Objects.Count.ShouldBe(1);
+
+    private static MemoryStream ProjectWith(string objects)
+    {
+        var ms = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using (var w = new StreamWriter(zip.CreateEntry("document.json").Open()))
+            {
+                w.Write("{\"version\":1,\"width\":2,\"height\":2,\"sourceDpi\":96,\"objects\":[" + objects + "]}");
+            }
+            using var image = zip.CreateEntry("image.bgra").Open();
+            image.Write(new byte[16]);
+        }
+        ms.Position = 0;
+        return ms;
+    }
 }

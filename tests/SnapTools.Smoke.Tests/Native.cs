@@ -72,6 +72,12 @@ internal static unsafe partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsIconic(nint hwnd);
 
+    /// <summary>Pulsa uno de los botones de un diálogo de opciones (TaskDialog), contando desde 0.</summary>
+    public static void ChooseInDialog(nint dialog, int choice) => PostMessageW(dialog, 0x0466 /* TDM_CLICK_BUTTON */, 100 + choice, 0);
+
+    /// <summary>Cierra un diálogo sin elegir nada.</summary>
+    public static void CancelDialog(nint dialog) => PostMessageW(dialog, 0x0466, 2 /* IDCANCEL */, 0);
+
     // ---------------------------------------------------------------- Teclado
 
     private const uint WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101;

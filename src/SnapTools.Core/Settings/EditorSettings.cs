@@ -28,7 +28,7 @@ public static class ToolKindExtensions
 }
 
 /// <summary>Estilo recordado de una herramienta. Cada herramienta usa solo los campos que le afectan.</summary>
-public sealed class ToolStyleSettings
+public sealed record ToolStyleSettings
 {
     public string Color { get; set; } = "#E81123";
     public float Width { get; set; } = 4;
@@ -47,8 +47,6 @@ public sealed class ToolStyleSettings
     public RedactionKind Redaction { get; set; } = RedactionKind.Pixelate;
     public float RedactionStrength { get; set; } = 12;
     public ShapeKind SpotlightShape { get; set; } = ShapeKind.Rectangle;
-
-    public ToolStyleSettings Clone() => (ToolStyleSettings)MemberwiseClone();
 
     public ToolStyleSettings Normalize()
     {
@@ -111,6 +109,58 @@ public sealed class EditorSettings
         if (RecentColors.Count > MaxRecentColors) RecentColors.RemoveRange(MaxRecentColors, RecentColors.Count - MaxRecentColors);
     }
 
+    /// <summary>Copia independiente: cambiarla no cambia esta.</summary>
+    public EditorSettings Clone() => new()
+    {
+        Tools = Tools.Where(t => t.Value is not null).ToDictionary(t => t.Key, t => t.Value with { }),
+        RecentColors = [.. RecentColors],
+        LastTool = LastTool,
+        Presentation = Presentation with { },
+    };
+
+    /// <summary>
+    /// Trae lo que ha cambiado un editor desde que se abrió y deja lo demás: mientras tanto, otro editor o la
+    /// ventana de configuración pueden haber guardado lo suyo.
+    /// </summary>
+    /// <param name="opened">Cómo estaban sus ajustes al abrirse.</param>
+    /// <param name="current">Cómo están ahora.</param>
+    public void MergeChanges(EditorSettings opened, EditorSettings current)
+    {
+        foreach (var (tool, style) in current.Tools)
+        {
+            if (style != opened.Tools.GetValueOrDefault(tool, ToolStyleSettings.DefaultFor(tool))) Tools[tool] = style with { };
+        }
+
+        // Cada color usado pasa al principio: los usados son los que hay que saltarse para que el resto siga en el orden de antes.
+        int used = 0;
+        while (!IsSubsequence(current.RecentColors.Skip(used), opened.RecentColors)) used++;
+        foreach (var text in current.RecentColors.Take(used).Reverse())
+        {
+            if (ArgbColor.TryParse(text, out var color)) AddRecentColor(color);
+        }
+
+        if (current.LastTool != opened.LastTool) LastTool = current.LastTool;
+
+        // "Aplicar a cada captura nueva" también se cambia en la configuración: va aparte de los valores.
+        bool applyByDefault = current.Presentation.ApplyByDefault != opened.Presentation.ApplyByDefault
+            ? current.Presentation.ApplyByDefault
+            : Presentation.ApplyByDefault;
+        if (current.Presentation with { ApplyByDefault = false } != opened.Presentation with { ApplyByDefault = false }) Presentation = current.Presentation with { };
+        Presentation.ApplyByDefault = applyByDefault;
+    }
+
+    private static bool IsSubsequence(IEnumerable<string> items, List<string> list)
+    {
+        int next = 0;
+        foreach (var item in items)
+        {
+            int found = list.FindIndex(next, c => string.Equals(c, item, StringComparison.OrdinalIgnoreCase));
+            if (found < 0) return false;
+            next = found + 1;
+        }
+        return true;
+    }
+
     public EditorSettings Normalize()
     {
         Tools ??= [];
@@ -125,7 +175,7 @@ public sealed class EditorSettings
 }
 
 /// <summary>Borde, esquinas y sombra recordados entre capturas.</summary>
-public sealed class PresentationSettings
+public sealed record PresentationSettings
 {
     public float BorderWidth { get; set; } = 4;
     public string BorderColor { get; set; } = "#202020";
@@ -140,6 +190,23 @@ public sealed class PresentationSettings
     public bool Border { get; set; } = true;
     public bool Corners { get; set; } = true;
     public bool Shadow { get; set; } = true;
+
+    /// <summary>Copia con las partes de una presentación; de las que no tiene se conservan los valores recordados.</summary>
+    public PresentationSettings With(Presentation p)
+    {
+        var s = this with { };
+        s.Border = p.BorderWidth > 0;
+        s.Corners = p.CornerRadius > 0;
+        s.Shadow = p.Shadow;
+        if (s.Border) (s.BorderWidth, s.BorderColor) = (p.BorderWidth, p.BorderColor.ToString());
+        if (s.Corners) s.CornerRadius = p.CornerRadius;
+        if (s.Shadow)
+        {
+            (s.ShadowColor, s.ShadowBlur) = (p.ShadowColor.ToString(), p.ShadowBlur);
+            (s.ShadowOffsetX, s.ShadowOffsetY) = (p.ShadowOffset.X, p.ShadowOffset.Y);
+        }
+        return s;
+    }
 
     public PresentationSettings Normalize()
     {

@@ -202,6 +202,7 @@ public sealed class RedactionCompositor(ICanvasResourceCreator device) : IDispos
     private CanvasRenderTarget? _target;
     private CanvasBitmap? _base;
     private Annotation[] _key = [];
+    private int _count;
 
     public CanvasBitmap Compose(CanvasBitmap baseImage, IReadOnlyList<Annotation> objects, int count)
     {
@@ -214,8 +215,8 @@ public sealed class RedactionCompositor(ICanvasResourceCreator device) : IDispos
             _target = new CanvasRenderTarget(device, size.Width, size.Height, 96);
         }
         _base = baseImage;
-        _key = new Annotation[count];
-        for (int i = 0; i < count; i++) _key[i] = objects[i];
+        _count = count;
+        _key = [.. KeyOf(objects, count)];
 
         int start = 0;
         bool first = true;
@@ -256,12 +257,25 @@ public sealed class RedactionCompositor(ICanvasResourceCreator device) : IDispos
 
     private bool SameKey(IReadOnlyList<Annotation> objects, int count)
     {
-        if (_key.Length != count) return false;
-        for (int i = 0; i < count; i++)
+        if (_count != count) return false;
+        int i = 0;
+        foreach (var o in KeyOf(objects, count))
         {
-            if (!ReferenceEquals(_key[i], objects[i])) return false;
+            if (i == _key.Length || !ReferenceEquals(_key[i++], o)) return false;
         }
-        return true;
+        return i == _key.Length;
+    }
+
+    /// <summary>
+    /// De lo que depende la capa: los objetos hasta la última censura y también los focos de más arriba,
+    /// porque la capa oscura se pinta una sola vez, en la posición del más alto y con los huecos de todos.
+    /// </summary>
+    private static IEnumerable<Annotation> KeyOf(IReadOnlyList<Annotation> objects, int count)
+    {
+        for (int i = 0; i < objects.Count; i++)
+        {
+            if (i < count || objects[i] is SpotlightObject) yield return objects[i];
+        }
     }
 
     public void Dispose()

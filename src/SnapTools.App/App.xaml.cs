@@ -7,6 +7,7 @@ using SnapTools.Core.Geometry;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Localization;
 using SnapTools.Editor;
+using SnapTools.Effects;
 using SnapTools.Interop;
 using SnapTools.Services.Export;
 using SnapTools.Services.History;
@@ -146,6 +147,7 @@ public partial class App : Application
     private async Task OpenFileAsync(string path)
     {
         var timer = PerfTimer.Start();
+        LoadSettings().Dispose(); // el idioma: el texto de un error se escribe al producirse
         EditorDocument document;
         try
         {
@@ -164,13 +166,17 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Error("No se pudo abrir el archivo", ex);
-            LoadSettings().Dispose(); // idioma del mensaje
-            User32.MessageBoxW(0, Strings.OpenFailed(ex.Message), "SnapTools", 0x10 /* MB_ICONERROR */);
-            Exit();
+            ShowOpenFailed(ex.Message);
             return;
         }
         Log.Info($"Archivo abierto ({document.BaseImage.Width}×{document.BaseImage.Height}) en {timer.ElapsedMs:F0} ms");
-        OpenWindow(document);
+        OpenWindow(document, isProject: ProjectFile.IsProject(path));
+    }
+
+    private void ShowOpenFailed(string message)
+    {
+        User32.MessageBoxW(0, Strings.OpenFailed(message), "SnapTools", 0x10 /* MB_ICONERROR */);
+        Exit();
     }
 
     /// <summary>Si la imagen es del historial, recupera la app y el título de su JSON (para {app}, {titulo_ventana}).</summary>
@@ -202,11 +208,20 @@ public partial class App : Application
         OpenWindow(new EditorDocument(r.Image, r.Info));
     }
 
-    private void OpenWindow(EditorDocument document)
+    private void OpenWindow(EditorDocument document, bool isProject = false)
     {
         var timer = PerfTimer.Start();
-        var host = new EditorHost(LoadSettings());
-        var window = new EditorWindow(document, host);
+        var settings = LoadSettings();
+        var image = document.BaseImage;
+        if (!RenderDevice.Fits(image.Width, image.Height))
+        {
+            settings.Dispose();
+            Log.Warn($"La imagen no cabe en la GPU: {image.Width}×{image.Height}");
+            ShowOpenFailed(Strings.ImageTooLarge(image.Width, image.Height));
+            return;
+        }
+        var host = new EditorHost(settings);
+        var window = new EditorWindow(document, host, isProject);
         window.FirstDraw += () => Log.Info($"Editor: imagen visible {timer.ElapsedMs:F0} ms después de recibirla");
         window.Closed += (_, _) =>
         {
