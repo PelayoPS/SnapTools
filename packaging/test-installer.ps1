@@ -24,7 +24,7 @@ function Assert([bool]$condition, [string]$what) {
     Write-Host "  bien: $what"
 }
 function Get-Startup { (Get-ItemProperty $run -ErrorAction Ignore).SnapTools }
-function Get-Entry { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'SnapTools' }
+function Get-Entry { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction Ignore | Where-Object DisplayName -eq 'SnapTools' }
 function Get-Running { @(Get-Process SnapTools -ErrorAction Ignore | Where-Object Path -eq $exe) }
 function Wait-For([string]$what, [scriptblock]$condition) {
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
@@ -70,6 +70,7 @@ try {
     $settings = Join-Path $roaming 'settings.json'
     Set-Content $settings '{ "language": "en", "welcomeShown": true, "checkForUpdates": false, "historyMaxItems": 123 }'
     $startup = "`"$exe`" --autostart"
+    if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null } # en un Windows recién instalado no existe
     Set-ItemProperty $run SnapTools $startup
     Start-Process $exe '--autostart'
     Wait-For 'arranca y usa el perfil del usuario' { Test-Path (Join-Path $local 'logs\snaptools.log') }
