@@ -54,7 +54,7 @@ jobs:
           Get-ChildItem artifacts/publish/SnapTools.exe, artifacts/SnapTools-* |
             ForEach-Object { "- $($_.Name): $([math]::Round($_.Length / 1MB, 1)) MB" } >> $env:GITHUB_STEP_SUMMARY
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: SnapTools
           path: |
