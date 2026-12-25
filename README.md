@@ -184,22 +184,25 @@ GitHub Actions compila, prueba y publica. No hay que subir ningún archivo a man
 | Cuándo | Qué hace |
 |---|---|
 | Al subir a `main` o abrir un pull request ([`ci.yml`](.github/workflows/ci.yml)) | Busca dependencias con vulnerabilidades conocidas, pasa todas las pruebas, empaqueta y prueba el instalador. Deja el resultado como artefacto |
-| Al subir una etiqueta `v*` ([`release.yml`](.github/workflows/release.yml)) | Prueba, empaqueta, abre la app sacada del ZIP, prueba el instalador, lo firma para *Actualizar*, comprueba el SHA-256 de la descarga y **publica la versión** |
+| Al subir una etiqueta `v*` ([`release.yml`](.github/workflows/release.yml)) | Espera la aprobación, prueba, empaqueta, abre la app sacada del ZIP, prueba el instalador, lo firma para *Actualizar*, comprueba el SHA-256 de la descarga y **publica la versión** |
 | Cada semana ([Dependabot](.github/dependabot.yml)) | Propone actualizar las dependencias con un pull request |
 
-**Para publicar una versión** basta con subir su etiqueta, desde `main`:
+**Para publicar una versión**, sube su etiqueta desde `main` y aprueba la publicación:
 
 ```powershell
 git tag v1.2.0
 git push origin v1.2.0
 ```
 
+GitHub se queda esperando antes de empezar. En *Actions*, abre esa ejecución de *Release*, pulsa *Review deployments*,
+marca `release` y aprueba. Sin aprobación no se publica nada, y la espera caduca a los 30 días.
+
 - **El número sale de la etiqueta**: no se cambia en ningún archivo. Lo que se compila a mano se llama `1.0.0-dev`.
 - Con guion, como `v1.2.0-beta.1`, sale marcada como versión de prueba.
 - **Los cambios** salen de la sección `## [1.2.0] - fecha` de `CHANGELOG.md`, si la has escrito antes de etiquetar. Si
   no, de los commits `feat`, `fix` y `perf` desde la etiqueta anterior.
 - Si algo falla, no se publica nada. Lo que no detectan las pruebas sí puede salir: prueba la app antes de etiquetar.
-- Para ensayarlo sin publicar: *Actions → Release → Run workflow*.
+- Para ensayarlo sin publicar: *Actions → Release → Run workflow*. También hay que aprobarlo.
 
 Para firmar hacen falta los secretos `SIGNING_PFX` (en Base64) y `SIGNING_PFX_PASSWORD` en el entorno `release`, y quitar
 el aviso de que no está firmado de [`release-notes.md`](packaging/release-notes.md). Sin ellos se publican el instalador y el ZIP, sin firmar.

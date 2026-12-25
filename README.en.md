@@ -181,22 +181,25 @@ GitHub Actions builds, tests and publishes. No file has to be uploaded by hand.
 | When | What it does |
 |---|---|
 | On a push to `main` or a pull request ([`ci.yml`](.github/workflows/ci.yml)) | Looks for dependencies with known vulnerabilities, runs all the tests, packages the app and tests the installer. Leaves the result as an artifact |
-| On pushing a `v*` tag ([`release.yml`](.github/workflows/release.yml)) | Tests, packages, opens the app taken from the ZIP, tests the installer, signs it for *Update*, checks the SHA-256 of the download and **publishes the version** |
+| On pushing a `v*` tag ([`release.yml`](.github/workflows/release.yml)) | Waits for approval, tests, packages, opens the app taken from the ZIP, tests the installer, signs it for *Update*, checks the SHA-256 of the download and **publishes the version** |
 | Every week ([Dependabot](.github/dependabot.yml)) | Proposes dependency updates with a pull request |
 
-**To publish a version**, just push its tag, from `main`:
+**To publish a version**, push its tag from `main` and approve the release:
 
 ```powershell
 git tag v1.2.0
 git push origin v1.2.0
 ```
 
+GitHub waits before starting. In *Actions*, open that *Release* run, choose *Review deployments*, tick `release` and
+approve. Without approval nothing is published, and the wait expires after 30 days.
+
 - **The number comes from the tag**: no file has to change. What you build by hand is called `1.0.0-dev`.
 - With a hyphen, such as `v1.2.0-beta.1`, it is marked as a test version.
 - **The changes** come from the `## [1.2.0] - date` section of `CHANGELOG.md`, if you wrote it before tagging. If not,
   from the `feat`, `fix` and `perf` commits since the previous tag.
 - If something fails, nothing is published. What the tests do not catch can still get out: try the app before tagging.
-- To rehearse without publishing: *Actions → Release → Run workflow*.
+- To rehearse without publishing: *Actions → Release → Run workflow*. It needs approval too.
 
 Signing needs the secrets `SIGNING_PFX` (in Base64) and `SIGNING_PFX_PASSWORD` in the `release` environment, and removing
 the notice that it is not signed from [`release-notes.md`](packaging/release-notes.md). Without them the

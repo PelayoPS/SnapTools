@@ -26,7 +26,7 @@ env:
 jobs:
   release:
     runs-on: windows-latest
-    # Los secretos de la firma viven en este entorno, que conviene proteger con aprobación manual:
+    # Los secretos de la firma viven en este entorno, que pide aprobación a mano antes de empezar:
     #   SIGNING_PFX           certificado .pfx en Base64
     #   SIGNING_PFX_PASSWORD  su contraseña
     # Sin ellos salen el instalador y el ZIP, sin firmar: Windows no instala un MSIX sin firma.
