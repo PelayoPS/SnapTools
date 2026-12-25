@@ -1,0 +1,184 @@
+# SnapTools
+
+[Español](README.md) · **English**
+
+A native Windows app to capture, annotate, redact and save screenshots.
+Light, fast, private and always at hand in the notification area. Free, open source, and available in English and Spanish.
+
+![SnapTools editor with an arrow, a rectangle, two numbered steps and a redacted area](docs/img/editor.en.png)
+
+> **Status:** 1.0.0-alpha.1, a test version. It has not been tested on other computers yet and it is not signed.
+> What is new in each version is in the [changelog](CHANGELOG.md) (in Spanish).
+
+[Features](#features) · [Requirements](#requirements) · [Install](#install) · [Getting started](#getting-started) ·
+[Privacy](#privacy) · [Help](#help-and-bug-reports) · [Development](#development) · [Legal notice](#legal-notice)
+
+## Features
+
+- **Capture** a region, a window (even if covered or minimized), one monitor or all of them, with a timer if you need
+  it. Magnifier with the color of each pixel, snapping to window edges, and repeat last region.
+- **Annotate** with arrows, shapes, text, highlighter, numbered steps and spotlight. Everything stays editable.
+- **Redact** by pixelating, blurring or covering with a solid box. The original pixels are not in what you copy or save.
+- **Save** as PNG, JPEG, WebP or BMP, copy, drag to another app or pin the image to the screen.
+- **Copy the text** in a capture (OCR) without sending anything anywhere.
+- **History** with search, and recovery of your work after an unexpected exit.
+- Fully usable **from the keyboard** ([shortcut guide](docs/shortcuts.en.md)) and with a screen reader.
+
+When idle it uses about 6 MB of memory: the editor is a separate process that only exists while you use it.
+
+## Requirements
+
+- Windows 11, or Windows 10 version 2004 (build 19041) or later. It has not been tested on Windows 10 yet.
+- A 64-bit (x64) processor.
+- To copy text, a Windows language with optical character recognition support.
+
+It needs no administrator rights and nothing else to install.
+
+## Install
+
+1. Download `SnapTools-<version>-portable-win-x64.zip` from the [releases](../../releases) page. If there are none yet,
+   you can [build it](#development).
+2. Extract it wherever you like and open `SnapTools.exe`, inside the `SnapTools` folder.
+
+**The program is not signed**, so Windows may say that it "protected your PC" the first time. Before going on, check
+that you downloaded it from this page and that its SHA-256 is the one in `SHA256SUMS.txt`:
+
+```powershell
+Get-FileHash .\SnapTools-*-portable-win-x64.zip
+```
+
+If it matches, choose *More info → Run anyway*. If *Smart App Control* is on, Windows may block it without offering
+that option.
+
+The portable version keeps everything in its own folder. If you delete `portable.flag`, it uses your Windows profile.
+
+**Update:** exit SnapTools, extract the new version to another folder and copy the `Data` and `Captures` folders from
+the old one into it.
+
+**Uninstall:** turn off *Start with Windows* if you had turned it on, exit SnapTools and delete its folder. Your history
+and the captures in `Captures` are in there too: keep a copy of the ones you want first.
+
+## Getting started
+
+When you open it, a small window lets you choose what to capture and how many seconds to wait:
+
+![Main window, with the new capture, type, wait and text buttons](docs/img/principal.en.png)
+
+When a capture starts, the bar at the top chooses the mode:
+
+![Start of a capture, with the mode bar, the hints and the magnifier](docs/img/modos.en.png)
+
+Once something is selected, another bar copies, saves, edits, extracts the text or pins the image:
+
+![A selected window, with the magnifier, the size and the action bar](docs/img/overlay.en.png)
+
+The most useful shortcuts, which you can change in the settings:
+
+| Shortcut | What it does |
+|---|---|
+| `Print Screen` or `Ctrl+Shift+S` | Capture a region |
+| `Alt+Print Screen` | Capture a window |
+| `Ctrl+Print Screen` | Capture the monitor the mouse is on |
+| `Ctrl+Shift+O` | Copy the text in a region |
+| `Ctrl+Shift+H` | Open the history |
+
+The rest are in the [shortcut guide](docs/shortcuts.en.md).
+
+## Privacy
+
+SnapTools collects no data: there are no accounts, telemetry or ads, and your captures stay on your computer unless you
+share them. It only goes online to look for new versions on GitHub, once a week, and you can turn that off. When it does, GitHub
+receives your IP address, as when you visit any page.
+
+The **history** keeps your latest captures on your computer exactly as they were taken, before any redaction. You can
+limit it, delete it or turn it off in *Settings → History*.
+
+What it stores, where, and how to delete it: [privacy notice](docs/privacy.en.md).
+
+## Help and bug reports
+
+- **Bugs and suggestions:** open an [issue](../../issues/new/choose), in English or Spanish. The form is in Spanish, but
+  you can answer in English. Issues are public: cover anything you do not want to show.
+- **Security problems:** do not post them in an issue. Use the [private report](../../security/advisories/new).
+
+This is a personal project, with no guaranteed support or response times. Only the latest version gets fixes.
+
+## Development
+
+You need:
+
+- .NET SDK 10.0.405 (pinned in `global.json`);
+- Visual Studio 2026 or its Build Tools with the **C++** workload, which Native AOT requires.
+
+```powershell
+dotnet build src/SnapTools.App/SnapTools.App.csproj
+dotnet test --project tests/SnapTools.Core.Tests
+dotnet test --project tests/SnapTools.Effects.Tests
+```
+
+### Package
+
+```powershell
+pwsh packaging/build.ps1
+```
+
+This leaves the portable ZIP, the MSIX and `SHA256SUMS.txt` in `artifacts`. With `-Certificate` it signs the executable and
+the MSIX; without it, the MSIX is only good for inspection, because Windows will not install it.
+
+The smoke tests use the published program, on a separate Windows desktop that is not shown. No other SnapTools can be
+running:
+
+```powershell
+$env:SNAPTOOLS_EXE = Resolve-Path artifacts/publish/SnapTools.exe
+dotnet test --project tests/SnapTools.Smoke.Tests -c Release
+```
+
+### Publish a version
+
+1. Change the version in `Directory.Build.props` and add its section to `CHANGELOG.md`.
+2. Push the tag `v<version>`. `release.yml` tests, packages and creates a **draft** in GitHub Releases.
+3. Review the draft and publish it. If the version is signed, also submit the winget manifests left as an artifact.
+
+Signing needs the secrets `SIGNING_PFX` (in Base64) and `SIGNING_PFX_PASSWORD` in the `release` environment. Without them
+only the ZIP is published.
+
+### Structure
+
+| Project | Responsibility |
+|---|---|
+| `SnapTools.Core` | Document, objects, undo history, geometry and texts (no Windows dependencies) |
+| `SnapTools.Interop` | Win32 declarations and base native window |
+| `SnapTools.Capture` | Monitors, screen and window capture |
+| `SnapTools.Overlay` | Selection overlay, notifications and pinned images (Win32 + GDI) |
+| `SnapTools.Effects` | Effects and final renderer (Win2D) |
+| `SnapTools.Editor` | Editor (WinUI 3 + Win2D) |
+| `SnapTools.Services` | Hotkeys, tray, export, clipboard, settings, history, OCR |
+| `SnapTools.App` | Executable: resident process and UI process |
+
+### Contributing
+
+Changes are welcome. For anything large, open an issue first so we can talk about it. Comments and commit messages are
+in Spanish; names in the code are in English. By submitting a change you agree to publish it under the
+[MIT license](LICENSE) and confirm that you have the right to do so.
+
+## Legal notice
+
+**License.** The SnapTools code is published under the [MIT](LICENSE) license: you can use, modify and distribute it, also
+commercially, as long as you keep the copyright notice. The text of the license is what counts; this is only a summary.
+
+**Third-party components.** The compiled program includes components with their own licenses, and Windows App SDK **is not
+open source**. Anyone who uses or distributes the compiled program must also respect those terms:
+[third-party notices](THIRD-PARTY-NOTICES.md#third-party-notices). The full texts are in the `licenses` folder of the
+download.
+
+**No warranty.** SnapTools is offered free of charge and "as is", without warranty of any kind, and its authors are not
+liable for damages caused by its use, to the extent permitted by law. Nothing here limits rights that the law does not
+allow to be excluded.
+
+**Responsible use.** You decide what you capture and what you share. Captures may contain personal data, copyrighted
+content or other people's confidential information: respect the law and their rights. Always check the result before
+sharing a redacted image.
+
+**Trademarks.** Windows, WinUI, .NET, Visual Studio and GitHub are trademarks of Microsoft or its companies; all others
+belong to their owners and are mentioned only to identify their products. SnapTools is an independent project: it is not
+made, endorsed or sponsored by them, nor related to other products with the same or a similar name.

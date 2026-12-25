@@ -1,5 +1,7 @@
 # Guía de atajos
 
+**Español** · [English](shortcuts.en.md)
+
 Los atajos globales se cambian en **Configuración → Atajos**. El resto son fijos.
 
 ## En cualquier momento

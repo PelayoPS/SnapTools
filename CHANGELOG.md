@@ -30,7 +30,7 @@ Primera versión de prueba, con todo lo previsto para la 1.0. Falta probarla en 
 - Al guardar un proyecto `.snapt` con zonas censuradas se puede elegir entre conservarlo editable o guardarlo con
   la censura aplicada, para compartirlo.
 - La lupa muestra la tecla que copia el color y separa coordenadas, HEX y RGB en tres líneas.
-- Icono propio, guía de atajos y aviso de privacidad.
+- Icono propio, guía de atajos y aviso de privacidad. La documentación está en español y en inglés.
 
 ### Cambiado
 

@@ -1,6 +1,11 @@
 # Privacidad
 
-**SnapTools no recoge ningún dato.** No hay cuentas, telemetría ni anuncios. Todo lo que captura se queda en tu equipo.
+**Español** · [English](privacy.en.md)
+
+Última actualización: 24 de diciembre de 2026.
+
+**SnapTools no recoge ningún dato.** No hay cuentas, telemetría ni anuncios. Lo que captura se queda en
+tu equipo si tú no lo compartes.
 
 ## Cuándo se conecta a internet
 
@@ -8,10 +13,12 @@ Solo para una cosa: **buscar versiones nuevas**. Una vez por semana, y cuando pu
 lista pública de versiones de SnapTools.
 
 - **No envía nada tuyo ni de tus capturas.** GitHub recibe lo mismo que al visitar una página: tu dirección IP y el
-  nombre del programa, «SnapTools». Lo que hace con ello está en la
+  nombre del programa, «SnapTools». GitHub es una empresa de Estados Unidos. Lo que hace con esos datos está en la
   [política de privacidad de GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 - **No descarga ni instala nada por su cuenta.** Si hay una versión nueva, avisa y abre su página si se lo pides.
 - **Se puede desactivar** en la bienvenida o en *Configuración → Acerca de*. La primera consulta espera cinco minutos.
+- **Quien mantiene SnapTools no recibe nada** de esa consulta. GitHub solo muestra cuántas veces se ha descargado cada
+  archivo, sin decir quién.
 - Si lo compilas tú, no busca versiones salvo que indiques un repositorio.
 
 Lo comprueban pruebas automáticas en cada compilación: la app publicada no abre conexiones, y con la búsqueda
@@ -42,9 +49,10 @@ Las capturas que solo sirven para copiar su texto (OCR) no se guardan en el hist
 | Portable | `Data`, dentro de la carpeta del programa | La misma carpeta |
 | Portable sin permiso para escribir en su carpeta | `%APPDATA%\SnapTools` | `%LOCALAPPDATA%\SnapTools` |
 
-Al desinstalar el MSIX, Windows borra esos datos. En la versión portable basta con borrar la carpeta del programa.
-Las capturas que has guardado se conservan en los dos casos: están en `Imágenes\SnapTools` o en la carpeta que
-elegiste (en la versión portable, `Captures` dentro de la carpeta del programa).
+Al desinstalar el MSIX, Windows borra esos datos. En la versión portable basta con borrar la carpeta del programa. Las
+capturas que has guardado se conservan al desinstalar el MSIX: están en `Imágenes\SnapTools` o en la carpeta que
+elegiste. En la versión portable están en `Captures`, dentro de la carpeta del programa, si no elegiste otra: sácalas
+antes de borrarla.
 
 En el Registro de Windows solo escribe la entrada de *Iniciar con Windows*, y solo si activas esa opción.
 
@@ -64,3 +72,21 @@ En el Registro de Windows solo escribe la entrada de *Iniciar con Windows*, y so
 
 SnapTools funciona sin permisos de administrador y nunca los pide. El reconocimiento de texto usa el motor
 incluido en Windows, que trabaja sin conexión.
+
+## Tus derechos y contacto
+
+El responsable de este aviso es quien mantiene el repositorio de SnapTools en GitHub. Como no recibe datos tuyos a través
+del programa, no tiene nada que consultar, corregir o borrar: todo está en tu equipo y lo controlas tú.
+
+- **Si abres una incidencia o propones un cambio en GitHub**, lo que escribas y tu nombre de usuario son públicos. Puedes
+  editarlo tú o pedir que se borre.
+- **Sobre los datos que trata GitHub** (tu dirección IP o tu cuenta), los derechos de acceso, rectificación, supresión y
+  los demás que reconoce el RGPD se ejercen ante GitHub.
+- **Para preguntas sobre privacidad**, abre una [incidencia](../../../issues) sin incluir datos personales.
+- Si crees que no se respetan tus derechos, puedes reclamar ante la autoridad de protección de datos de tu país. En
+  España es la [Agencia Española de Protección de Datos](https://www.aepd.es).
+
+## Cambios en este aviso
+
+Si una versión empieza a tratar los datos de otra forma, este aviso se actualizará y se dirá en los
+[cambios](../CHANGELOG.md) de esa versión. Las versiones anteriores de este texto están en el historial del repositorio.
