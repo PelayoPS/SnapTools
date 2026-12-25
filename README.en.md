@@ -2,15 +2,18 @@
 
 [Español](README.md) · **English**
 
+[![CI](https://github.com/PelayoPS/SnapTools/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PelayoPS/SnapTools/actions/workflows/ci.yml)
+[![Latest version](https://img.shields.io/github/v/release/PelayoPS/SnapTools?include_prereleases&label=version)](https://github.com/PelayoPS/SnapTools/releases)
+
 A native Windows app to capture, annotate, redact and save screenshots.
 Light, fast, private and always at hand in the notification area. Free, open source, and available in English and Spanish.
 
 ![SnapTools editor with an arrow, a rectangle, two numbered steps and a redacted area](docs/img/editor.en.png)
 
-> **Status:** 1.0.0-alpha.1, a test version. It has not been tested on other computers yet and it is not signed.
+> **Status:** test version (alpha). It has not been tested on other computers yet and it is not signed.
 > What is new in each version is in the [changelog](CHANGELOG.md) (in Spanish).
 
-[Features](#features) · [Requirements](#requirements) · [Install](#install) · [Getting started](#getting-started) ·
+[Features](#features) · [Requirements](#requirements) · [Install](#install) · [Update](#update) · [Getting started](#getting-started) ·
 [Privacy](#privacy) · [Help](#help-and-bug-reports) · [Development](#development) · [Legal notice](#legal-notice)
 
 ## Features
@@ -36,8 +39,8 @@ It needs no administrator rights and nothing else to install.
 
 ## Install
 
-1. Download `SnapTools-<version>-portable-win-x64.zip` from the [releases](../../releases) page. If there are none yet,
-   you can [build it](#development).
+1. Go to the [releases](../../releases) page and, in the first one, download the file
+   `SnapTools-<version>-portable-win-x64.zip` from *Assets*.
 2. Extract it wherever you like and open `SnapTools.exe`, inside the `SnapTools` folder.
 
 **The program is not signed**, so Windows may say that it "protected your PC" the first time. Before going on, check
@@ -52,11 +55,22 @@ that option.
 
 The portable version keeps everything in its own folder. If you delete `portable.flag`, it uses your Windows profile.
 
-**Update:** exit SnapTools, extract the new version to another folder and copy the `Data` and `Captures` folders from
-the old one into it.
-
 **Uninstall:** turn off *Start with Windows* if you had turned it on, exit SnapTools and delete its folder. Your history
 and the captures in `Captures` are in there too: keep a copy of the ones you want first.
+
+## Update
+
+SnapTools checks GitHub for a new version once a week. If there is one, it tells you and you can open its page, but it
+**does not download or install anything on its own**. In the settings you can check at any time with *Look for updates
+now*, or turn off *Look for new versions once a week*. A test version also tells you about other test versions; a final
+one, only about final versions.
+
+To move to the new version without losing anything:
+
+1. Download its ZIP and extract it to another folder.
+2. Exit SnapTools from the tray icon.
+3. Copy the `Data` (settings and history) and `Captures` folders from the old version to the new one.
+4. Open the new `SnapTools.exe`. Once you see that everything is there, delete the old folder.
 
 ## Getting started
 
@@ -133,14 +147,33 @@ $env:SNAPTOOLS_EXE = Resolve-Path artifacts/publish/SnapTools.exe
 dotnet test --project tests/SnapTools.Smoke.Tests -c Release
 ```
 
-### Publish a version
+### Integration and publishing (CI/CD)
 
-1. Change the version in `Directory.Build.props` and add its section to `CHANGELOG.md`.
-2. Push the tag `v<version>`. `release.yml` tests, packages and creates a **draft** in GitHub Releases.
-3. Review the draft and publish it. If the version is signed, also submit the winget manifests left as an artifact.
+GitHub Actions builds, tests and publishes. No ZIP has to be uploaded by hand.
 
-Signing needs the secrets `SIGNING_PFX` (in Base64) and `SIGNING_PFX_PASSWORD` in the `release` environment. Without them
-only the ZIP is published.
+| When | What it does |
+|---|---|
+| On a push to `main` or a pull request ([`ci.yml`](.github/workflows/ci.yml)) | Looks for dependencies with known vulnerabilities, runs all the tests and packages the app. Leaves the result as an artifact |
+| On pushing a `v*` tag ([`release.yml`](.github/workflows/release.yml)) | Tests, packages, opens the app taken from the ZIP, checks the SHA-256 of the download and **publishes the version** |
+| Every week ([Dependabot](.github/dependabot.yml)) | Proposes dependency updates with a pull request |
+
+**To publish a version**, just push its tag, from `main`:
+
+```powershell
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+- **The number comes from the tag**: no file has to change. What you build by hand is called `1.0.0-dev`.
+- With a hyphen, such as `v1.2.0-beta.1`, it is marked as a test version.
+- **The changes** come from the `## [1.2.0] - date` section of `CHANGELOG.md`, if you wrote it before tagging. If not,
+  from the `feat`, `fix` and `perf` commits since the previous tag.
+- If something fails, nothing is published. What the tests do not catch can still get out: try the app before tagging.
+- To rehearse without publishing: *Actions → Release → Run workflow*.
+
+Signing needs the secrets `SIGNING_PFX` (in Base64) and `SIGNING_PFX_PASSWORD` in the `release` environment, and removing
+the notice that it is not signed from [`release-notes.md`](packaging/release-notes.md). Without them only the ZIP is
+published. When signed, the winget manifests are also left as an artifact, to submit by hand.
 
 ### Structure
 

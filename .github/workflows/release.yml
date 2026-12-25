@@ -1,16 +1,27 @@
 name: Release
 
-# Al subir una etiqueta "v1.2.3" prepara un BORRADOR de release: se revisa y se publica a mano.
+# Al subir una etiqueta "v1.2.3" (o "v1.2.3-beta.1") prueba, empaqueta y publica esa versión.
+# Si algo falla, no se publica nada. A mano ("Run workflow") hace un ensayo: todo menos publicar.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versión que se ensaya, sin la "v"
+        default: 0.0.1-ensayo.1
+        required: true
 
 permissions:
   contents: write
 
+concurrency: release
+
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
+  GH_TOKEN: ${{ github.token }}
+  TAG: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
 
 jobs:
   release:
@@ -22,22 +33,29 @@ jobs:
     environment: release
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # los cambios se sacan de las etiquetas y los commits anteriores
 
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
 
-      - name: Comprobar versión y changelog
+      # ReleaseVersion la lee Directory.Build.props: la versión se escribe solo en la etiqueta.
+      - name: Tomar la versión de la etiqueta
         shell: pwsh
         run: |
-          $version = dotnet msbuild src/SnapTools.App/SnapTools.App.csproj -getProperty:Version
-          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "La etiqueta $env:GITHUB_REF_NAME no coincide con la versión $version de Directory.Build.props" }
-          $notes = [regex]::Match((Get-Content CHANGELOG.md -Raw), "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value.Trim()
-          if (-not $notes) { throw "CHANGELOG.md no tiene la sección [$version]" }
-          Set-Content notes.md $notes
+          $id = '(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)'
+          if ($env:TAG -cnotmatch "^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-$id(\.$id)*)?$") {
+            throw "La etiqueta $env:TAG no vale: tiene que ser como v1.2.3 o v1.2.3-beta.1"
+          }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE) { throw "La etiqueta $env:TAG no está en la rama main" }
+          "ReleaseVersion=$($env:TAG.Substring(1))" >> $env:GITHUB_ENV
 
       - name: Tests
+        shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           dotnet test --project tests/SnapTools.Core.Tests -c Release
           dotnet test --project tests/SnapTools.Effects.Tests -c Release
 
@@ -54,28 +72,52 @@ jobs:
             $signing = @{ Certificate = $pfx; CertificatePassword = $env:SIGNING_PFX_PASSWORD }
           }
           try {
-            ./packaging/build.ps1 @signing -DownloadUrl "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME"
+            ./packaging/build.ps1 @signing -DownloadUrl "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG"
           }
           finally {
             if ($pfx) { Remove-Item $pfx }
           }
 
-      - name: Humo de la app publicada
+      # Con lo que sale del ZIP, que es lo que abrirá la gente.
+      - name: Humo de la app extraída del ZIP
         shell: pwsh
         run: |
-          $env:SNAPTOOLS_EXE = Resolve-Path artifacts/publish/SnapTools.exe
+          Expand-Archive "artifacts/SnapTools-$env:ReleaseVersion-portable-win-x64.zip" "$env:RUNNER_TEMP/zip"
+          $app = "$env:RUNNER_TEMP/zip/SnapTools"
+          foreach ($file in 'SnapTools.exe', 'LICENSE.txt', 'licenses', 'portable.flag') {
+            if (-not (Test-Path "$app/$file")) { throw "Al ZIP le falta $file" }
+          }
+          $version = (Get-Item "$app/SnapTools.exe").VersionInfo.ProductVersion.Split('+')[0]
+          if ($version -ne $env:ReleaseVersion) { throw "El programa dice ser la versión $version" }
+          $env:SNAPTOOLS_EXE = "$app/SnapTools.exe"
           dotnet test --project tests/SnapTools.Smoke.Tests -c Release
 
-      - name: Borrador de la release
+      # Se sube como borrador, se descarga para comprobarlo y solo entonces se hace público.
+      - name: Publicar
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          $prerelease = $env:GITHUB_REF_NAME -match '-' ? @('--prerelease') : @()
-          $files = @((Get-ChildItem artifacts -File).FullName)
-          gh release create $env:GITHUB_REF_NAME --draft @prerelease --title "SnapTools $env:GITHUB_REF_NAME" --notes-file notes.md @files
+          $state = gh release list --limit 100 --json tagName,isDraft | ConvertFrom-Json | Where-Object tagName -eq $env:TAG
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($state | Where-Object { -not $_.isDraft }) { throw "La versión $env:TAG ya está publicada" }
+          foreach ($draft in $state) { gh release delete $env:TAG --yes } # restos de un intento anterior
 
-      # Para winget-pkgs: "winget validate" y "wingetcreate submit" con esta carpeta, una vez publicada la release.
+          ./packaging/release-notes.ps1 -Version $env:ReleaseVersion -Repository "https://github.com/$env:GITHUB_REPOSITORY" -Output notes.md
+          Get-Content notes.md >> $env:GITHUB_STEP_SUMMARY
+          $prerelease = $env:ReleaseVersion.Contains('-') ? @('--prerelease') : @()
+          $files = @((Get-ChildItem artifacts -File).FullName)
+          gh release create $env:TAG --draft @prerelease --title "SnapTools $env:TAG" --notes-file notes.md --target $env:GITHUB_SHA @files
+
+          $download = "$env:RUNNER_TEMP/descarga"
+          gh release download $env:TAG --dir $download
+          foreach ($line in Get-Content "$download/SHA256SUMS.txt") {
+            $hash, $name = $line -split '\s+', 2
+            if ((Get-FileHash "$download/$name").Hash -ne $hash) { throw "$name no coincide con su SHA-256" }
+          }
+
+          if ($env:GITHUB_EVENT_NAME -eq 'push') { gh release edit $env:TAG --draft=false }
+          else { gh release delete $env:TAG --yes }
+
+      # Para winget-pkgs: "winget validate" y "wingetcreate submit" con esta carpeta, una vez publicada la versión.
       - uses: actions/upload-artifact@v4
         with:
           name: winget

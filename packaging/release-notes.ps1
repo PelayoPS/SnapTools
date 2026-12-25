@@ -1,0 +1,38 @@
+<#
+.SYNOPSIS
+  Escribe el texto de una versión de GitHub: sus cambios y cómo descargarla, con la plantilla release-notes.md.
+.DESCRIPTION
+  Los cambios salen de la sección de la versión en CHANGELOG.md. Si no la hay, de los commits "feat", "fix" y "perf"
+  desde la etiqueta anterior.
+.EXAMPLE
+  pwsh packaging/release-notes.ps1 -Version 1.2.0 -Repository https://github.com/usuario/repositorio -Output notes.md
+#>
+param(
+    [Parameter(Mandatory)][string]$Version,
+    [Parameter(Mandatory)][string]$Repository,
+    [Parameter(Mandatory)][string]$Output
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$root = Split-Path $PSScriptRoot
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8 # los mensajes de git llevan tildes
+
+$changelog = Get-Content (Join-Path $root 'CHANGELOG.md') -Raw
+$changes = [regex]::Match($changelog, "(?ms)^## \[$([regex]::Escape($Version))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value.Trim()
+if (-not $changes) {
+    # Sin contar la etiqueta que se está publicando, que ya apunta a este commit.
+    $previous = git -C $root tag --list 'v*' --merged HEAD --no-contains HEAD --sort=-creatordate | Select-Object -First 1
+    $range = $previous ? "$previous..HEAD" : 'HEAD'
+    $lines = git -C $root log $range --no-merges --format=%s |
+        Where-Object { $_ -match '^(feat|fix|perf)(\([^)]*\))?!?: (.+)$' } |
+        ForEach-Object { "- $($Matches[3].Substring(0, 1).ToUpper())$($Matches[3].Substring(1))" }
+    $changes = $lines ? "### Cambios`n`n$($lines -join "`n")" : 'Mejoras internas, sin cambios visibles.'
+}
+if ($Version.Contains('-')) { $changes = "> Versión de prueba: puede fallar. / Test version: it may fail.`n`n$changes" }
+
+$values = @{
+    Zip = "SnapTools-$Version-portable-win-x64.zip"; Repository = $Repository; Files = "$Repository/blob/v$Version"; Changes = $changes
+}
+$text = Get-Content (Join-Path $PSScriptRoot 'release-notes.md') -Raw
+foreach ($key in $values.Keys) { $text = $text.Replace("{{$key}}", $values[$key]) }
+Set-Content $Output $text -NoNewline

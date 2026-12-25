@@ -2,16 +2,20 @@
 
 **Español** · [English](README.en.md)
 
+[![CI](https://github.com/PelayoPS/SnapTools/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PelayoPS/SnapTools/actions/workflows/ci.yml)
+[![Última versión](https://img.shields.io/github/v/release/PelayoPS/SnapTools?include_prereleases&label=versi%C3%B3n)](https://github.com/PelayoPS/SnapTools/releases)
+
 App nativa de Windows para capturar, anotar, censurar y guardar capturas de pantalla.
 Ligera, rápida, privada y siempre a mano en la bandeja del sistema. Gratuita, de código abierto y en español e inglés.
 
 ![Editor de SnapTools con una flecha, un rectángulo, dos contadores y una zona censurada](docs/img/editor.png)
 
-> **Estado:** 1.0.0-alpha.1, versión de prueba. Aún no se ha probado en otros equipos y no está firmada.
+> **Estado:** versión de prueba (alfa). Aún no se ha probado en otros equipos y no está firmada.
 > Las novedades de cada versión están en los [cambios](CHANGELOG.md).
 
-[Qué hace](#qué-hace) · [Requisitos](#requisitos) · [Instalar](#instalar) · [Primeros pasos](#primeros-pasos) ·
-[Privacidad](#privacidad) · [Ayuda](#ayuda-y-errores) · [Desarrollo](#desarrollo) · [Aviso legal](#aviso-legal)
+[Qué hace](#qué-hace) · [Requisitos](#requisitos) · [Instalar](#instalar) · [Actualizar](#actualizar) ·
+[Primeros pasos](#primeros-pasos) · [Privacidad](#privacidad) · [Ayuda](#ayuda-y-errores) · [Desarrollo](#desarrollo) ·
+[Aviso legal](#aviso-legal)
 
 ## Qué hace
 
@@ -36,8 +40,8 @@ No necesita permisos de administrador ni instalar nada más.
 
 ## Instalar
 
-1. Descarga `SnapTools-<versión>-portable-win-x64.zip` de la página de [versiones](../../releases). Si todavía no hay
-   ninguna, se puede [compilar](#desarrollo).
+1. Entra en la página de [versiones](../../releases) y, en la primera, descarga de *Assets* el archivo
+   `SnapTools-<versión>-portable-win-x64.zip`.
 2. Extráelo donde quieras y abre `SnapTools.exe`, dentro de la carpeta `SnapTools`.
 
 **El programa no está firmado**, así que Windows puede avisar de que «protegió su PC» la primera vez. Antes de seguir,
@@ -52,11 +56,22 @@ activado, Windows puede bloquearlo sin dar esa opción.
 
 La versión portable guarda todo en su propia carpeta. Si borras `portable.flag`, usa tu perfil de Windows.
 
-**Actualizar:** sal de SnapTools, extrae la versión nueva en otra carpeta y copia en ella las carpetas `Data` y
-`Captures` de la anterior.
-
 **Desinstalar:** desactiva *Iniciar con Windows* si lo tenías activado, sal de SnapTools y borra su carpeta. Dentro
 están también tu historial y las capturas de `Captures`: guarda antes las que quieras conservar.
+
+## Actualizar
+
+SnapTools mira una vez por semana si hay una versión nueva en GitHub. Si la hay, te avisa y puedes abrir su página, pero
+**no descarga ni instala nada por su cuenta**. En la configuración puedes mirarlo en el momento, con *Buscar ahora*, o
+desactivar *Buscar versiones nuevas una vez por semana*. Con una versión de prueba te avisa también de las demás de
+prueba; con una definitiva, solo de las definitivas.
+
+Para pasar a la versión nueva sin perder nada:
+
+1. Descarga su ZIP y extráelo en otra carpeta.
+2. Sal de SnapTools desde el icono de la bandeja.
+3. Copia las carpetas `Data` (configuración e historial) y `Captures` de la versión anterior a la nueva.
+4. Abre el `SnapTools.exe` nuevo. Cuando veas que todo está, borra la carpeta anterior.
 
 ## Primeros pasos
 
@@ -134,15 +149,33 @@ $env:SNAPTOOLS_EXE = Resolve-Path artifacts/publish/SnapTools.exe
 dotnet test --project tests/SnapTools.Smoke.Tests -c Release
 ```
 
-### Publicar una versión
+### Integración y publicación (CI/CD)
 
-1. Cambiar la versión en `Directory.Build.props` y añadir su sección a `CHANGELOG.md`.
-2. Subir la etiqueta `v<versión>`. `release.yml` prueba, empaqueta y crea un **borrador** en GitHub Releases.
-3. Revisar el borrador y publicarlo. Si la versión va firmada, enviar también los manifiestos de winget que quedan
-   como artefacto.
+GitHub Actions compila, prueba y publica. No hay que subir ningún ZIP a mano.
 
-Para firmar hacen falta los secretos `SIGNING_PFX` (en Base64) y `SIGNING_PFX_PASSWORD` en el entorno `release`. Sin
-ellos solo se publica el ZIP.
+| Cuándo | Qué hace |
+|---|---|
+| Al subir a `main` o abrir un pull request ([`ci.yml`](.github/workflows/ci.yml)) | Busca dependencias con vulnerabilidades conocidas, pasa todas las pruebas y empaqueta. Deja el resultado como artefacto |
+| Al subir una etiqueta `v*` ([`release.yml`](.github/workflows/release.yml)) | Prueba, empaqueta, abre la app sacada del ZIP, comprueba el SHA-256 de la descarga y **publica la versión** |
+| Cada semana ([Dependabot](.github/dependabot.yml)) | Propone actualizar las dependencias con un pull request |
+
+**Para publicar una versión** basta con subir su etiqueta, desde `main`:
+
+```powershell
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+- **El número sale de la etiqueta**: no se cambia en ningún archivo. Lo que se compila a mano se llama `1.0.0-dev`.
+- Con guion, como `v1.2.0-beta.1`, sale marcada como versión de prueba.
+- **Los cambios** salen de la sección `## [1.2.0] - fecha` de `CHANGELOG.md`, si la has escrito antes de etiquetar. Si
+  no, de los commits `feat`, `fix` y `perf` desde la etiqueta anterior.
+- Si algo falla, no se publica nada. Lo que no detectan las pruebas sí puede salir: prueba la app antes de etiquetar.
+- Para ensayarlo sin publicar: *Actions → Release → Run workflow*.
+
+Para firmar hacen falta los secretos `SIGNING_PFX` (en Base64) y `SIGNING_PFX_PASSWORD` en el entorno `release`, y quitar
+el aviso de que no está firmado de [`release-notes.md`](packaging/release-notes.md). Sin ellos solo se publica el ZIP.
+Con firma quedan además los manifiestos de winget como artefacto, para enviarlos a mano.
 
 ### Estructura
 
