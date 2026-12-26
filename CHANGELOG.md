@@ -2,6 +2,25 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [versionado semántico](https://semver.org/lang/es/).
 
+## [1.0.0-alpha.5] - 2026-12-26
+
+### Cambiado
+
+- **Menos memoria.** Una imagen fijada ocupa más o menos la mitad y ampliarla ya no gasta más; al cerrarla, la memoria se
+  devuelve. También gastan menos el editor después de copiar, guardar o exportar, y la ventana de un historial largo.
+- **Más fluidez** al mover el ratón mientras eliges la región y al editar una imagen con varias censuras.
+- Una imagen fijada que se amplía mucho ya no tapa la barra de tareas. Si llena la pantalla, un aviso recuerda que se
+  cierra con Esc.
+
+### Corregido
+
+- SnapTools se abre aunque Windows no le deje guardar la configuración. Antes se cerraba con un error.
+- En el editor, mover un objeto justo después de otro es un paso de deshacer distinto.
+- Esc cancela el número que se está colocando con la herramienta de contador.
+- Si al actualizar cancelas el cierre de un editor con cambios sin guardar, SnapTools lo sabe enseguida. Antes tardaba
+  unos segundos.
+- El registro ya no pierde líneas cuando dos partes de SnapTools escriben a la vez.
+
 ## [1.0.0-alpha.4] - 2026-12-26
 
 ### Corregido
