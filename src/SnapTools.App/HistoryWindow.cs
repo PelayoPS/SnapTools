@@ -47,6 +47,7 @@ public sealed partial class HistoryWindow : Window
     private readonly Dictionary<string, Button> _cards = []; // se reutilizan al filtrar: cada una decodifica su miniatura
     private List<HistoryEntry> _entries = [];
     private DateTime _folderTime;
+    private (string? Id, long Time) _lastOpened;
 
     public HistoryWindow(HistoryStore store, AppSettings settings)
     {
@@ -202,7 +203,14 @@ public sealed partial class HistoryWindow : Window
         }
     }
 
-    private void Open(HistoryEntry entry) => UiProcess.Start(UiProcess.Open, _store.ImagePath(entry.Id));
+    /// <summary>Basta un clic: el segundo de un doble clic no abre otro editor.</summary>
+    private void Open(HistoryEntry entry)
+    {
+        long now = Environment.TickCount64;
+        bool doubleClick = entry.Id == _lastOpened.Id && now - _lastOpened.Time <= User32.GetDoubleClickTime();
+        _lastOpened = (entry.Id, now);
+        if (!doubleClick) UiProcess.Start(UiProcess.Open, _store.ImagePath(entry.Id));
+    }
 
     private async Task CopyAsync(HistoryEntry entry)
     {

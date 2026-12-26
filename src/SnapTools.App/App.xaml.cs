@@ -168,7 +168,7 @@ public partial class App : Application
             return;
         }
         Log.Info($"Archivo abierto ({document.BaseImage.Width}×{document.BaseImage.Height}) en {timer.ElapsedMs:F0} ms");
-        OpenWindow(document, isProject: ProjectFile.IsProject(path));
+        OpenWindow(document, isProject: ProjectFile.IsProject(path), isRecovered: RecoveryStore.IsClaimed(path));
     }
 
     private void ShowOpenFailed(string message)
@@ -206,7 +206,7 @@ public partial class App : Application
         OpenWindow(new EditorDocument(r.Image, r.Info));
     }
 
-    private void OpenWindow(EditorDocument document, bool isProject = false)
+    private void OpenWindow(EditorDocument document, bool isProject = false, bool isRecovered = false)
     {
         var timer = PerfTimer.Start();
         var settings = LoadSettings();
@@ -219,7 +219,7 @@ public partial class App : Application
             return;
         }
         var host = new EditorHost(settings);
-        var window = new EditorWindow(document, host, isProject);
+        var window = new EditorWindow(document, host, isProject, isRecovered);
         window.FirstDraw += () => Log.Info($"Editor: imagen visible {timer.ElapsedMs:F0} ms después de recibirla");
         window.Closed += (_, _) =>
         {

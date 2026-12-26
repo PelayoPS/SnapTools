@@ -16,12 +16,12 @@ public sealed record HistoryEntry(
     int Height,
     long Bytes)
 {
-    /// <summary>Busca en app, título y fecha (varias palabras: todas deben aparecer).</summary>
+    /// <summary>Busca en app, título (también el de reserva que se ve en la tarjeta), fecha y tamaño (varias palabras: todas deben aparecer).</summary>
     public bool Matches(string? query)
     {
         if (string.IsNullOrWhiteSpace(query)) return true;
         var haystack = string.Join(' ',
-            AppName ?? "", WindowTitle ?? "",
+            AppName ?? "", WindowTitle ?? "", Caption,
             Timestamp.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
             Timestamp.ToString("d", CultureInfo.CurrentCulture),
             $"{Width}x{Height}", $"{Width}×{Height}");

@@ -231,6 +231,10 @@ public static unsafe partial class User32
     [LibraryImport(Dll)]
     public static partial short GetKeyState(int vk);
 
+    /// <summary>Tiempo máximo entre los dos clics de un doble clic, en milisegundos.</summary>
+    [LibraryImport(Dll)]
+    public static partial uint GetDoubleClickTime();
+
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
     public static partial int MessageBoxW(nint hwnd, string text, string caption, uint type);
 

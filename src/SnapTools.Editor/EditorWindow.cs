@@ -69,7 +69,8 @@ public sealed partial class EditorWindow : Window
     public event Action? FirstDraw;
 
     /// <param name="isProject">Es un proyecto guardado: conserva su borde y su sombra, no toma los de las capturas nuevas.</param>
-    public EditorWindow(EditorDocument document, IEditorHost host, bool isProject = false)
+    /// <param name="isRecovered">Viene de un editor que se cerró de golpe: sus cambios están sin guardar desde el principio.</param>
+    public EditorWindow(EditorDocument document, IEditorHost host, bool isProject = false, bool isRecovered = false)
     {
         _document = document;
         _host = host;
@@ -268,7 +269,8 @@ public sealed partial class EditorWindow : Window
         {
             _document.History.Apply(_document.State.WithPresentation(editor.Presentation.ToPresentation()));
         }
-        _savedState = _document.State; // así se ha abierto: todavía no hay nada que perder
+        if (isRecovered) _host.SaveRecovery(_document); // si este editor también acaba mal, se vuelve a ofrecer
+        else _savedState = _document.State; // así se ha abierto: todavía no hay nada que perder
 
         var startTool = editor.LastTool;
         _canvas.SetTool(startTool == ToolKind.Select ? ToolKind.Arrow : startTool);
@@ -366,9 +368,9 @@ public sealed partial class EditorWindow : Window
 
     /// <summary>
     /// Lo último que se ha guardado o copiado. Se compara por referencia: los estados son inmutables y
-    /// deshacer hasta aquí devuelve este mismo.
+    /// deshacer hasta aquí devuelve este mismo. Null si no se ha guardado nunca (una edición recuperada).
     /// </summary>
-    private DocumentState _savedState;
+    private DocumentState? _savedState;
     private bool _closeConfirmed, _confirmingClose;
 
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs e)

@@ -123,7 +123,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         Native.CancelDialog(WaitForDialog());
         close.WaitForExit(4000).ShouldBeTrue("al cancelar lo dice enseguida, sin agotar la espera");
         close.ExitCode.ShouldBe(1, "el usuario ha cancelado");
-        settings.HasExited.ShouldBeTrue();
+        settings.WaitForExit(20000).ShouldBeTrue("se cierra, aunque la orden no la espera si se cancela");
         editor.HasExited.ShouldBeFalse();
         resident.HasExited.ShouldBeFalse("si no se actualiza, SnapTools sigue en marcha");
 
@@ -414,6 +414,60 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
             using var zip = System.IO.Compression.ZipFile.OpenRead(path);
             return zip.GetEntry("image.bgra")!.LastWriteTime;
         }
+    });
+
+    /// <summary>Lo recuperado no está guardado en ningún sitio: cerrarlo pregunta, y si vuelve a fallar se vuelve a ofrecer.</summary>
+    [Fact]
+    public void Closing_a_recovered_edit_asks_first() => app.Run(() =>
+    {
+        const int Discard = 2;
+        app.WriteSettings("""{ "language": "en" }""");
+        var recovery = Path.Combine(app.Folder, "Data", "recovery");
+        var (crashed, _) = OpenAndEdit();
+        string CopyOf(int editor) => Path.Combine(recovery, $"editor-{editor}{ProjectFile.Extension}");
+        var copy = CopyOf(crashed.Id);
+        PublishedApp.WaitUntil("la copia", () => File.Exists(copy));
+        crashed.Kill();
+        crashed.WaitForExit();
+        var claimed = Path.Combine(Directory.CreateDirectory(Path.Combine(recovery, "claimed")).FullName, "recovered" + ProjectFile.Extension);
+        File.Move(copy, claimed);
+
+        var (process, window) = app.Open($"--open \"{claimed}\"");
+        PublishedApp.WaitUntil("otra copia sin tocar nada", () => File.Exists(CopyOf(process.Id)));
+        ((WindowPattern)window.GetCurrentPattern(WindowPattern.Pattern)).Close();
+        Native.ChooseInDialog(WaitForDialog(), Discard);
+        process.WaitForExit(20000).ShouldBeTrue("se cierra sin guardar");
+        File.Exists(CopyOf(process.Id)).ShouldBeFalse();
+        app.ShouldHaveNoErrors();
+    });
+
+    [Fact]
+    public void Double_click_in_the_history_opens_one_editor() => app.Run(() =>
+    {
+        const string Id = "20261226-120000-000-abcd";
+        app.WriteSettings("""{ "language": "en" }""");
+        var history = Directory.CreateDirectory(Path.Combine(app.Folder, "Data", "history")).FullName;
+        File.Copy(SampleImage(), Path.Combine(history, Id + ".png"));
+        File.Copy(SampleImage(), Path.Combine(history, Id + ".thumb.png"));
+        File.WriteAllText(Path.Combine(history, Id + ".json"),
+            $$"""{"id":"{{Id}}","timestamp":"2026-12-26T12:00:00","kind":"Screen","width":100,"height":100,"bytes":1000}""");
+        var (process, window) = app.Open("--history");
+        int Opened() => app.ReadLog().Split("Archivo abierto").Length - 1;
+
+        var card = PublishedApp.WaitFor("la captura", () => PublishedApp.Named(window, "Full screen"));
+        card.SetFocus();
+        // Con Intro y no con InvokePattern, que espera dos segundos entre una pulsación y otra.
+        void Click() => Native.PressKey(window.Current.NativeWindowHandle, 0x0D /* VK_RETURN */);
+        Click();
+        Click();
+        PublishedApp.WaitUntil("el editor", () => Opened() > 0);
+        Thread.Sleep(1500); // el segundo editor, si lo hubiera, tardaría poco más que el primero
+        Opened().ShouldBe(1);
+
+        Click();
+        PublishedApp.WaitUntil("otro editor al pulsar más tarde", () => Opened() == 2);
+        app.Close(process, window);
+        app.ShouldHaveNoErrors();
     });
 
     /// <summary>Sin poder guardar la configuración (p. ej. la bloquea otro programa), la app arranca igual.</summary>

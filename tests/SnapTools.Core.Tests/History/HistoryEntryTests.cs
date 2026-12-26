@@ -25,6 +25,23 @@ public class HistoryEntryTests
     }
 
     [Fact]
+    public void Search_matches_the_caption_of_captures_without_a_window()
+    {
+        try
+        {
+            Strings.SetLanguage("es");
+            var screen = Entry(1, 1, app: null, title: null) with { Kind = CaptureKind.Screen };
+            screen.Matches("pantalla completa").ShouldBeTrue();
+            screen.Matches("región").ShouldBeFalse();
+            (Entry(1, 1, "chrome", "Informe") with { Kind = CaptureKind.Screen }).Matches("pantalla").ShouldBeFalse("en la tarjeta no se ve");
+        }
+        finally
+        {
+            Strings.SetLanguage("system");
+        }
+    }
+
+    [Fact]
     public void Limits_keep_the_newest_by_count_and_size()
     {
         var entries = Enumerable.Range(0, 10).Select(i => Entry(i, 100)).ToList();

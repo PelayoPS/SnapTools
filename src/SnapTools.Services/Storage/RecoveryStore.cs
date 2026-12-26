@@ -51,6 +51,12 @@ public static class RecoveryStore
         return target;
     }
 
+    /// <summary>Si es una copia recuperada: lo que lleva todavía no está guardado en ningún otro sitio.</summary>
+    public static bool IsClaimed(string path) => IsClaimed(path, ClaimedFolder);
+
+    internal static bool IsClaimed(string path, string claimedFolder) =>
+        string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetFullPath(claimedFolder), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Borra las copias que se recuperaron hace más de una semana: llevan la captura sin censurar.</summary>
     public static void Cleanup() => Cleanup(ClaimedFolder, DateTime.UtcNow);
 
