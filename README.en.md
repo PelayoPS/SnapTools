@@ -39,7 +39,8 @@ It needs no administrator rights and nothing else to install.
 
 ## Install
 
-On the [releases](../../releases) page, in the first one, download one of these two files from *Assets*:
+On the [releases](../../releases) page, in the one marked *Latest* (or the first one, if there is none), download
+one of these two files from *Assets*:
 
 | | Installer | Portable |
 |---|---|---|
@@ -197,13 +198,14 @@ approve. Without approval nothing is published, and the wait expires after 30 da
 - **The number comes from the tag**: no file has to change. What you build by hand is called `1.0.0-dev`.
 - With a hyphen, such as `v1.2.0-beta.1`, it is marked as a test version.
 - **The changes** come from the `## [1.2.0] - date` section of `CHANGELOG.md`, if you wrote it before tagging. If not,
-  from the `feat`, `fix` and `perf` commits since the previous tag.
+  from the `feat`, `fix` and `perf` commits since the previous tag, and the breaking ones (`feat!`, `refactor!`…). A final
+  version counts from the previous final one.
 - If something fails, nothing is published. What the tests do not catch can still get out: try the app before tagging.
 - To rehearse without publishing: *Actions → Release → Run workflow*. It needs approval too.
 
 Signing needs the secrets `SIGNING_PFX` (in Base64) and `SIGNING_PFX_PASSWORD` in the `release` environment, and removing
-the notice that it is not signed from [`release-notes.md`](packaging/release-notes.md). Without them the
-installer and the ZIP are published unsigned. When signed, the winget manifests are also left as an artifact, to submit by hand.
+the notice that the program is not signed from this README; the notes of each version drop it on their own. Without them
+the installer and the ZIP are published unsigned. When signed, final versions also carry the MSIX, and the winget manifests are left as an artifact, to submit by hand.
 
 #### The "Update" key
 

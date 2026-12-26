@@ -15,12 +15,12 @@ on:
 permissions:
   contents: write
 
-concurrency: release
+# Por etiqueta: en un grupo común, una versión nueva cancelaría a la que espera su aprobación.
+concurrency: release-${{ github.ref }}
 
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  GH_TOKEN: ${{ github.token }}
   TAG: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
 
 jobs:
@@ -36,6 +36,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # los cambios se sacan de las etiquetas y los commits anteriores
+          persist-credentials: false # el permiso de escritura es solo para el paso que publica
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -45,8 +46,10 @@ jobs:
       - name: Tomar la versión de la etiqueta
         shell: pwsh
         run: |
-          $id = '(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)'
-          if ($env:TAG -cnotmatch "^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-$id(\.$id)*)?$") {
+          # Lo que entiende la app (ReleaseVersion.cs): hasta seis cifras por número y sin guiones en el sufijo.
+          $number = '(0|[1-9][0-9]{0,5})'
+          $id = '(0|[1-9][0-9]*|[0-9]*[a-zA-Z][0-9a-zA-Z]*)'
+          if ($env:TAG.Length -ge 64 -or $env:TAG -cnotmatch "^v$number\.$number\.$number(-$id(\.$id)*)?$") {
             throw "La etiqueta $env:TAG no vale: tiene que ser como v1.2.3 o v1.2.3-beta.1"
           }
           git merge-base --is-ancestor HEAD origin/main
@@ -71,6 +74,8 @@ jobs:
             $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
             [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_PFX))
             $signing = @{ Certificate = $pfx; CertificatePassword = $env:SIGNING_PFX_PASSWORD }
+            # Su versión no admite sufijos: el de una preliminar llevaría el mismo número que el de la definitiva.
+            if ($env:ReleaseVersion.Contains('-')) { $signing.SkipMsix = $true }
           }
           try {
             ./packaging/build.ps1 @signing -DownloadUrl "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG"
@@ -112,13 +117,16 @@ jobs:
       # Se sube como borrador, se descarga para comprobarlo y solo entonces se hace público.
       - name: Publicar
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ secrets.SIGNING_PFX != '' }}
         run: |
-          $state = gh release list --limit 100 --json tagName,isDraft | ConvertFrom-Json | Where-Object tagName -eq $env:TAG
           $PSNativeCommandUseErrorActionPreference = $true
+          $state = gh release list --limit 100 --json tagName,isDraft | ConvertFrom-Json | Where-Object tagName -eq $env:TAG
           if ($state | Where-Object { -not $_.isDraft }) { throw "La versión $env:TAG ya está publicada" }
           foreach ($draft in $state) { gh release delete $env:TAG --yes } # restos de un intento anterior
 
-          ./packaging/release-notes.ps1 -Version $env:ReleaseVersion -Repository "https://github.com/$env:GITHUB_REPOSITORY" -Output notes.md
+          ./packaging/release-notes.ps1 -Version $env:ReleaseVersion -Repository "https://github.com/$env:GITHUB_REPOSITORY" -Output notes.md -Signed:($env:SIGNED -eq 'true')
           Get-Content notes.md >> $env:GITHUB_STEP_SUMMARY
           $prerelease = $env:ReleaseVersion.Contains('-') ? @('--prerelease') : @()
           $files = @((Get-ChildItem artifacts -File).FullName)

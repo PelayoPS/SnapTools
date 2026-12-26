@@ -40,7 +40,8 @@ No necesita permisos de administrador ni instalar nada más.
 
 ## Instalar
 
-En la página de [versiones](../../releases), en la primera, descarga de *Assets* uno de estos dos archivos:
+En la página de [versiones](../../releases), en la marcada como *Latest* (o la primera, si no hay ninguna), descarga de
+*Assets* uno de estos dos archivos:
 
 | | Instalador | Portable |
 |---|---|---|
@@ -200,13 +201,14 @@ marca `release` y aprueba. Sin aprobación no se publica nada, y la espera caduc
 - **El número sale de la etiqueta**: no se cambia en ningún archivo. Lo que se compila a mano se llama `1.0.0-dev`.
 - Con guion, como `v1.2.0-beta.1`, sale marcada como versión de prueba.
 - **Los cambios** salen de la sección `## [1.2.0] - fecha` de `CHANGELOG.md`, si la has escrito antes de etiquetar. Si
-  no, de los commits `feat`, `fix` y `perf` desde la etiqueta anterior.
+  no, de los commits `feat`, `fix` y `perf` desde la etiqueta anterior, y de los incompatibles (`feat!`, `refactor!`…). Los
+  de una definitiva se cuentan desde la definitiva anterior.
 - Si algo falla, no se publica nada. Lo que no detectan las pruebas sí puede salir: prueba la app antes de etiquetar.
 - Para ensayarlo sin publicar: *Actions → Release → Run workflow*. También hay que aprobarlo.
 
 Para firmar hacen falta los secretos `SIGNING_PFX` (en Base64) y `SIGNING_PFX_PASSWORD` en el entorno `release`, y quitar
-el aviso de que no está firmado de [`release-notes.md`](packaging/release-notes.md). Sin ellos se publican el instalador y el ZIP, sin firmar.
-Con firma quedan además los manifiestos de winget como artefacto, para enviarlos a mano.
+de este README el aviso de que el programa no está firmado; de las notas de cada versión se quita solo. Sin ellos se
+publican el instalador y el ZIP, sin firmar. Con firma, las definitivas llevan también el MSIX, y quedan los manifiestos de winget como artefacto, para enviarlos a mano.
 
 #### La clave de «Actualizar»
 
