@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using SnapTools.Core.Localization;
 using Windows.System;
 
@@ -33,7 +34,8 @@ public sealed class NumberInput
             VerticalAlignment = VerticalAlignment.Center,
             InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.Number) } },
         }.Named(name);
-        _text.KeyDown += (_, e) =>
+        // Preview: con KeyDown, el cuadro de texto se queda a veces con la flecha para mover su cursor.
+        _text.PreviewKeyDown += (_, e) =>
         {
             switch (e.Key)
             {
@@ -52,6 +54,7 @@ public sealed class NumberInput
             }
         };
         _text.LostFocus += (_, _) => Commit();
+        _text.Loaded += (_, _) => HideClearButton();
         _text.PointerWheelChanged += (_, e) =>
         {
             Step(Math.Sign(e.GetCurrentPoint(_text).Properties.MouseWheelDelta));
@@ -76,6 +79,17 @@ public sealed class NumberInput
     }
 
     public event Action<double>? ValueChanged;
+
+    /// <summary>La «×» que TextBox enseña al entrar tapa la última cifra en un campo tan estrecho.</summary>
+    private void HideClearButton()
+    {
+        if (VisualTreeHelper.GetChildrenCount(_text) == 0) return;
+        if ((VisualTreeHelper.GetChild(_text, 0) as FrameworkElement)?.FindName("DeleteButton") is not Button clear) return;
+        // La plantilla cambia su Visibility al entrar y salir: se le quita el sitio, no la visibilidad.
+        clear.MinWidth = 0;
+        clear.MaxWidth = 0;
+        clear.Margin = default;
+    }
 
     private Button StepButton(string glyph, string name, int direction)
     {
