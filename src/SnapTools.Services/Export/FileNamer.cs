@@ -63,22 +63,22 @@ public static class FileNamer
     }
 
     /// <summary>
-    /// Ruta libre, ya ocupada con un archivo vacío: dos guardados a la vez (o dos ventanas) no pueden elegir
-    /// el mismo nombre y pisarse. Quien la pide escribe encima o, si falla, la borra.
+    /// Da al archivo el primer nombre libre de la carpeta y devuelve su ruta. Nunca sustituye a otro: así dos guardados
+    /// a la vez no se pisan, y da igual que alguien (un antivirus) tenga abierto el que ya estaba.
     /// </summary>
-    public static string Reserve(string folder, string baseName, string extension)
+    public static string MoveToFree(string file, string folder, string baseName, string extension)
     {
         while (true)
         {
             var path = UniquePath(folder, baseName, extension);
             try
             {
-                new FileStream(path, FileMode.CreateNew).Dispose();
+                File.Move(file, path);
                 return path;
             }
             catch (IOException) when (File.Exists(path))
             {
-                // Otro la ha ocupado entre medias: se busca la siguiente.
+                // Otro lo ha ocupado entre medias: se busca el siguiente.
             }
         }
     }

@@ -48,14 +48,26 @@ public static class ImageEncoder
         var directory = Path.GetDirectoryName(Path.GetFullPath(path));
         if (directory is not null) Directory.CreateDirectory(directory);
 
-        var temp = $"{path}.{Guid.NewGuid():N}.tmp"; // propio: puede haber otro guardado en marcha
+        await SaveAsync(image, $"{path}.{Guid.NewGuid():N}.tmp", format, quality, temp =>
+        {
+            File.Move(temp, path, overwrite: true);
+            return path;
+        });
+    }
+
+    /// <summary>
+    /// Escribe la imagen entera en un archivo temporal propio (puede haber otro guardado en marcha) y después
+    /// <paramref name="publish"/> le da su nombre definitivo, que es lo que devuelve.
+    /// </summary>
+    private static async Task<string> SaveAsync(PixelBuffer image, string temp, ExportFormat format, int quality, Func<string, string> publish)
+    {
         try
         {
             await using (var file = new FileStream(temp, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16, useAsync: true))
             {
                 await EncodeAsync(image, file, format, quality);
             }
-            File.Move(temp, path, overwrite: true);
+            return publish(temp);
         }
         finally
         {
@@ -67,17 +79,8 @@ public static class ImageEncoder
     public static async Task<string> SaveNewAsync(PixelBuffer image, string folder, string baseName, ExportFormat format, int quality = 90)
     {
         Directory.CreateDirectory(folder);
-        var path = FileNamer.Reserve(folder, baseName, Extension(format));
-        try
-        {
-            await SaveAsync(image, path, format, quality).ConfigureAwait(false);
-            return path;
-        }
-        catch
-        {
-            File.Delete(path); // solo es la reserva vacía
-            throw;
-        }
+        return await SaveAsync(image, Path.Combine(folder, $"{Guid.NewGuid():N}.tmp"), format, quality,
+            temp => FileNamer.MoveToFree(temp, folder, baseName, Extension(format))).ConfigureAwait(false);
     }
 
     public static async Task EncodeAsync(PixelBuffer image, Stream output, ExportFormat format, int quality = 90)

@@ -161,6 +161,8 @@ public sealed class ServicesTests : IDisposable
         var recovered = RecoveryStore.Claim(orphan, claimed, now);
 
         File.Exists(orphan).ShouldBeFalse();
+        RecoveryStore.IsClaimed(recovered, claimed).ShouldBeTrue();
+        RecoveryStore.IsClaimed(orphan, claimed).ShouldBeFalse();
         RecoveryStore.Cleanup(claimed, now.ToUniversalTime().AddDays(6)).ShouldBe(0);
         File.ReadAllText(recovered).ShouldBe("documento");
         RecoveryStore.Cleanup(claimed, now.ToUniversalTime().AddDays(8)).ShouldBe(1);
@@ -268,7 +270,23 @@ public sealed class ServicesTests : IDisposable
     {
         var settings = new Core.Settings.AppSettings { SaveFolder = _folder, FileNameTemplate = "captura" };
         var info = new CaptureInfo(new DateTime(2026, 12, 24), CaptureKind.Region);
+        // Alguien abre los archivos mientras se guardan, como un antivirus: Windows no deja sustituir un archivo abierto.
+        using var saved = new CancellationTokenSource();
+        var watcher = Task.Run(() =>
+        {
+            while (!saved.IsCancellationRequested)
+            {
+                foreach (var file in Directory.EnumerateFiles(_folder, "*.png"))
+                {
+                    using var open = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    Thread.Sleep(2);
+                }
+            }
+        }, TestContext.Current.CancellationToken);
+
         var paths = await Task.WhenAll(Enumerable.Range(1, 12).Select(i => Task.Run(() => QuickSave.SaveAsync(new PixelBuffer(i, 1), info, settings))));
+        await saved.CancelAsync();
+        await watcher;
 
         paths.Distinct().Count().ShouldBe(12);
         var widths = new List<int>();

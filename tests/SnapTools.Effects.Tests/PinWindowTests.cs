@@ -251,8 +251,12 @@ public sealed partial class PinWindowTests
         var region = Gdi32.CreateRectRgn(0, 0, 0, 0);
         try
         {
-            return GetWindowRgn(pin.Handle, region) == 0 // 0 = sin recorte
-                || PtInRegion(region, at.X - window.X, at.Y - window.Y);
+            // 0 = sin recorte, pero también que Windows no ha podido leerlo en ese momento: se insiste.
+            for (int i = 0; i < 10; i++)
+            {
+                if (GetWindowRgn(pin.Handle, region) != 0) return PtInRegion(region, at.X - window.X, at.Y - window.Y);
+            }
+            return true;
         }
         finally
         {
