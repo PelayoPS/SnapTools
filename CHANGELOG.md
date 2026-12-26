@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [versionado semántico](https://semver.org/lang/es/).
 
+## [1.0.0-alpha.4] - 2026-12-26
+
+### Corregido
+
+- En los campos numéricos del editor, las flechas arriba y abajo cambian siempre el valor. Antes, a veces solo movían el
+  cursor.
+- En esos mismos campos, la «×» de borrar ya no tapa la última cifra.
+- SnapTools ya no falla si Windows no le deja escribir su registro o borrar una copia de recuperación.
+- Si una captura no puede empezar, ya no se queda la pantalla de selección abierta en algún monitor.
+
 ## [1.0.0-alpha.3] - 2026-12-25
 
 ### Añadido
