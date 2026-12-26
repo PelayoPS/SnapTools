@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 
 namespace SnapTools.Core.Document;
 
@@ -77,6 +78,10 @@ public sealed record TextStyle(
     ArgbColor? Background = null,
     ArgbColor? Outline = null)
 {
+    /// <summary>Margen interior del fondo alrededor del texto.</summary>
+    [JsonIgnore]
+    public float BackgroundPadding => Background is null ? 0 : MathF.Round(FontSize * 0.25f);
+
     /// <summary>Mismo estilo con la letra multiplicada.</summary>
     public TextStyle Scaled(float scale) => this with { FontSize = Math.Clamp(FontSize * scale, 4, 1000) };
 }

@@ -62,6 +62,7 @@ public static partial class Strings
     public static string PinOpacity(int percent) => T($"Opacity {percent} %", $"Opacidad {percent} %");
     public static string PinZoomReset => T("Actual size (0)", "Tamaño real (0)");
     public static string PinClose => T("Close (Esc)", "Cerrar (Esc)");
+    public static string PinEscHint => T("Esc to close", "Esc para cerrar");
     public static string PinCloseAll => T("Close all pins", "Cerrar todas las fijadas");
 
     // Bandeja

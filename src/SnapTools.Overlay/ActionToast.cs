@@ -48,7 +48,7 @@ public sealed unsafe class ActionToast : NativeWindow
         _onBody = onBodyClick;
         _buttons = new ButtonStrip(actions);
 
-        var monitor = Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
+        var monitor = Monitors.AtCursor();
         _scale = monitor.Scale;
         _titleFont = GdiKit.Font(_scale, 14, bold: true);
         _textFont = GdiKit.Font(_scale, 12);

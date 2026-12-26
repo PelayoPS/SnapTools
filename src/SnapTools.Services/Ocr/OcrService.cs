@@ -24,7 +24,7 @@ public static class OcrService
         double scale = Math.Min(image.Height < 300 ? 2.0 : 1.0, Math.Min((double)max / image.Width, (double)max / image.Height));
         if (Math.Abs(scale - 1) > 0.01)
         {
-            input = ImageOps.Resize(image, Math.Max(1, (int)(image.Width * scale)), Math.Max(1, (int)(image.Height * scale)));
+            input = await Task.Run(() => ImageOps.Resize(image, Math.Max(1, (int)(image.Width * scale)), Math.Max(1, (int)(image.Height * scale))));
         }
 
         using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(input.Data.AsBuffer(), BitmapPixelFormat.Bgra8,

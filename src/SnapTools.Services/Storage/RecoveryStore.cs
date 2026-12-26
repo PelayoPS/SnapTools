@@ -13,7 +13,7 @@ public static class RecoveryStore
     /// <summary>Una copia ya recuperada se guarda unos días por si el segundo intento también acaba mal.</summary>
     private static readonly TimeSpan ClaimedLifetime = TimeSpan.FromDays(7);
 
-    public static string Folder => Path.Combine(AppPaths.LocalDirectory, "recovery");
+    public static string Folder => AppPaths.RecoveryDirectory;
 
     private static string ClaimedFolder => Path.Combine(Folder, "claimed");
 
@@ -33,8 +33,7 @@ public static class RecoveryStore
         foreach (var tmp in Directory.EnumerateFiles(Folder, "*.tmp"))
         {
             // Un .tmp es una escritura interrumpida: no se puede recuperar.
-            try { if (File.GetLastWriteTimeUtc(tmp) < DateTime.UtcNow.AddMinutes(-5)) File.Delete(tmp); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            if (File.GetLastWriteTimeUtc(tmp) < DateTime.UtcNow.AddMinutes(-5)) TempFiles.TryDelete(tmp);
         }
         return result.OrderByDescending(r => r.Time).Select(r => r.Path).ToList();
     }

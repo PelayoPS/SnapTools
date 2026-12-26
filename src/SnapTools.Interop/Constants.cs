@@ -12,7 +12,11 @@ public static class WM
     public const uint MOUSEACTIVATE = 0x0021;
     public const uint CONTEXTMENU = 0x007B;
     public const uint NCHITTEST = 0x0084;
+    public const uint NCLBUTTONDOWN = 0x00A1;
     public const uint NCLBUTTONDBLCLK = 0x00A3;
+    public const uint DISPLAYCHANGE = 0x007E;
+    public const uint SETTINGCHANGE = 0x001A;
+    public const uint WINDOWPOSCHANGED = 0x0047;
     public const uint MOUSELEAVE = 0x02A3;
     public const uint NCDESTROY = 0x0082;
     public const uint KEYDOWN = 0x0100;
@@ -149,6 +153,7 @@ public static class IDC
 
 public static class GDI
 {
+    public const int RGN_OR = 2;
     public const uint SRCCOPY = 0x00CC0020;
     public const uint CAPTUREBLT = 0x40000000;
     public const int TRANSPARENT = 1;

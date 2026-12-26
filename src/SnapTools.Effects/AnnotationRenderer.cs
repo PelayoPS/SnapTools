@@ -83,16 +83,24 @@ public static class AnnotationRenderer
         using (ds.CreateLayer(opacity)) draw();
     }
 
-    public static CanvasStrokeStyle CreateStrokeStyle(DashStyle dash, bool roundCaps = true) => new()
+    // No dependen del dispositivo ni cambian: se comparten, porque crear uno por objeto y fotograma se nota.
+    private static readonly CanvasStrokeStyle s_solid = CreateStrokeStyle(CanvasDashStyle.Solid);
+    private static readonly CanvasStrokeStyle s_dash = CreateStrokeStyle(CanvasDashStyle.Dash);
+    private static readonly CanvasStrokeStyle s_dot = CreateStrokeStyle(CanvasDashStyle.Dot);
+    private static readonly CanvasStrokeStyle s_roundJoin = new() { LineJoin = CanvasLineJoin.Round };
+
+    private static CanvasStrokeStyle StrokeStyleFor(DashStyle dash) => dash switch
     {
-        DashStyle = dash switch
-        {
-            DashStyle.Dash => CanvasDashStyle.Dash,
-            DashStyle.Dot => CanvasDashStyle.Dot,
-            _ => CanvasDashStyle.Solid,
-        },
-        StartCap = roundCaps ? CanvasCapStyle.Round : CanvasCapStyle.Flat,
-        EndCap = roundCaps ? CanvasCapStyle.Round : CanvasCapStyle.Flat,
+        DashStyle.Dash => s_dash,
+        DashStyle.Dot => s_dot,
+        _ => s_solid,
+    };
+
+    private static CanvasStrokeStyle CreateStrokeStyle(CanvasDashStyle dash) => new()
+    {
+        DashStyle = dash,
+        StartCap = CanvasCapStyle.Round,
+        EndCap = CanvasCapStyle.Round,
         DashCap = CanvasCapStyle.Round,
         LineJoin = CanvasLineJoin.Round,
     };
@@ -110,7 +118,7 @@ public static class AnnotationRenderer
         }
 
         var geometry = s_strokeCache.GetValue(s, key => BuildSmoothPath(ds, key.Points.AsSpan()));
-        using var style = CreateStrokeStyle(s.Style.Dash);
+        var style = StrokeStyleFor(s.Style.Dash);
         if (s.Highlighter)
         {
             DrawHighlighter(ds, () => ds.DrawGeometry(geometry, ToColor(HighlighterColor(s.Style)), s.Style.Width, style));
@@ -172,7 +180,7 @@ public static class AnnotationRenderer
         var color = ToColor(l.Style.Color);
         var dir = l.End - l.Start;
         float length = dir.Length();
-        using var style = CreateStrokeStyle(l.Style.Dash);
+        var style = StrokeStyleFor(l.Style.Dash);
         if (length < 0.01f)
         {
             ds.FillCircle(l.Start, l.Style.Width / 2, color);
@@ -203,12 +211,12 @@ public static class AnnotationRenderer
         {
             using var geometry = CanvasGeometry.CreatePolygon(ds, [tip, left, right]);
             ds.FillGeometry(geometry, color);
-            using var join = new CanvasStrokeStyle { LineJoin = CanvasLineJoin.Round };
+            var join = s_roundJoin;
             ds.DrawGeometry(geometry, color, MathF.Min(width, 3), join); // suaviza las esquinas
         }
         else
         {
-            using var style = CreateStrokeStyle(DashStyle.Solid);
+            var style = StrokeStyleFor(DashStyle.Solid);
             ds.DrawLine(tip, left, color, width, style);
             ds.DrawLine(tip, right, color, width, style);
         }
@@ -220,7 +228,7 @@ public static class AnnotationRenderer
     {
         var r = s.Rect;
         var rect = new Rect(r.X, r.Y, r.Width, r.Height);
-        using var style = CreateStrokeStyle(s.Style.Dash);
+        var style = StrokeStyleFor(s.Style.Dash);
         var stroke = ToColor(s.Style.Color);
         var fill = ToColor(s.FillColor);
         if (s.Kind == ShapeKind.Rectangle)
@@ -273,7 +281,7 @@ public static class AnnotationRenderer
         if (t.Style.Outline is { } outline)
         {
             using var geometry = CanvasGeometry.CreateText(layout);
-            using var join = new CanvasStrokeStyle { LineJoin = CanvasLineJoin.Round };
+            var join = s_roundJoin;
             ds.DrawGeometry(geometry, t.Position, ToColor(outline), MathF.Max(2, t.Style.FontSize / 8), join);
         }
         ds.DrawTextLayout(layout, t.Position, ToColor(t.Style.Color));

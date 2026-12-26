@@ -178,9 +178,6 @@ public static unsafe partial class User32
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint GetPropW(nint hwnd, string name);
 
-    [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf16)]
-    public static partial nint RemovePropW(nint hwnd, string name);
-
     [LibraryImport(Dll)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsIconic(nint hwnd);
@@ -292,9 +289,6 @@ public static unsafe partial class User32
     [LibraryImport(Dll)]
     public static partial int SetWindowRgn(nint hwnd, nint region, [MarshalAs(UnmanagedType.Bool)] bool redraw);
 
-    [LibraryImport(Dll)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool MoveWindow(nint hwnd, int x, int y, int width, int height, [MarshalAs(UnmanagedType.Bool)] bool repaint);
 }
 
 public static unsafe partial class Gdi32
@@ -370,6 +364,12 @@ public static unsafe partial class Gdi32
 
     [LibraryImport(Dll)]
     public static partial nint CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
+
+    [LibraryImport(Dll)]
+    public static partial nint CreateRectRgn(int left, int top, int right, int bottom);
+
+    [LibraryImport(Dll)]
+    public static partial int CombineRgn(nint destination, nint source1, nint source2, int mode);
 }
 
 public static unsafe partial class Dwmapi

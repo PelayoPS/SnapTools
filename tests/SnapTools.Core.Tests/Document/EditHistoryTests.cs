@@ -16,15 +16,13 @@ public class EditHistoryTests
         int changes = 0;
         h.Changed += () => changes++;
 
-        h.Apply(h.Current.Add(Box(1)), "Añadir");
-        h.Apply(h.Current.Add(Box(2)), "Añadir");
+        h.Apply(h.Current.Add(Box(1)));
+        h.Apply(h.Current.Add(Box(2)));
         h.Current.Objects.Count.ShouldBe(2);
-        h.UndoLabel.ShouldBe("Añadir");
 
         h.Undo().ShouldBeTrue();
         h.Current.Objects.Count.ShouldBe(1);
         h.CanRedo.ShouldBeTrue();
-        h.RedoLabel.ShouldBe("Añadir");
 
         h.Redo().ShouldBeTrue();
         h.Current.Objects.Count.ShouldBe(2);
@@ -41,9 +39,9 @@ public class EditHistoryTests
     public void Un_cambio_nuevo_borra_el_rehacer()
     {
         var h = new EditHistory(DocumentState.Empty);
-        h.Apply(h.Current.Add(Box(1)), "a");
+        h.Apply(h.Current.Add(Box(1)));
         h.Undo();
-        h.Apply(h.Current.Add(Box(2)), "b");
+        h.Apply(h.Current.Add(Box(2)));
         h.CanRedo.ShouldBeFalse();
     }
 
@@ -51,7 +49,7 @@ public class EditHistoryTests
     public void Aplicar_el_mismo_estado_no_hace_nada()
     {
         var h = new EditHistory(DocumentState.Empty);
-        h.Apply(h.Current, "nada");
+        h.Apply(h.Current);
         h.CanUndo.ShouldBeFalse();
     }
 
@@ -59,13 +57,13 @@ public class EditHistoryTests
     public void Las_ediciones_continuas_se_fusionan()
     {
         var h = new EditHistory(DocumentState.Empty);
-        h.Apply(h.Current.Add(Box(1)), "Añadir");
-        for (int x = 1; x <= 20; x++) h.Apply(h.Current.Replace(Box(1, x)), "Mover", mergeKey: "move:1");
+        h.Apply(h.Current.Add(Box(1)));
+        for (int x = 1; x <= 20; x++) h.Apply(h.Current.Replace(Box(1, x)), mergeKey: "move:1");
         h.UndoCount.ShouldBe(2);
         h.Current.Find(1)!.Frame.X.ShouldBe(20);
 
         h.EndMerge();
-        h.Apply(h.Current.Replace(Box(1, 50)), "Mover", mergeKey: "move:1");
+        h.Apply(h.Current.Replace(Box(1, 50)), mergeKey: "move:1");
         h.UndoCount.ShouldBe(3);
 
         h.Undo();
@@ -78,7 +76,7 @@ public class EditHistoryTests
     public void El_limite_de_memoria_descarta_los_pasos_antiguos()
     {
         var h = new EditHistory(DocumentState.Empty) { MemoryLimitBytes = 2_000 };
-        for (int i = 1; i <= 50; i++) h.Apply(h.Current.Add(Box(i)), "Añadir");
+        for (int i = 1; i <= 50; i++) h.Apply(h.Current.Add(Box(i)));
         h.UndoBytes.ShouldBeLessThanOrEqualTo(2_000);
         h.UndoCount.ShouldBeLessThan(50);
         h.UndoCount.ShouldBeGreaterThan(0);
@@ -104,7 +102,7 @@ public class EditHistoryTests
         doc.NewId().ShouldBe(1);
         doc.NewId().ShouldBe(2);
         doc.OutputBounds.ShouldBe(new Core.Geometry.PixelRect(0, 0, 4, 4));
-        doc.History.Apply(doc.State.WithCrop(new Core.Geometry.PixelRect(1, 1, 2, 2)), "Recortar");
+        doc.History.Apply(doc.State.WithCrop(new Core.Geometry.PixelRect(1, 1, 2, 2)));
         doc.OutputBounds.ShouldBe(new Core.Geometry.PixelRect(1, 1, 2, 2));
 
         doc.SampleColor(1, 1).ShouldBe(ArgbColor.FromRgb(0x33, 0x66, 0x99));

@@ -41,6 +41,241 @@ public sealed partial class PinWindowTests
         copied.GetPixel(30, 20).ShouldBe(Blue);
     });
 
+    /// <summary>
+    /// Ampliada, la ventana no pasa del tamaño de la pantalla, pero se ve y se maneja como si estuviera entera:
+    /// el zoom no mueve el punto que hay bajo el ratón y, al arrastrar, ese punto lo sigue.
+    /// </summary>
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-300, 40)] // con un monitor a la izquierda del principal
+    public void A_zoomed_image_uses_a_window_no_bigger_than_the_screen(int screenX, int screenY) => HiddenDesktop.Run(() =>
+    {
+        var screen = new PixelRect(screenX, screenY, 1000, 700);
+        var cursor = new PixelPoint(screen.X + 420, screen.Y + 330);
+        using var pin = new PinWindow(PositionImage(400, 300), new PixelRect(screen.X + 300, screen.Y + 200, 400, 300), s_noActions)
+        {
+            WorkAreas = () => [screen],
+            CursorPosition = () => cursor,
+        };
+        PixelPoint UnderCursor() => Shown(pin, cursor);
+        void ShouldShow(PixelPoint expected, string step)
+        {
+            var (x, y) = UnderCursor();
+            Math.Abs(x - expected.X).ShouldBeLessThanOrEqualTo(1, step);
+            Math.Abs(y - expected.Y).ShouldBeLessThanOrEqualTo(1, step);
+            var window = WindowOf(pin);
+            window.Width.ShouldBeLessThanOrEqualTo(screen.Width, step);
+            window.Height.ShouldBeLessThanOrEqualTo(screen.Height, step);
+            // Ningún trozo de pantalla en el que cae la imagen se queda sin ella.
+            window.Intersect(screen).ShouldBe(pin.Frame.Intersect(screen), step);
+        }
+        void Drag(params PixelPoint[] to)
+        {
+            var grabbed = UnderCursor();
+            User32.SendMessageW(pin.Handle, WM.NCLBUTTONDOWN, HT.CAPTION, 0);
+            foreach (var p in to)
+            {
+                cursor = p;
+                User32.SendMessageW(pin.Handle, WM.MOUSEMOVE, 0, 0);
+                ShouldShow(grabbed, $"arrastrar a {p}");
+            }
+            User32.SendMessageW(pin.Handle, WM.LBUTTONUP, 0, 0);
+        }
+
+        var point = UnderCursor();
+        point.ShouldBe(new PixelPoint(120, 130));
+        for (int i = 0; i < 25; i++)
+        {
+            Wheel(pin, 120, cursor);
+            ShouldShow(point, $"ampliar, {pin.Frame.Width} px");
+        }
+        pin.Frame.Width.ShouldBe(3200, "llega al 800 %");
+
+        // Hasta que se ve el borde izquierdo de la imagen, y después el derecho.
+        PixelPoint Inside(int x, int y) => new(screen.X + x, screen.Y + y);
+        Drag(Inside(700, 500), Inside(980, 680));
+        while (pin.Frame.X <= screen.X)
+        {
+            cursor = Inside(20, 20);
+            Drag(Inside(500, 400), Inside(980, 680));
+        }
+        while (pin.Frame.Right >= screen.Right)
+        {
+            cursor = Inside(980, 680);
+            Drag(Inside(500, 400), Inside(20, 60));
+        }
+
+        cursor = Inside(30, 80);
+        point = UnderCursor();
+        while (pin.Frame.Width > 400)
+        {
+            Wheel(pin, -120, cursor);
+            ShouldShow(point, $"reducir, {pin.Frame.Width} px");
+        }
+        WindowOf(pin).ShouldBe(pin.Frame, "vuelve a caber entera");
+    });
+
+    /// <summary>Dos monitores, cada uno con su barra de tareas abajo y de distinta altura.</summary>
+    [Fact]
+    public void An_enlarged_image_never_covers_a_taskbar() => HiddenDesktop.Run(() =>
+    {
+        PixelRect left = new(0, 0, 800, 560), right = new(800, 0, 1000, 700);
+        var cursor = new PixelPoint(500, 350);
+        using var pin = new PinWindow(PositionImage(400, 300), new PixelRect(300, 200, 400, 300), s_noActions)
+        {
+            WorkAreas = () => [left, right],
+            CursorPosition = () => cursor,
+        };
+        void ShouldRespectTaskbars(string step)
+        {
+            for (int y = 5; y < 760; y += 15)
+            {
+                for (int x = 5; x < 1800; x += 45)
+                {
+                    var p = new PixelPoint(x, y);
+                    bool free = left.Contains(p) || right.Contains(p);
+                    IsShown(pin, p).ShouldBe(free && pin.Frame.Contains(p), $"{step}: {p}");
+                }
+            }
+        }
+
+        ShouldRespectTaskbars("tamaño real");
+        pin.Filled.ShouldBeNull();
+        for (int i = 0; i < 25; i++)
+        {
+            Wheel(pin, 120, cursor);
+            ShouldRespectTaskbars($"ampliar a {pin.Frame.Width} px");
+        }
+        pin.Filled.ShouldNotBeNull();
+
+        User32.SendMessageW(pin.Handle, WM.NCLBUTTONDOWN, HT.CAPTION, 0);
+        cursor = new PixelPoint(900, 500);
+        User32.SendMessageW(pin.Handle, WM.MOUSEMOVE, 0, 0);
+        User32.SendMessageW(pin.Handle, WM.LBUTTONUP, 0, 0);
+        ShouldRespectTaskbars("arrastrar");
+
+        while (pin.Frame.Width > 400) Wheel(pin, -120, cursor);
+        ShouldRespectTaskbars("reducir");
+        pin.Filled.ShouldBeNull();
+    });
+
+    /// <summary>Puesta sobre la barra de tareas, una imagen pequeña se sigue viendo: si no, se perdería.</summary>
+    [Fact]
+    public void A_small_image_on_the_taskbar_stays_visible() => HiddenDesktop.Run(() =>
+    {
+        using var pin = new PinWindow(PositionImage(200, 30), new PixelRect(100, 710, 200, 30), s_noActions)
+        {
+            WorkAreas = () => [new PixelRect(0, 0, 1000, 700)],
+        };
+        User32.SendMessageW(pin.Handle, WM.KEYDOWN, VK.RIGHT, 0);
+        pin.Frame.ShouldBe(new PixelRect(101, 710, 200, 30));
+        IsShown(pin, new PixelPoint(150, 725)).ShouldBeTrue();
+    });
+
+    /// <summary>Esc mientras se arrastra devuelve la imagen a su sitio; si no, la cierra.</summary>
+    [Fact]
+    public void Escape_while_dragging_puts_the_image_back() => HiddenDesktop.Run(() =>
+    {
+        var cursor = new PixelPoint(500, 350);
+        using var pin = new PinWindow(PositionImage(400, 300), new PixelRect(300, 200, 400, 300), s_noActions)
+        {
+            WorkAreas = () => [new PixelRect(0, 0, 1000, 700)],
+            CursorPosition = () => cursor,
+        };
+        for (int i = 0; i < 15; i++) Wheel(pin, 120, cursor);
+        var before = pin.Frame;
+        User32.SendMessageW(pin.Handle, WM.NCLBUTTONDOWN, HT.CAPTION, 0);
+        cursor = new PixelPoint(100, 100);
+        User32.SendMessageW(pin.Handle, WM.MOUSEMOVE, 0, 0);
+        pin.Frame.ShouldBe(before.Offset(-400, -250));
+
+        User32.SendMessageW(pin.Handle, WM.KEYDOWN, VK.ESCAPE, 0);
+        pin.Frame.ShouldBe(before);
+        User32.SendMessageW(pin.Handle, WM.MOUSEMOVE, 0, 0);
+        pin.Frame.ShouldBe(before, "ya no se arrastra");
+
+        User32.SendMessageW(pin.Handle, WM.KEYDOWN, VK.ESCAPE, 0);
+        pin.IsCreated.ShouldBeFalse();
+    });
+
+    /// <summary>Una imagen opaca no se guarda aparte: lo que se copia sale de lo que se ve y tiene que ser idéntico.</summary>
+    [Theory]
+    [InlineData(255)]
+    [InlineData(100)]
+    public void Copying_gives_back_the_pinned_image(byte alpha) => HiddenDesktop.Run(() =>
+    {
+        var plain = PositionImage(400, 300);
+        plain.SetPixel(20, 10, (uint)alpha << 24);
+        var image = new PixelBuffer(400, 300, plain.Data) { SourceDpi = 144 };
+        var original = image.Clone();
+        bool closed = false;
+        using (var pin = new PinWindow(image, new PixelRect(300, 200, 400, 300), s_noActions with { Closed = () => closed = true }))
+        {
+            var copy = pin.Image();
+            (copy.Width, copy.Height, copy.SourceDpi).ShouldBe((400, 300, 144.0));
+            copy.Data.AsSpan().SequenceEqual(original.Data).ShouldBeTrue();
+            closed.ShouldBeFalse();
+        }
+        closed.ShouldBeTrue();
+    });
+
+    private static readonly PinActions s_noActions = new(_ => { }, _ => { }, _ => { });
+
+    /// <summary>El color de cada píxel es su posición.</summary>
+    private static PixelBuffer PositionImage(int width, int height)
+    {
+        var image = new PixelBuffer(width, height);
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++) image.SetPixel(x, y, 0xFF000000u | (uint)(y << 12 | x));
+        }
+        return image;
+    }
+
+    /// <summary>Qué píxel de la imagen se ve en ese punto de la pantalla.</summary>
+    private static PixelPoint Shown(PinWindow pin, PixelPoint at)
+    {
+        var window = WindowOf(pin);
+        window.Contains(at).ShouldBeTrue($"{at} fuera de la ventana {window}");
+        using var picture = DibBitmap.Create(window.Width, window.Height);
+        using (var dc = new MemoryDC(picture.HBitmap)) User32.SendMessageW(pin.Handle, WM.PRINTCLIENT, dc.Hdc, 0);
+        uint color = picture.Pixels[(at.Y - window.Y) * window.Width + at.X - window.X] & 0xFFFFFF;
+        return new PixelPoint((int)(color & 0xFFF), (int)(color >> 12));
+    }
+
+    /// <summary>Si la ventana ocupa ese punto de la pantalla, contando el recorte.</summary>
+    private static bool IsShown(PinWindow pin, PixelPoint at)
+    {
+        var window = WindowOf(pin);
+        if (!window.Contains(at)) return false;
+        var region = Gdi32.CreateRectRgn(0, 0, 0, 0);
+        try
+        {
+            return GetWindowRgn(pin.Handle, region) == 0 // 0 = sin recorte
+                || PtInRegion(region, at.X - window.X, at.Y - window.Y);
+        }
+        finally
+        {
+            Gdi32.DeleteObject(region);
+        }
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetWindowRgn(nint hwnd, nint region);
+
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PtInRegion(nint region, int x, int y);
+
+    private static PixelRect WindowOf(PinWindow pin)
+    {
+        User32.GetWindowRect(pin.Handle, out var r);
+        return r.ToPixelRect();
+    }
+
+    private static void Wheel(PinWindow pin, int delta, PixelPoint at) =>
+        User32.SendMessageW(pin.Handle, WM.MOUSEWHEEL, delta << 16, (nint)(at.Y << 16 | at.X & 0xFFFF));
+
     private static int At(int x, int y) => y * Width + x;
 
     /// <summary>El estado de las teclas es el de este hilo: el teclado de verdad no se toca.</summary>

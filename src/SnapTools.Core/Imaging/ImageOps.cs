@@ -43,17 +43,21 @@ public static class ImageOps
     }
 
     /// <summary>Compone sobre blanco, en el sitio, píxeles BGRA premultiplicados (resultado = color + blanco × (1 − α)).</summary>
-    public static void FlattenOnWhite(Span<byte> bgra)
+    /// <returns>True si había transparencia; si no, no ha cambiado nada.</returns>
+    public static bool FlattenOnWhite(Span<byte> bgra)
     {
+        bool changed = false;
         for (int i = 0; i < bgra.Length; i += 4)
         {
             int inv = 255 - bgra[i + 3];
             if (inv == 0) continue;
+            changed = true;
             bgra[i] = (byte)Math.Min(255, bgra[i] + inv);
             bgra[i + 1] = (byte)Math.Min(255, bgra[i + 1] + inv);
             bgra[i + 2] = (byte)Math.Min(255, bgra[i + 2] + inv);
             bgra[i + 3] = 255;
         }
+        return changed;
     }
 
     /// <summary>

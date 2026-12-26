@@ -63,6 +63,7 @@ public sealed partial class EditorWindow : Window
     private readonly ToggleButton _frameButton;
     private string? _lastSavedPath;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _recoveryTimer;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _trimTimer;
     private int _recoveryVersion;
 
     public event Action? FirstDraw;
@@ -75,7 +76,6 @@ public sealed partial class EditorWindow : Window
         _openedSettings = host.Settings.Editor.Clone();
         _settings = _openedSettings.Clone();
         _theme = _openedTheme = host.Settings.Theme;
-        Title = $"{Strings.EditorTitle} · {document.BaseImage.Width} × {document.BaseImage.Height}";
         SystemBackdrop = new MicaBackdrop();
 
         var editor = _settings;
@@ -220,6 +220,14 @@ public sealed partial class EditorWindow : Window
         };
         _canvas.DocumentChanged += UpdateCommands;
         // Copia de recuperación: 2 s después del último cambio, en segundo plano.
+        _trimTimer = DispatcherQueue.CreateTimer();
+        _trimTimer.Interval = TimeSpan.FromSeconds(3);
+        _trimTimer.IsRepeating = false;
+        _trimTimer.Tick += (_, _) =>
+        {
+            if (_saves.IsCompleted) _canvas.TrimMemory(); // si no, al terminar de guardar
+        };
+
         _recoveryTimer = DispatcherQueue.CreateTimer();
         _recoveryTimer.Interval = TimeSpan.FromSeconds(2);
         _recoveryTimer.IsRepeating = false;
@@ -238,6 +246,7 @@ public sealed partial class EditorWindow : Window
         _canvas.CursorMoved += p => _cursorText.Text = p is { } v ? $"{(int)MathF.Floor(v.X)}, {(int)MathF.Floor(v.Y)}" : "";
         _canvas.ColorPicked += _properties.OnColorPicked;
         _canvas.FirstDraw += () => FirstDraw?.Invoke();
+        _canvas.OutputRendered += () => _trimTimer!.Start();
         _canvas.GetTool<Tools.CropTool>(ToolKind.Crop).RectChanged += _properties.UpdateCropFields;
 
         _root.PreviewKeyDown += OnPreviewKeyDown;
@@ -249,6 +258,7 @@ public sealed partial class EditorWindow : Window
         Closed += (_, _) =>
         {
             Log.Info($"Editor: {_canvas.FrameStats}");
+            _trimTimer.Stop();
             _recoveryTimer.Stop();
             _host.ClearRecovery();
             SaveEditorSettings();
@@ -256,8 +266,7 @@ public sealed partial class EditorWindow : Window
 
         if (editor.Presentation.ApplyByDefault && !isProject)
         {
-            _document.History.Apply(_document.State.WithPresentation(editor.Presentation.ToPresentation()), "Borde y sombra");
-            _document.History.EndMerge();
+            _document.History.Apply(_document.State.WithPresentation(editor.Presentation.ToPresentation()));
         }
         _savedState = _document.State; // así se ha abierto: todavía no hay nada que perder
 
@@ -347,6 +356,10 @@ public sealed partial class EditorWindow : Window
             ShowStatus(Strings.SaveFailed(ex.Message));
             return false;
         }
+        finally
+        {
+            _trimTimer.Start();
+        }
     }
 
     // ---------------------------------------------------------------- Cerrar
@@ -394,6 +407,7 @@ public sealed partial class EditorWindow : Window
         {
             Log.Error("Editor: no se pudo preguntar por los cambios sin guardar", ex);
             ShowStatus(ex.Message);
+            _host.CloseRefused(Hwnd);
             _closeConfirmed = true; // la próxima vez se cierra: la ventana no puede quedarse sin forma de cerrarla
             return;
         }
@@ -467,15 +481,11 @@ public sealed partial class EditorWindow : Window
         _canvas.FinishPendingEdit();
         var tool = _canvas.CurrentTool;
         if (tool.IsRememberable()) _settings.LastTool = tool;
-        try
+        _host.SaveSettings(s =>
         {
-            _host.SaveSettings(s =>
-            {
-                s.Editor.MergeChanges(_openedSettings, _settings);
-                if (_theme != _openedTheme) s.Theme = _theme;
-            });
-        }
-        catch (Exception ex) { Log.Warn($"No se pudieron guardar los ajustes del editor: {ex.Message}"); }
+            s.Editor.MergeChanges(_openedSettings, _settings);
+            if (_theme != _openedTheme) s.Theme = _theme;
+        });
     }
 
     // ---------------------------------------------------------------- Teclado
@@ -749,16 +759,7 @@ public sealed partial class EditorWindow : Window
     private void Orient(OrientationOp op)
     {
         _canvas.FinishPendingEdit();
-        var label = op switch
-        {
-            OrientationOp.RotateRight => Strings.RotateRight,
-            OrientationOp.RotateLeft => Strings.RotateLeft,
-            OrientationOp.FlipHorizontal => Strings.FlipHorizontal,
-            OrientationOp.FlipVertical => Strings.FlipVertical,
-            _ => op.ToString(),
-        };
-        _canvas.Commit(DocumentOperations.Orient(_document, op), label);
-        _document.History.EndMerge();
+        _canvas.Commit(DocumentOperations.Orient(_document, op));
     }
 
     /// <summary>Las anotaciones, grosores y el recorte se escalan igual.</summary>
@@ -770,8 +771,7 @@ public sealed partial class EditorWindow : Window
             return;
         }
         _canvas.FinishPendingEdit();
-        _canvas.Commit(DocumentOperations.Resize(_document, width, height), Strings.ResizeImage);
-        _document.History.EndMerge();
+        _canvas.Commit(DocumentOperations.Resize(_document, width, height));
     }
 
     private void Pin()

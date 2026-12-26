@@ -21,7 +21,7 @@ public sealed class CountdownWindow : NativeWindow
         _remaining = seconds;
         _onElapsed = onElapsed;
 
-        var monitor = Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
+        var monitor = Monitors.AtCursor();
         double s = monitor.Scale;
         int size = (int)(120 * s);
         _font = GdiKit.Font(s, 72, bold: true);

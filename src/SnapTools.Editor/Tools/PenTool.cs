@@ -53,7 +53,7 @@ internal sealed class PenTool(EditorCanvas canvas, ToolKind kind) : EditorTool(c
         if (_points.Count == 0) return;
         if (_points.Count == 1 || p != _points[^1]) OnMoved(p, mods, true);
         var stroke = new StrokeObject(Document.NewId(), [.. _points], StyleFactory.Stroke(Style), IsHighlighter);
-        Canvas.Commit(State.Add(stroke), IsHighlighter ? "Resaltador" : "Lápiz");
+        Canvas.Commit(State.Add(stroke));
         _points.Clear();
         _preview = null;
     }

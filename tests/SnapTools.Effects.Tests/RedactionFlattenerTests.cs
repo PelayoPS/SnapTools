@@ -43,7 +43,7 @@ public class RedactionFlattenerTests
             .Add(new LineObject(doc.NewId(), new Vector2(180, 105), new Vector2(195, 115), new StrokeStyle(red, 2))); // fuera del recorte
         if (spotlightAbove) state = state.Add(new SpotlightObject(doc.NewId(), new RectF(110, 40, 50, 50), ShapeKind.Ellipse, 0.5f));
         if (crop) state = state.WithCrop(Crop);
-        doc.History.Apply(state.WithPresentation(Presentation.None with { CornerRadius = 10, Shadow = true }), "prueba");
+        doc.History.Apply(state.WithPresentation(Presentation.None with { CornerRadius = 10, Shadow = true }));
         return doc;
     }
 
@@ -118,7 +118,7 @@ public class RedactionFlattenerTests
     public void Sin_censuras_solo_se_aplica_el_recorte()
     {
         var doc = new EditorDocument(Noise(60, 40), new CaptureInfo(DateTime.Now, CaptureKind.Region));
-        doc.History.Apply(doc.State.WithCrop(new PixelRect(5, 6, 20, 10)), "recorte");
+        doc.History.Apply(doc.State.WithCrop(new PixelRect(5, 6, 20, 10)));
         var flat = RedactionFlattener.Flatten(doc);
         flat.BaseImage.Data.ShouldBe(doc.BaseImage.Crop(new PixelRect(5, 6, 20, 10)).Data);
         flat.State.ShouldBe(DocumentState.Empty with { Objects = flat.State.Objects });

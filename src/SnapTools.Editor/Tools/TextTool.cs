@@ -119,7 +119,7 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
 
         if (string.IsNullOrWhiteSpace(text))
         {
-            if (editing is not null) Canvas.Commit(State.Remove([editing.Id]), "Eliminar texto");
+            if (editing is not null) Canvas.Commit(State.Remove([editing.Id]));
             Canvas.Invalidate();
             return;
         }
@@ -128,13 +128,13 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
         if (editing is not null)
         {
             var updated = editing with { Text = text, Style = _style, Size = size };
-            if (updated != editing) Canvas.Commit(State.Replace(updated), "Editar texto");
+            if (updated != editing) Canvas.Commit(State.Replace(updated));
             Canvas.Select(editing.Id);
         }
         else
         {
             var created = new TextObject(Document.NewId(), _position, text, _style, size);
-            Canvas.Commit(State.Add(created), "Texto");
+            Canvas.Commit(State.Add(created));
             Canvas.Select(created.Id);
         }
         Canvas.Invalidate();
@@ -189,7 +189,7 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
     public override void DrawDocument(CanvasDrawingSession ds)
     {
         if (_box is null || _style.Background is not { } bg) return;
-        float pad = MathF.Round(_style.FontSize * 0.25f);
+        float pad = _style.BackgroundPadding;
         ds.FillRoundedRectangle(new Windows.Foundation.Rect(_position.X - pad, _position.Y - pad, _measured.X + 2 * pad, _measured.Y + 2 * pad),
             pad, pad, AnnotationRenderer.ToColor(bg));
     }

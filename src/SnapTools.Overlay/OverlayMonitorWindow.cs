@@ -20,8 +20,8 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
     private readonly Action _onFirstPaint;
     private readonly DibBitmap _dimmed;
     private readonly DibBitmap _back;
+    private readonly MemoryDC _src, _dim, _backMem;
     private readonly nint _srcDc, _dimDc, _backDc;
-    private readonly nint _oldSrc, _oldDim, _oldBack;
     private readonly nint _font, _iconFont, _accentBrush, _labelBrush, _textBrush, _gridPen, _hoverBrush;
     private readonly Palette _colors = GdiKit.Colors;
     private bool _painted;
@@ -35,12 +35,10 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
 
         _dimmed = CreateDimmed(capture.Bitmap);
         _back = DibBitmap.Create(capture.Bitmap.Width, capture.Bitmap.Height);
-        _srcDc = Gdi32.CreateCompatibleDC(0);
-        _dimDc = Gdi32.CreateCompatibleDC(0);
-        _backDc = Gdi32.CreateCompatibleDC(0);
-        _oldSrc = Gdi32.SelectObject(_srcDc, capture.Bitmap.HBitmap);
-        _oldDim = Gdi32.SelectObject(_dimDc, _dimmed.HBitmap);
-        _oldBack = Gdi32.SelectObject(_backDc, _back.HBitmap);
+        _src = new MemoryDC(capture.Bitmap.HBitmap);
+        _dim = new MemoryDC(_dimmed.HBitmap);
+        _backMem = new MemoryDC(_back.HBitmap);
+        (_srcDc, _dimDc, _backDc) = (_src.Hdc, _dim.Hdc, _backMem.Hdc);
 
         _font = GdiKit.Font(Scale, 13, bold: true);
         _iconFont = GdiKit.Font(Scale, 16, face: "Segoe MDL2 Assets");
@@ -152,7 +150,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         if (!active.IsEmpty)
         {
             var local = ToLocal(active);
-            var clipped = local.Intersect(new PixelRect(0, 0, _back.Width, _back.Height));
+            var clipped = local.Intersect(new PixelRect(r.Left, r.Top, r.Width, r.Height));
             if (!clipped.IsEmpty)
             {
                 Gdi32.BitBlt(_backDc, clipped.X, clipped.Y, clipped.Width, clipped.Height, _srcDc, clipped.X, clipped.Y, GDI.SRCCOPY);
@@ -306,17 +304,15 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         var color = ArgbColor.FromBgra(_owner.Snapshot.PixelAt(_owner.Cursor)).WithAlpha(255);
         var info = RECT.From(new PixelRect(box.X, zoom.Bottom, size, box.Height - size));
         User32.FillRect(_backDc, &info, _labelBrush);
-        int height = info.Height / 3, margin = (int)(8 * Scale), icon = (int)(15 * Scale);
+        int height = info.Height / 3, margin = TextMargin, icon = (int)(15 * Scale);
         PixelRect Line(int i) => new(box.X, zoom.Bottom + i * height, size, height);
 
         DrawText(Line(0), $"{_owner.Cursor.X}, {_owner.Cursor.Y}");
         var hex = Line(1);
         int top = hex.Y + (height - icon) / 2;
         var swatch = new RECT(hex.Left + margin, top, hex.Left + margin + icon, top + icon);
-        var brush = Gdi32.CreateSolidBrush(ColorRef.FromRgb(color.R, color.G, color.B));
-        User32.FillRect(_backDc, &swatch, brush);
+        GdiKit.Fill(_backDc, swatch, ColorRef.FromRgb(color.R, color.G, color.B));
         User32.FrameRect(_backDc, &swatch, _textBrush);
-        Gdi32.DeleteObject(brush);
         DrawText(hex with { X = hex.X + icon + margin / 2, Width = hex.Width - icon - margin / 2 }, color.ToString());
         var key = new RECT(hex.Right - margin - icon, top, hex.Right - margin, top + icon);
         User32.FrameRect(_backDc, &key, _textBrush);
@@ -326,12 +322,9 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
 
     protected override void OnDestroyed()
     {
-        Gdi32.SelectObject(_srcDc, _oldSrc);
-        Gdi32.SelectObject(_dimDc, _oldDim);
-        Gdi32.SelectObject(_backDc, _oldBack);
-        Gdi32.DeleteDC(_srcDc);
-        Gdi32.DeleteDC(_dimDc);
-        Gdi32.DeleteDC(_backDc);
+        _src.Dispose();
+        _dim.Dispose();
+        _backMem.Dispose();
         foreach (var obj in new[] { _font, _iconFont, _accentBrush, _labelBrush, _textBrush, _gridPen, _hoverBrush }) Gdi32.DeleteObject(obj);
         _dimmed.Dispose();
         _back.Dispose();

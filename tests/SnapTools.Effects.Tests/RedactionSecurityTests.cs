@@ -65,7 +65,7 @@ public class RedactionSecurityTests
         var doc = new EditorDocument(original.Clone(), new CaptureInfo(DateTime.Now, CaptureKind.Region, null, null, 96));
         const float strength = 12; // intensidad por defecto de la herramienta
         doc.History.Apply(doc.State.Add(new RedactionObject(doc.NewId(),
-            RectF.From(Secret), kind, strength, ArgbColor.Black)), "censura");
+            RectF.From(Secret), kind, strength, ArgbColor.Black)));
 
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var rendered = DocumentRenderer.Render(doc, device);
@@ -113,7 +113,7 @@ public class RedactionSecurityTests
         var original = SecretImage();
         var doc = new EditorDocument(original.Clone(), new CaptureInfo(DateTime.Now, CaptureKind.Region, null, null, 96));
         doc.History.Apply(doc.State.Add(new RedactionObject(doc.NewId(),
-            RectF.From(Secret), RedactionKind.Solid, 10, ArgbColor.Black)), "censura");
+            RectF.From(Secret), RedactionKind.Solid, 10, ArgbColor.Black)));
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var rendered = DocumentRenderer.Render(doc, device);
         rendered.GetPixel(Secret.X + 5, Secret.Y + 5).ShouldBe(0xFF000000u);
@@ -129,7 +129,7 @@ public class RedactionSecurityTests
         doc.History.Apply(doc.State
             .Add(new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(50, 40, 20, 20), new StrokeStyle(red, 1), FillMode.Fill, red))
             .Add(new RedactionObject(doc.NewId(), RectF.From(Secret), RedactionKind.Solid, 10, ArgbColor.White))
-            .Add(new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(100, 40, 20, 20), new StrokeStyle(blue, 1), FillMode.Fill, blue)), "objetos");
+            .Add(new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(100, 40, 20, 20), new StrokeStyle(blue, 1), FillMode.Fill, blue)));
 
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var rendered = DocumentRenderer.Render(doc, device);

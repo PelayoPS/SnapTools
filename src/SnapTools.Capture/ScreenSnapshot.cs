@@ -70,15 +70,9 @@ public sealed class ScreenSnapshot : IDisposable
         var region = virtualRegion.Intersect(VirtualBounds);
         if (region.IsEmpty) throw new ArgumentException("La región está fuera de los monitores.", nameof(virtualRegion));
 
-        var source = Monitors.FirstOrDefault(m => m.Monitor.Bounds.Contains(region));
-        if (source is not null)
-        {
-            var local = region.Offset(-source.Monitor.Bounds.X, -source.Monitor.Bounds.Y);
-            var single = source.Bitmap.ToPixelBuffer(local);
-            return new PixelBuffer(single.Width, single.Height, single.Data) { SourceDpi = source.Monitor.Dpi };
-        }
-
-        var result = new PixelBuffer(region.Width, region.Height) { SourceDpi = Monitors[0].Monitor.Dpi };
+        // Si cruza varios monitores, los DPI son los del primero.
+        var source = Monitors.FirstOrDefault(m => m.Monitor.Bounds.Contains(region)) ?? Monitors[0];
+        var result = new PixelBuffer(region.Width, region.Height) { SourceDpi = source.Monitor.Dpi };
         fixed (byte* dst = result.Data)
         {
             foreach (var m in Monitors)

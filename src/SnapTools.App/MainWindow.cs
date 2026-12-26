@@ -86,7 +86,7 @@ public sealed class MainWindow : Window
 
         var text = new Button { Content = Icon("\uE8D2") };
         text.Tip(Strings.ExtractTextFromScreen);
-        text.Click += (_, _) => Capture("ocr");
+        text.Click += (_, _) => Capture(UiProcess.Ocr);
 
         var toolbar = new Grid { Padding = new Thickness(12, 8, 12, 8) }.Columns(Star, GridLength.Auto);
         toolbar.Children.Add(HorizontalScroller(Horizontal(8, start, _kindButton, _delayButton, text)));
@@ -166,10 +166,10 @@ public sealed class MainWindow : Window
 
     private void Capture() => Capture(Kind switch
     {
-        CaptureKind.Window => "window",
-        CaptureKind.Screen => "screen",
-        CaptureKind.AllScreens => "all",
-        _ => "region",
+        CaptureKind.Window => UiProcess.Window,
+        CaptureKind.Screen => UiProcess.Screen,
+        CaptureKind.AllScreens => UiProcess.AllScreens,
+        _ => UiProcess.Region,
     });
 
     /// <param name="kind">Como en <c>--capture</c>.</param>

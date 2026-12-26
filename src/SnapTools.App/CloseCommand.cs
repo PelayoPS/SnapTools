@@ -60,7 +60,7 @@ internal static class CloseCommand
                 }
             }
             // Si el usuario ha cancelado en una, no hay más que esperar, salvo que otra siga preguntando.
-            bool refused = windows.Any(w => asked.Contains(w) && CloseRefusal.IsSet(w)) && windows.All(User32.IsWindowEnabled);
+            bool refused = windows.Any(CloseRefusal.IsSet) && windows.All(User32.IsWindowEnabled);
             if (refused || clock.Elapsed > s_windowTimeout) return false;
             Thread.Sleep(100);
         }

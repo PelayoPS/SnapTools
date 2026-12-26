@@ -184,16 +184,31 @@ internal sealed partial class EditorCanvas : Grid
 
     internal void RaiseColorPicked(ArgbColor color) => ColorPicked?.Invoke(color);
 
-    public void Commit(DocumentState next, string label, string? mergeKey = null) => Document.History.Apply(next, label, mergeKey);
+    public void Commit(DocumentState next, string? mergeKey = null) => Document.History.Apply(next, mergeKey);
 
     /// <summary>Termina lo que esté a medias (texto en edición) antes de copiar, guardar o cerrar.</summary>
     public void FinishPendingEdit() => _tool.CommitPending();
+
+    /// <summary>
+    /// Se ha creado la imagen final: cuando se termine de usar sobra mucha memoria, que ni .NET ni la GPU
+    /// devuelven por su cuenta.
+    /// </summary>
+    public event Action? OutputRendered;
+
+    /// <summary>Devuelve al sistema la memoria que ya no se usa. No toca la imagen ni las capas en pantalla.</summary>
+    public void TrimMemory()
+    {
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        _canvas.Device?.Trim();
+    }
 
     /// <summary>Imagen final (lo que se copia, guarda, arrastra o fija), tras confirmar la edición pendiente.</summary>
     public PixelBuffer RenderOutput()
     {
         FinishPendingEdit();
-        return DocumentRenderer.Render(Document, Device, BaseBitmap);
+        var image = DocumentRenderer.Render(Document, Device, BaseBitmap);
+        OutputRendered?.Invoke();
+        return image;
     }
 
     /// <summary>Edita un texto existente (doble clic con la herramienta de selección).</summary>
@@ -233,6 +248,7 @@ internal sealed partial class EditorCanvas : Grid
 
     private void OnSelectionChanged()
     {
+        Document.History.EndMerge(); // lo que se haga con otros objetos es otro paso
         Invalidate();
         SelectionChanged?.Invoke();
     }
@@ -245,7 +261,7 @@ internal sealed partial class EditorCanvas : Grid
 
     public void DeleteSelection()
     {
-        if (_selection.Count > 0) Commit(Document.State.Remove(_selection.ToArray()), "Eliminar");
+        if (_selection.Count > 0) Commit(Document.State.Remove(_selection.ToArray()));
     }
 
     public RectF SelectionFrame() => FrameOf(SelectedObjects());

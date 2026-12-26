@@ -34,7 +34,7 @@ internal sealed class EditorHost : IEditorHost, IDisposable
 
     public AppSettings Settings => _settingsService.Current;
 
-    public void SaveSettings(Action<AppSettings> change) => _settingsService.Update(change);
+    public void SaveSettings(Action<AppSettings> change) => _settingsService.TryUpdate(change, "Editor");
 
     public UnsavedChoice AskUnsaved(nint owner) =>
         TaskDialog.Choose(owner, "SnapTools", Strings.UnsavedChanges, Strings.UnsavedChangesText,
@@ -52,10 +52,12 @@ internal sealed class EditorHost : IEditorHost, IDisposable
 
     public Task<string> QuickSaveAsync(PixelBuffer image, CaptureInfo info) => QuickSave.SaveAsync(image, info, Settings);
 
+    /// <summary>Carpeta en la que se abren los diálogos: la última elegida, si sigue existiendo.</summary>
+    private string DialogFolder => Directory.Exists(Settings.LastSaveAsFolder) ? Settings.LastSaveAsFolder! : QuickSave.Folder(Settings);
+
     public async Task<string?> SaveAsAsync(nint owner, EditorDocument document, Func<PixelBuffer> render)
     {
         var info = document.Info;
-        var image = render();
         ShellDialogs.FileFilter[] filters =
         [
             new(Strings.FormatPng, "*.png", ".png"),
@@ -64,11 +66,12 @@ internal sealed class EditorHost : IEditorHost, IDisposable
             new(Strings.FormatBmp, "*.bmp", ".bmp"),
             new(Strings.FormatProject, "*" + ProjectFile.Extension, ProjectFile.Extension),
         ];
-        var folder = Directory.Exists(Settings.LastSaveAsFolder) ? Settings.LastSaveAsFolder! : QuickSave.Folder(Settings);
+        var folder = DialogFolder;
         Directory.CreateDirectory(folder);
         var format = Settings.SaveFormat;
+        var size = document.PresentedBounds;
         var suggested = Path.GetFileName(FileNamer.UniquePath(folder,
-            FileNamer.Build(Settings.FileNameTemplate, info, image.Width, image.Height), ImageEncoder.Extension(format)));
+            FileNamer.Build(Settings.FileNameTemplate, info, size.Width, size.Height), ImageEncoder.Extension(format)));
 
         // ExportFormat tiene el mismo orden que los filtros.
         var result = ShellDialogs.SaveFile(owner, Strings.SaveAs, folder, suggested, filters, (int)format);
@@ -92,16 +95,9 @@ internal sealed class EditorHost : IEditorHost, IDisposable
         else
         {
             var chosenFormat = ImageEncoder.FormatFromPath(chosen.Path) ?? (ExportFormat)Math.Min(chosen.FilterIndex, (int)ExportFormat.Bmp);
-            await ImageEncoder.SaveAsync(image, chosen.Path, chosenFormat, ImageEncoder.QualityFor(chosenFormat, Settings));
+            await ImageEncoder.SaveAsync(render(), chosen.Path, chosenFormat, ImageEncoder.QualityFor(chosenFormat, Settings));
         }
-        try
-        {
-            SaveSettings(s => s.LastSaveAsFolder = Path.GetDirectoryName(chosen.Path));
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"No se pudo recordar la carpeta: {ex.Message}"); // el archivo sí se ha guardado
-        }
+        SaveSettings(s => s.LastSaveAsFolder = Path.GetDirectoryName(chosen.Path));
         return chosen.Path;
     }
 
@@ -118,8 +114,7 @@ internal sealed class EditorHost : IEditorHost, IDisposable
 
     public void OpenFileDialog(nint owner)
     {
-        var folder = Directory.Exists(Settings.LastSaveAsFolder) ? Settings.LastSaveAsFolder : QuickSave.Folder(Settings);
-        if (ImageFileDialog.Pick(owner, folder) is { } path) UiProcess.Start(UiProcess.Open, path);
+        if (ImageFileDialog.Pick(owner, DialogFolder) is { } path) UiProcess.Start(UiProcess.Open, path);
     }
 
     public void Pin(PixelBuffer image)
@@ -150,6 +145,7 @@ internal sealed class EditorHost : IEditorHost, IDisposable
     private readonly Lock _recoveryLock = new();
     private (PixelBuffer Image, CaptureInfo Info, DocumentState State)? _recoveryQueued;
     private bool _recoveryWriting, _recoveryClosed;
+    private PixelBuffer? _recoveryImage; // la que lleva el archivo: mientras no cambie, solo se guardan las anotaciones
 
     private static string RecoveryPath => RecoveryStore.PathFor(Environment.ProcessId);
 
@@ -185,7 +181,7 @@ internal sealed class EditorHost : IEditorHost, IDisposable
                 {
                     var timer = PerfTimer.Start();
                     Directory.CreateDirectory(RecoveryStore.Folder);
-                    ProjectFile.Save(RecoveryPath, snap.Image, snap.Info, snap.State, CompressionLevel.Fastest);
+                    WriteRecovery(snap.Image, snap.Info, snap.State);
                     Log.Debug($"Recuperación guardada en {timer.ElapsedMs:F0} ms");
                 }
                 catch (Exception ex)
@@ -194,6 +190,25 @@ internal sealed class EditorHost : IEditorHost, IDisposable
                 }
             }
         });
+    }
+
+    private void WriteRecovery(PixelBuffer image, CaptureInfo info, DocumentState state)
+    {
+        if (ReferenceEquals(image, _recoveryImage))
+        {
+            try
+            {
+                ProjectFile.UpdateDocument(RecoveryPath, image, info, state);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Log.Debug($"Recuperación: se guarda entera ({ex.Message})");
+            }
+        }
+        _recoveryImage = null;
+        ProjectFile.Save(RecoveryPath, image, info, state, CompressionLevel.Fastest);
+        _recoveryImage = image;
     }
 
     public void ClearRecovery()
@@ -213,9 +228,7 @@ internal sealed class EditorHost : IEditorHost, IDisposable
             }
             Thread.Sleep(20);
         }
-        if (!File.Exists(RecoveryPath)) return; // no se llegó a cambiar nada
-        try { File.Delete(RecoveryPath); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn($"No se pudo borrar la copia de recuperación: {ex.Message}"); }
+        TempFiles.TryDelete(RecoveryPath); // no existe si no se llegó a cambiar nada
     }
 
     public void Dispose()

@@ -42,7 +42,7 @@ internal sealed class EraserTool(EditorCanvas canvas) : EditorTool(canvas, ToolK
     {
         var hit = State.HitTest(p, Canvas.Tolerance(6));
         if (hit is null) return;
-        Canvas.Commit(State.Remove([hit.Id]), "Borrar", mergeKey: "erase");
+        Canvas.Commit(State.Remove([hit.Id]), mergeKey: "erase");
         _hover = null;
     }
 

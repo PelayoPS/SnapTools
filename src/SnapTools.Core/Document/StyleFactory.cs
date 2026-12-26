@@ -80,11 +80,9 @@ public static class StyleFactory
                 FillColor = ArgbColor.Parse(s.FillColor, s.Color()),
             },
         TextObject t when tool is ToolKind.Text or ToolKind.Select => t with { Style = Text(s) with { Italic = t.Style.Italic } },
-        RedactionObject r when tool is ToolKind.Redact or ToolKind.Select =>
-            r with { Kind = s.Redaction, Strength = s.RedactionStrength, Color = ArgbColor.Parse(s.Color, ArgbColor.Black) },
-        CounterObject c when tool is ToolKind.Counter or ToolKind.Select =>
-            c with { Radius = Math.Clamp(s.Width, CounterObject.MinRadius, CounterObject.MaxRadius), Fill = s.Color(), TextColor = ContrastText(s.Color()) },
-        SpotlightObject sp when tool is ToolKind.Spotlight or ToolKind.Select => sp with { Shape = s.SpotlightShape, Dim = s.Opacity },
+        RedactionObject r when tool is ToolKind.Redact or ToolKind.Select => Redaction(r.Id, r.Rect, s),
+        CounterObject c when tool is ToolKind.Counter or ToolKind.Select => Counter(c.Id, c.Center, c.Number, s),
+        SpotlightObject sp when tool is ToolKind.Spotlight or ToolKind.Select => Spotlight(sp.Id, sp.Rect, s),
         _ => null,
     };
 

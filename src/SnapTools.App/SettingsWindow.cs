@@ -127,16 +127,16 @@ public sealed class SettingsWindow : Window
             Update(x => x.SaveFormat = (ExportFormat)i);
             UpdatePreview();
         }, 240);
-        AddNumber(Strings.JpegQualityOption, s.JpegQuality, 1, 100, (x, v) => x.JpegQuality = v);
-        AddNumber(Strings.WebPQualityOption, s.WebPQuality, 1, 100, (x, v) => x.WebPQuality = v);
+        AddNumber(Strings.JpegQualityOption, s.JpegQuality, AppSettings.MinQuality, AppSettings.MaxQuality, (x, v) => x.JpegQuality = v);
+        AddNumber(Strings.WebPQualityOption, s.WebPQuality, AppSettings.MinQuality, AppSettings.MaxQuality, (x, v) => x.WebPQuality = v);
         AddCheck(Strings.AutoSaveOption, s.AutoSave, (x, v) => x.AutoSave = v);
 
         // ---------------------------------------------------------------- Historial
         Section(Strings.SettingsHistory);
         AddCheck(Strings.HistoryEnabled, s.HistoryEnabled, (x, v) => x.HistoryEnabled = v);
         _page.Children.Add(Hint(Strings.HistoryPrivacy));
-        AddNumber(Strings.HistoryMaxItems, s.HistoryMaxItems, 1, 10000, (x, v) => x.HistoryMaxItems = v);
-        AddNumber(Strings.HistoryMaxMegabytes, s.HistoryMaxMegabytes, 10, 100000, (x, v) => x.HistoryMaxMegabytes = v);
+        AddNumber(Strings.HistoryMaxItems, s.HistoryMaxItems, 1, AppSettings.MaxHistoryItems, (x, v) => x.HistoryMaxItems = v);
+        AddNumber(Strings.HistoryMaxMegabytes, s.HistoryMaxMegabytes, AppSettings.MinHistoryMegabytes, AppSettings.MaxHistoryMegabytes, (x, v) => x.HistoryMaxMegabytes = v);
         _page.Children.Add(TextButton(Strings.History, () => UiProcess.Start(UiProcess.History)));
 
         // ---------------------------------------------------------------- Editor

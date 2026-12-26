@@ -41,28 +41,50 @@ public static class ProjectFile
     /// </summary>
     public static void Save(Stream stream, PixelBuffer image, CaptureInfo info, DocumentState state, CompressionLevel level = CompressionLevel.Optimal)
     {
-        var data = new ProjectData(CurrentVersion, image.Width, image.Height, image.SourceDpi, info,
-            state.Crop, state.Presentation, state.Objects);
-
         using var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true);
-        using (var entry = zip.CreateEntry(DocumentEntry, CompressionLevel.Optimal).Open())
-        {
-            JsonSerializer.Serialize(entry, data, ProjectJsonContext.Default.ProjectData);
-        }
         using (var entry = zip.CreateEntry(ImageEntry, level).Open())
         {
             entry.Write(image.Data);
         }
+        WriteDocument(zip, image, info, state); // al final: UpdateDocument lo cambia sin mover la imagen
+    }
+
+    private static void WriteDocument(ZipArchive zip, PixelBuffer image, CaptureInfo info, DocumentState state)
+    {
+        var data = new ProjectData(CurrentVersion, image.Width, image.Height, image.SourceDpi, info,
+            state.Crop, state.Presentation, state.Objects);
+        using var entry = zip.CreateEntry(DocumentEntry, CompressionLevel.Optimal).Open();
+        JsonSerializer.Serialize(entry, data, ProjectJsonContext.Default.ProjectData);
     }
 
     public static void Save(string path, EditorDocument document) => Save(path, document.BaseImage, document.Info, document.State);
 
-    public static void Save(string path, PixelBuffer image, CaptureInfo info, DocumentState state, CompressionLevel level = CompressionLevel.Optimal)
+    public static void Save(string path, PixelBuffer image, CaptureInfo info, DocumentState state, CompressionLevel level = CompressionLevel.Optimal) =>
+        Replace(path, temp =>
+        {
+            using var file = File.Create(temp);
+            Save(file, image, info, state, level);
+        });
+
+    /// <summary>
+    /// Guarda otro estado en un proyecto que ya tiene esa misma imagen, sin volver a comprimirla: es lo que
+    /// más tarda.
+    /// </summary>
+    public static void UpdateDocument(string path, PixelBuffer image, CaptureInfo info, DocumentState state) => Replace(path, temp =>
+    {
+        File.Copy(path, temp, overwrite: true);
+        using var zip = ZipFile.Open(temp, ZipArchiveMode.Update);
+        (zip.GetEntry(DocumentEntry) ?? throw new InvalidDataException(Strings.ProjectNoDocument)).Delete();
+        WriteDocument(zip, image, info, state);
+    });
+
+    /// <summary>Escribe aparte y sustituye el archivo al final: nunca queda uno a medias.</summary>
+    private static void Replace(string path, Action<string> write)
     {
         var temp = path + ".tmp";
         try
         {
-            using (var file = File.Create(temp)) Save(file, image, info, state, level);
+            write(temp);
             File.Move(temp, path, overwrite: true);
         }
         finally

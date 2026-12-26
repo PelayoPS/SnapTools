@@ -132,14 +132,13 @@ internal static unsafe class GdiKit
         User32.GetClientRect(hwnd, out var rc);
         if (rc.Width > 0 && rc.Height > 0)
         {
-            var memDc = Gdi32.CreateCompatibleDC(hdc);
             var bmp = Gdi32.CreateCompatibleBitmap(hdc, rc.Width, rc.Height);
-            var old = Gdi32.SelectObject(memDc, bmp);
-            paint(memDc, rc);
-            Gdi32.BitBlt(hdc, 0, 0, rc.Width, rc.Height, memDc, 0, 0, GDI.SRCCOPY);
-            Gdi32.SelectObject(memDc, old);
+            using (var mem = new MemoryDC(bmp, hdc))
+            {
+                paint(mem.Hdc, rc);
+                Gdi32.BitBlt(hdc, 0, 0, rc.Width, rc.Height, mem.Hdc, 0, 0, GDI.SRCCOPY);
+            }
             Gdi32.DeleteObject(bmp);
-            Gdi32.DeleteDC(memDc);
         }
         User32.EndPaint(hwnd, &ps);
     }

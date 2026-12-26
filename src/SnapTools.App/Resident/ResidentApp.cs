@@ -79,6 +79,7 @@ internal sealed class ResidentApp : IDisposable
         _tray.Activated += () => StartCapture(CaptureCommand.Region, PerfTimer.Start());
         _editor = new EditorLauncher();
         _capture = new CaptureController(_settings, _clipboard, _tray, _editor);
+        _capture.PinsChanged += ScheduleTrim;
 
         _updates = new UpdateScheduler(_settings, _dispatcher.Post);
 
@@ -89,7 +90,7 @@ internal sealed class ResidentApp : IDisposable
         RegisterHotkeys(settings, notify: !welcome);
         if (welcome)
         {
-            _settings.Update(s => s.WelcomeShown = true);
+            Update(s => s.WelcomeShown = true);
             UiProcess.Start(UiProcess.Welcome);
         }
         else if (AppPaths.IsPortableFolderReadOnly)
@@ -169,7 +170,7 @@ internal sealed class ResidentApp : IDisposable
                 else ResumeHotkeys();
                 break;
             case UiProcess.Capture:
-                var kind = args.Length > 1 ? args[1] : "region";
+                var kind = args.Length > 1 ? args[1] : UiProcess.Region;
                 if (ParseCapture(kind) is { } c) StartCapture(c, PerfTimer.Start());
                 else Log.Warn($"Tipo de captura desconocido: {kind}");
                 break;
@@ -187,19 +188,21 @@ internal sealed class ResidentApp : IDisposable
             return;
         }
         if (settings.TrayNoticeShown) return;
-        _settings.Update(s => s.TrayNoticeShown = true);
+        Update(s => s.TrayNoticeShown = true);
         ActionToast.Show(Strings.TrayNoticeTitle, Strings.TrayNoticeText, null, [new(Strings.Settings, OpenSettingsWindow)], lifetimeMs: 10_000);
     }
 
+    private void Update(Action<AppSettings> change) => _settings.TryUpdate(change, "Residente");
+
     private static CaptureCommand? ParseCapture(string kind) => kind switch
     {
-        "region" => CaptureCommand.Region,
-        "window" => CaptureCommand.Window,
-        "screen" => CaptureCommand.Screen,
-        "all" => CaptureCommand.AllScreens,
+        UiProcess.Region => CaptureCommand.Region,
+        UiProcess.Window => CaptureCommand.Window,
+        UiProcess.Screen => CaptureCommand.Screen,
+        UiProcess.AllScreens => CaptureCommand.AllScreens,
         "timer" => CaptureCommand.Timer,
         "last" => CaptureCommand.RepeatRegion,
-        "ocr" => CaptureCommand.Ocr,
+        UiProcess.Ocr => CaptureCommand.Ocr,
         _ => null,
     };
 
@@ -240,7 +243,7 @@ internal sealed class ResidentApp : IDisposable
         {
             // Windows 11 entrega Impr Pant a Recortes: explicamos cómo recuperarla (solo una vez).
             _tray.ShowBalloon(Strings.PrintScreenTitle, Strings.PrintScreenText, onClick: PrintScreenKey.OpenWindowsSetting);
-            _settings.Update(s => s.SuppressPrintScreenHint = true);
+            Update(s => s.SuppressPrintScreenHint = true);
         }
     }
 
@@ -292,7 +295,7 @@ internal sealed class ResidentApp : IDisposable
     }
 
     /// <summary>
-    /// Tras una captura el proceso queda con memoria de los mapas de bits ya liberados:
+    /// Tras una captura o al cerrar una imagen fijada, el proceso queda con memoria de los mapas de bits ya liberados:
     /// pasados unos segundos sin actividad, devolvemos el working set al sistema.
     /// </summary>
     private void ScheduleTrim()
@@ -332,7 +335,7 @@ internal sealed class ResidentApp : IDisposable
             new(WithKey(text, action), () => StartCapture(CommandFor(action)!.Value, PerfTimer.Start()), !busy && enabled);
 
         TrayMenuItem After(string text, AfterCaptureAction action) =>
-            new(text, () => _settings.Update(x => x.AfterCapture = action), Checked: s.AfterCapture == action);
+            new(text, () => Update(x => x.AfterCapture = action), Checked: s.AfterCapture == action);
 
         return
         [
@@ -451,7 +454,7 @@ internal sealed class ResidentApp : IDisposable
             // Solo se aceptan temporales propios: la pipe es del usuario, pero no se abre cualquier ruta.
             if (!TempFiles.Contains(full)) return;
             var image = RawImageFile.Read(full);
-            File.Delete(full);
+            TempFiles.TryDelete(full);
             _capture.Pin(image, null, new CaptureInfo(DateTime.Now, CaptureKind.File, SourceDpi: image.SourceDpi));
         }
         catch (Exception ex)
@@ -492,11 +495,7 @@ internal sealed class ResidentApp : IDisposable
 
     private void DiscardEdits()
     {
-        foreach (var file in TakeUnclosedEdits())
-        {
-            try { File.Delete(file); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn($"Recuperación: no se pudo borrar: {ex.Message}"); }
-        }
+        foreach (var file in TakeUnclosedEdits()) TempFiles.TryDelete(file);
     }
 
     private List<string> TakeUnclosedEdits()

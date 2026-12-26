@@ -14,34 +14,26 @@ internal static class ResizeFlyout
     /// <param name="onApply">Recibe el ancho y el alto nuevos, solo si han cambiado.</param>
     public static void Show(FrameworkElement anchor, int w0, int h0, Action<int, int> onApply)
     {
-        bool updating = false;
         var keep = new CheckBox { Content = Strings.KeepAspect, IsChecked = true };
         var width = new NumberInput(Strings.ImageWidth, w0, 1, 20000, 70);
         var height = new NumberInput(Strings.ImageHeight, h0, 1, 20000, 70);
         var percent = new NumberInput(Strings.Percent, 100, 1, 1000, 60);
 
-        // Cada campo cambia los otros, que no deben cambiarlo a él de vuelta.
-        void OnChange(NumberInput input, Action<double> update) => input.ValueChanged += v =>
-        {
-            if (updating) return;
-            updating = true;
-            update(v);
-            updating = false;
-        };
-        OnChange(width, v =>
+        // Cada campo cambia los otros.
+        width.ValueChanged += v =>
         {
             if (keep.IsChecked == true) height.Value = DocumentOperations.KeepAspect((int)v, w0, h0);
             percent.Value = Math.Round(v * 100.0 / w0);
-        });
-        OnChange(height, v =>
+        };
+        height.ValueChanged += v =>
         {
             if (keep.IsChecked == true) width.Value = DocumentOperations.KeepAspect((int)v, h0, w0);
-        });
-        OnChange(percent, v =>
+        };
+        percent.ValueChanged += v =>
         {
             width.Value = Math.Max(1, Math.Round(w0 * v / 100));
             height.Value = Math.Max(1, Math.Round(h0 * v / 100));
-        });
+        };
 
         var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         var apply = new Button { Content = Strings.Apply, HorizontalAlignment = HorizontalAlignment.Right }.Accent();

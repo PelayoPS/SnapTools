@@ -21,8 +21,7 @@ internal sealed class EditorLauncher : IDisposable
     public void Prepare()
     {
         if (_pending is { } p && !p.Process.HasExited) return;
-        _pending?.Server.Dispose();
-        _pending = null;
+        CancelPending();
 
         var pipeName = ImageChannel.NewPipeName();
         var server = new ImageChannel.Server(pipeName);
@@ -30,9 +29,16 @@ internal sealed class EditorLauncher : IDisposable
         psi.ArgumentList.Add(UiProcess.Editor);
         psi.ArgumentList.Add(UiProcess.Pipe);
         psi.ArgumentList.Add(pipeName);
-        var process = Process.Start(psi) ?? throw new InvalidOperationException(Strings.EditorProcessFailed);
-        _pending = new Pending(server, process);
-        Log.Debug($"Proceso del editor preparado (pid {process.Id})");
+        try
+        {
+            _pending = new Pending(server, Process.Start(psi) ?? throw new InvalidOperationException(Strings.EditorProcessFailed));
+        }
+        catch
+        {
+            server.Dispose();
+            throw;
+        }
+        Log.Debug($"Proceso del editor preparado (pid {_pending.Process.Id})");
     }
 
     public async Task OpenAsync(PixelBuffer image, CaptureInfo info)

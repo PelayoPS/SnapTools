@@ -23,7 +23,7 @@ public class ImageToolsTests
         var doc = Gray();
         doc.History.Apply(doc.State
             .Add(new SpotlightObject(doc.NewId(), new RectF(10, 10, 30, 20), ShapeKind.Rectangle, 0.5f))
-            .Add(new SpotlightObject(doc.NewId(), new RectF(60, 40, 20, 20), ShapeKind.Rectangle, 0.5f)), "foco");
+            .Add(new SpotlightObject(doc.NewId(), new RectF(60, 40, 20, 20), ShapeKind.Rectangle, 0.5f)));
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var output = DocumentRenderer.Render(doc, device);
         output.GetPixel(20, 20).ShouldBe(0xFFC8C8C8u); // dentro del primer foco
@@ -38,7 +38,7 @@ public class ImageToolsTests
         var doc = Gray();
         doc.History.Apply(doc.State
             .Add(new SpotlightObject(doc.NewId(), new RectF(0, 0, 10, 10), ShapeKind.Ellipse, 0.7f))
-            .Add(new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(50, 50, 20, 20), new StrokeStyle(ArgbColor.Red, 1), FillMode.Fill, ArgbColor.Red)), "x");
+            .Add(new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(50, 50, 20, 20), new StrokeStyle(ArgbColor.Red, 1), FillMode.Fill, ArgbColor.Red)));
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var output = DocumentRenderer.Render(doc, device);
         output.GetPixel(60, 60).ShouldBe(0xFFE81123u);
@@ -48,7 +48,7 @@ public class ImageToolsTests
     public void Counter_draws_a_filled_circle_with_a_light_number()
     {
         var doc = Gray();
-        doc.History.Apply(doc.State.Add(new CounterObject(doc.NewId(), new Vector2(50, 40), 7, 20, ArgbColor.FromRgb(0, 0, 200), ArgbColor.White)), "c");
+        doc.History.Apply(doc.State.Add(new CounterObject(doc.NewId(), new Vector2(50, 40), 7, 20, ArgbColor.FromRgb(0, 0, 200), ArgbColor.White)));
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var output = DocumentRenderer.Render(doc, device);
         output.GetPixel(36, 40).ShouldBe(0xFF0000C8u);              // relleno del círculo

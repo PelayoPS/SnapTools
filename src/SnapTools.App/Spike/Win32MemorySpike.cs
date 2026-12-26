@@ -54,11 +54,7 @@ internal static class Win32MemorySpike
         };
         timerWindow.Start(3000);
 
-        while (User32.GetMessageW(out var msg, 0, 0, 0) > 0)
-        {
-            User32.TranslateMessage(msg);
-            User32.DispatchMessageW(msg);
-        }
+        MessageLoop.Run();
         return 0;
     }
 

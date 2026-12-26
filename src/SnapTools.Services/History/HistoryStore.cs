@@ -17,7 +17,7 @@ public sealed partial class HistoryStore(string folder)
 {
     public const int ThumbWidth = 240, ThumbHeight = 160;
 
-    public static HistoryStore Default { get; } = new(Path.Combine(AppPaths.LocalDirectory, "history"));
+    public static HistoryStore Default { get; } = new(AppPaths.HistoryDirectory);
 
     public string Folder { get; } = folder;
 
@@ -82,9 +82,9 @@ public sealed partial class HistoryStore(string folder)
     /// <returns>False si la imagen sigue en el disco (la está usando otro programa): la captura se queda en el historial.</returns>
     public bool Delete(string id)
     {
-        if (!TryDelete(ImagePath(id))) return false;
-        TryDelete(ThumbPath(id));
-        TryDelete(MetaPath(id));
+        if (!TempFiles.TryDelete(ImagePath(id))) return false;
+        TempFiles.TryDelete(ThumbPath(id));
+        TempFiles.TryDelete(MetaPath(id));
         return true;
     }
 
@@ -93,7 +93,7 @@ public sealed partial class HistoryStore(string folder)
     {
         foreach (var file in Files().ToList())
         {
-            if (Path.GetExtension(file.Path) is ".tmp") TryDelete(file.Path);
+            if (Path.GetExtension(file.Path) is ".tmp") TempFiles.TryDelete(file.Path);
             else Delete(file.Id);
         }
     }
@@ -109,7 +109,7 @@ public sealed partial class HistoryStore(string folder)
         foreach (var file in files)
         {
             bool complete = Path.GetExtension(file.Path) is not ".tmp" && paths.Contains(MetaPath(file.Id)) && paths.Contains(ImagePath(file.Id));
-            if (!complete && utcNow - File.GetLastWriteTimeUtc(file.Path) > s_orphanAge) TryDelete(file.Path);
+            if (!complete && utcNow - File.GetLastWriteTimeUtc(file.Path) > s_orphanAge) TempFiles.TryDelete(file.Path);
         }
     }
 
@@ -128,25 +128,6 @@ public sealed partial class HistoryStore(string folder)
     /// <summary>Los nombres que escribe <see cref="Add"/>, con el identificador de <see cref="HistoryEntry.NewId"/>.</summary>
     [GeneratedRegex(@"^(\d{8}-\d{6}-\d{3}-[0-9a-f]{4})(\.thumb)?\.(png|json)(\.tmp)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FileNamePattern();
-
-    /// <summary>True si el archivo ya no está.</summary>
-    private static bool TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-            return true;
-        }
-        catch (DirectoryNotFoundException)
-        {
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Log.Warn($"Historial: no se pudo borrar {Path.GetFileName(path)}: {ex.Message}");
-            return false;
-        }
-    }
 
     /// <summary>Miniatura que cabe en <see cref="ThumbWidth"/>×<see cref="ThumbHeight"/> (nunca amplía).</summary>
     public static PixelBuffer Thumbnail(PixelBuffer image)

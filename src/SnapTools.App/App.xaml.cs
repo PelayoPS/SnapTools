@@ -114,7 +114,7 @@ public partial class App : Application
             s_singleWindow.ReleaseMutex();
             Exit();
         };
-        var monitor = CursorMonitor();
+        var monitor = Monitors.AtCursor();
         var (x, y, w, h) = WindowPlacement.Center(monitor.WorkArea, width * monitor.Scale, height * monitor.Scale);
         window.AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
         Show(window);
@@ -129,8 +129,6 @@ public partial class App : Application
         Strings.SetLanguage(service.Load().Language);
         return service;
     }
-
-    private static MonitorInfo CursorMonitor() => Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
 
     private static void Show(Window window)
     {
@@ -229,7 +227,7 @@ public partial class App : Application
             Exit();
         };
 
-        var monitor = CursorMonitor();
+        var monitor = Monitors.AtCursor();
         window.PlaceOnMonitor(monitor.WorkArea, monitor.Scale);
         Show(window);
     }

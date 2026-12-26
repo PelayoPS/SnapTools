@@ -34,6 +34,9 @@ public enum ExportFormat { Png, Jpeg, WebP, Bmp }
 /// </summary>
 public sealed class AppSettings
 {
+    public const int MinQuality = 1, MaxQuality = 100;
+    public const int MaxHistoryItems = 10_000, MinHistoryMegabytes = 10, MaxHistoryMegabytes = 100_000;
+
     public const int CurrentSchemaVersion = 1;
     private const string DefaultFileNameTemplate = "SnapTools_{fecha}_{hora}";
 
@@ -161,11 +164,11 @@ public sealed class AppSettings
         TimerSeconds = Math.Clamp(TimerSeconds, 1, 60);
         MainDelaySeconds = Math.Clamp(MainDelaySeconds, 0, 60);
         if (MainCaptureKind is not (CaptureKind.Region or CaptureKind.Window or CaptureKind.Screen or CaptureKind.AllScreens)) MainCaptureKind = CaptureKind.Region;
-        HistoryMaxItems = Math.Clamp(HistoryMaxItems, 1, 10000);
-        HistoryMaxMegabytes = Math.Clamp(HistoryMaxMegabytes, 10, 100000);
+        HistoryMaxItems = Math.Clamp(HistoryMaxItems, 1, MaxHistoryItems);
+        HistoryMaxMegabytes = Math.Clamp(HistoryMaxMegabytes, MinHistoryMegabytes, MaxHistoryMegabytes);
         if (LastRegion is not { Length: 4 } || LastRegion[2] <= 0 || LastRegion[3] <= 0) LastRegion = null;
-        JpegQuality = Math.Clamp(JpegQuality, 1, 100);
-        WebPQuality = Math.Clamp(WebPQuality, 1, 100);
+        JpegQuality = Math.Clamp(JpegQuality, MinQuality, MaxQuality);
+        WebPQuality = Math.Clamp(WebPQuality, MinQuality, MaxQuality);
         FileNameTemplate = string.IsNullOrWhiteSpace(FileNameTemplate) ? DefaultFileNameTemplate : FileNameTemplate;
         Language = Language is "es" or "en" ? Language : "system";
         Theme = Theme is "light" or "dark" ? Theme : "system";

@@ -33,6 +33,11 @@ public static class AppPaths
     public static string LocalDirectory { get; } = Root(Environment.SpecialFolder.LocalApplicationData);
 
     public static string SettingsFile => Path.Combine(DataDirectory, "settings.json");
+
+    // packaging/installer.iss borra estas carpetas al desinstalar: si cambia alguna, hay que cambiarla también allí.
+    public static string HistoryDirectory => Path.Combine(LocalDirectory, "history");
+    public static string RecoveryDirectory => Path.Combine(LocalDirectory, "recovery");
+    public static string UpdatesDirectory => Path.Combine(LocalDirectory, "updates");
     public static string LogDirectory => Path.Combine(LocalDirectory, "logs");
     public static string TempDirectory => Path.Combine(LocalDirectory, "temp");
 

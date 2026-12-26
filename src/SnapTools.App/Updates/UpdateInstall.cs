@@ -33,8 +33,6 @@ internal static class UpdateInstall
     public static bool IsAvailable { get; } = s_publicKey is not null && UpdateCheck.IsAvailable && !AppPaths.IsPackaged && !AppPaths.IsPortable
         && File.Exists(Path.Combine(AppPaths.ExecutableDirectory, "unins000.exe")); // el desinstalador de Inno Setup
 
-    private static string Folder => Path.Combine(AppPaths.LocalDirectory, "updates");
-
     /// <summary>Descarga y abre el instalador de esa versión.</summary>
     public static async Task<UpdateResult> StartAsync(string version)
     {
@@ -78,7 +76,7 @@ internal static class UpdateInstall
     private static async Task<UpdateResult> RunAsync(ReleaseVersion version)
     {
         var name = UpdatePackage.InstallerName(version);
-        var path = Path.Combine(Directory.CreateDirectory(Folder).FullName, name);
+        var path = Path.Combine(Directory.CreateDirectory(AppPaths.UpdatesDirectory).FullName, name);
         bool started = false;
         try
         {
@@ -99,17 +97,17 @@ internal static class UpdateInstall
             using var process = Process.Start(new ProcessStartInfo(path, ["/SILENT", "/NORESTART", "/UPDATE=1"])
             {
                 UseShellExecute = false,
-                WorkingDirectory = Folder,
+                WorkingDirectory = AppPaths.UpdatesDirectory,
             });
             started = process is not null;
             return started ? UpdateResult.Started : UpdateResult.Failed;
         }
         finally
         {
-            if (!started) File.Delete(path);
+            if (!started) TempFiles.TryDelete(path);
         }
     }
 
     /// <summary>Borra los instaladores ya usados. El que siga en marcha queda para la próxima vez.</summary>
-    public static void Cleanup() => TempFiles.Cleanup(Folder, TimeSpan.Zero);
+    public static void Cleanup() => TempFiles.Cleanup(AppPaths.UpdatesDirectory, TimeSpan.Zero);
 }

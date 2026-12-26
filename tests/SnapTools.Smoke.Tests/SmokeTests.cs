@@ -362,6 +362,82 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         return opened;
     }
 
+    /// <summary>Mover con las flechas un objeto y después otro son dos pasos: deshacer solo devuelve el segundo.</summary>
+    [Fact]
+    public void Moving_another_object_is_another_undo_step() => app.Run(() =>
+    {
+        const int Tab = 0x09, Right = 0x27;
+        app.WriteSettings("""{ "language": "en" }""");
+        ShapeObject Box(int id, float x) => new(id, ShapeKind.Rectangle, new RectF(x, 50, 50, 50), new StrokeStyle(ArgbColor.Red, 4), FillMode.Both, ArgbColor.Red);
+        var (process, window) = app.Open($"--open \"{SaveProject("dos", new PixelBuffer(300, 200), Box(1, 50), Box(2, 150))}\"");
+        bool Enabled(string name) => PublishedApp.Named(window, name) is { } control && control.Current.IsEnabled;
+        void Press(int key, bool ctrl = false) => Native.PressKey(window.Current.NativeWindowHandle, key, ctrl);
+
+        Press('V');
+        foreach (int key in new[] { Tab, Right, Right, Tab, Right }) Press(key);
+        PublishedApp.WaitUntil("que se pueda deshacer", () => Enabled("Undo"));
+
+        Press('Z', ctrl: true);
+        PublishedApp.WaitUntil("que se pueda rehacer", () => Enabled("Redo"));
+        Enabled("Undo").ShouldBeTrue("queda por deshacer lo que se movió el primero");
+
+        Press('Z', ctrl: true); // las dos flechas del primero son un solo paso
+        PublishedApp.WaitUntil("que no quede nada por deshacer", () => !Enabled("Undo"));
+        app.Close(process, window);
+        app.ShouldHaveNoErrors();
+    });
+
+    /// <summary>Si el editor se cierra de golpe, queda una copia con los últimos cambios, también los de la segunda vez que se guarda.</summary>
+    [Fact]
+    public void Recovery_copy_has_the_latest_changes() => app.Run(() =>
+    {
+        app.WriteSettings("""{ "language": "en" }""");
+        var (process, window) = OpenAndEdit();
+        var path = Path.Combine(app.Folder, "Data", "recovery", $"editor-{process.Id}{ProjectFile.Extension}");
+        PublishedApp.WaitUntil("la primera copia", () => File.Exists(path));
+        var (image, first) = (ImageTime(), File.GetLastWriteTimeUtc(path));
+        ProjectFile.Load(path).State.Objects.ShouldBeEmpty();
+
+        Native.PressKey(window.Current.NativeWindowHandle, 'Z', ctrl: true);
+        PublishedApp.WaitUntil("la segunda copia", () => File.GetLastWriteTimeUtc(path) > first);
+        process.Kill();
+        process.WaitForExit();
+
+        var recovered = ProjectFile.Load(path);
+        recovered.State.Objects.Count.ShouldBe(1, "deshacer ha devuelto el rectángulo");
+        recovered.BaseImage.Data.ShouldAllBe(b => b == 255);
+        ImageTime().ShouldBe(image, "la imagen no se vuelve a comprimir");
+        app.ShouldHaveNoErrors();
+
+        DateTimeOffset ImageTime()
+        {
+            using var zip = System.IO.Compression.ZipFile.OpenRead(path);
+            return zip.GetEntry("image.bgra")!.LastWriteTime;
+        }
+    });
+
+    /// <summary>Sin poder guardar la configuración (p. ej. la bloquea otro programa), la app arranca igual.</summary>
+    [Fact]
+    public void App_starts_when_settings_cannot_be_saved() => app.Run(() =>
+    {
+        app.WriteSettings("{}");
+        var settings = new FileInfo(Path.Combine(app.Folder, "Data", "settings.json")) { IsReadOnly = true };
+        try
+        {
+            var resident = app.Launch("");
+            PublishedApp.WaitUntil("el proceso residente", () =>
+            {
+                resident.HasExited.ShouldBeFalse(app.ReadLog());
+                return app.ReadLog().Contains("residente iniciado", StringComparison.Ordinal);
+            });
+            app.Exit(resident);
+        }
+        finally
+        {
+            settings.IsReadOnly = false;
+        }
+    });
+
     private static nint WaitForDialog()
     {
         nint dialog = 0;
@@ -389,7 +465,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
     {
         var path = Path.Combine(app.Folder, name + ProjectFile.Extension);
         var document = new EditorDocument(image, new CaptureInfo(DateTime.Now, CaptureKind.File));
-        foreach (var annotation in annotations) document.History.Apply(document.State.Add(annotation), "muestra");
+        foreach (var annotation in annotations) document.History.Apply(document.State.Add(annotation));
         ProjectFile.Save(path, document);
         return path;
     }

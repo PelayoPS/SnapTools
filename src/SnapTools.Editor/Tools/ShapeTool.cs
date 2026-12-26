@@ -39,7 +39,7 @@ internal sealed class ShapeTool(EditorCanvas canvas, ToolKind kind) : EditorTool
         if (_preview is { } obj)
         {
             var created = obj with { Id = Document.NewId() };
-            Canvas.Commit(State.Add(created), Label);
+            Canvas.Commit(State.Add(created));
             Canvas.Select(created.Id); // queda seleccionado: cambiar el color o el grosor le afecta
         }
         _preview = null;
@@ -65,16 +65,6 @@ internal sealed class ShapeTool(EditorCanvas canvas, ToolKind kind) : EditorTool
         _preview = null;
         Canvas.Invalidate();
     }
-
-    private string Label => Kind switch
-    {
-        ToolKind.Arrow => "Flecha",
-        ToolKind.Line => "Línea",
-        ToolKind.Rectangle => "Rectángulo",
-        ToolKind.Redact => "Censura",
-        ToolKind.Spotlight => "Foco",
-        _ => "Elipse",
-    };
 
     /// <summary>Mayús: 45° para líneas, cuadrado/círculo para formas.</summary>
     private Vector2 Constrain(Vector2 start, Vector2 end, bool shift)

@@ -177,9 +177,10 @@ public static class DocumentRenderer
     }
 
     /// <summary>Posición del objeto más alto de un tipo, o -1.</summary>
-    internal static int LastIndexOf<T>(IReadOnlyList<Annotation> objects) where T : Annotation
+    /// <param name="count">Mira solo los primeros; null = todos.</param>
+    internal static int LastIndexOf<T>(IReadOnlyList<Annotation> objects, int? count = null) where T : Annotation
     {
-        for (int i = objects.Count - 1; i >= 0; i--)
+        for (int i = (count ?? objects.Count) - 1; i >= 0; i--)
         {
             if (objects[i] is T) return i;
         }
@@ -190,44 +191,84 @@ public static class DocumentRenderer
 /// <summary>
 /// Capa compuesta para las censuras: imagen base + objetos hasta la última censura, con los píxeles
 /// de cada zona censurada sustituidos en la CPU. Se reutiliza mientras esos objetos no cambien
-/// (se comparan por referencia: el documento es inmutable).
+/// (se comparan por referencia: el documento es inmutable). Con varias censuras se guarda también la
+/// capa hasta la penúltima: dibujar o mover la última no rehace las anteriores.
 /// </summary>
 public sealed class RedactionCompositor(ICanvasResourceCreator device) : IDisposable
 {
-    private CanvasRenderTarget? _target;
-    private CanvasBitmap? _base;
-    private Annotation[] _key = [];
-    private int _count;
+    private readonly Layer _top = new(device), _below = new(device);
 
+    /// <param name="count">Cuántos objetos entran: hasta la última censura, incluida.</param>
     public CanvasBitmap Compose(CanvasBitmap baseImage, IReadOnlyList<Annotation> objects, int count)
     {
-        if (_target is not null && ReferenceEquals(_base, baseImage) && SameKey(objects, count)) return _target;
-
-        var size = baseImage.SizeInPixels;
-        if (_target is null || _target.SizeInPixels != size)
-        {
-            _target?.Dispose();
-            _target = new CanvasRenderTarget(device, size.Width, size.Height, 96);
-        }
-        _base = baseImage;
-        _count = count;
-        _key = [.. KeyOf(objects, count)];
-
-        int start = 0;
-        for (int i = 0; i < count; i++)
-        {
-            if (objects[i] is not RedactionObject redaction) continue;
-            DrawSegment(baseImage, objects, start, i, includeBase: start == 0);
-            ApplyRedaction(_target, redaction);
-            start = i + 1;
-        }
-        return _target;
+        int below = DocumentRenderer.LastIndexOf<RedactionObject>(objects, count - 1) + 1;
+        if (below == 0) _below.Dispose(); // no hace falta: libera su memoria
+        return _top.Compose(baseImage, objects, count, below == 0 ? null : (_below, below));
     }
 
-    private void DrawSegment(CanvasBitmap baseImage, IReadOnlyList<Annotation> objects, int from, int to, bool includeBase)
+    public void Dispose()
     {
-        using var ds = _target!.CreateDrawingSession();
-        if (includeBase)
+        _top.Dispose();
+        _below.Dispose();
+    }
+
+    private sealed class Layer(ICanvasResourceCreator device) : IDisposable
+    {
+        private CanvasRenderTarget? _target;
+        private CanvasBitmap? _base;
+        private Annotation[] _key = [];
+        private int _count;
+
+        /// <param name="start">Capa de la que se parte y cuántos objetos lleva; null = la imagen base.</param>
+        public CanvasRenderTarget Compose(CanvasBitmap baseImage, IReadOnlyList<Annotation> objects, int count, (Layer Layer, int Count)? start = null)
+        {
+            if (_target is not null && ReferenceEquals(_base, baseImage) && SameKey(objects, count)) return _target;
+
+            _base = null; // si algo falla a medias, esta capa no vale: podría faltar una censura
+            var size = baseImage.SizeInPixels;
+            if (_target is null || _target.SizeInPixels != size)
+            {
+                _target?.Dispose();
+                _target = new CanvasRenderTarget(device, size.Width, size.Height, 96);
+            }
+
+            int from = 0;
+            if (start is { } below)
+            {
+                _target.CopyPixelsFromBitmap(below.Layer.Compose(baseImage, objects, below.Count));
+                from = below.Count;
+            }
+            for (int i = from; i < count; i++)
+            {
+                if (objects[i] is not RedactionObject redaction) continue;
+                DrawSegment(_target, baseImage, objects, from, i);
+                ApplyRedaction(_target, redaction);
+                from = i + 1;
+            }
+
+            _count = count;
+            _key = [.. KeyOf(objects, count)];
+            _base = baseImage;
+            return _target;
+        }
+
+        private bool SameKey(IReadOnlyList<Annotation> objects, int count) =>
+            _count == count && _key.SequenceEqual(KeyOf(objects, count), ReferenceEqualityComparer.Instance);
+
+        /// <summary>Libera la imagen. La capa se puede volver a usar.</summary>
+        public void Dispose()
+        {
+            _target?.Dispose();
+            _target = null;
+            _base = null;
+            _key = [];
+        }
+    }
+
+    private static void DrawSegment(CanvasRenderTarget target, CanvasBitmap baseImage, IReadOnlyList<Annotation> objects, int from, int to)
+    {
+        using var ds = target.CreateDrawingSession();
+        if (from == 0)
         {
             ds.Clear(Color.FromArgb(0, 0, 0, 0));
             ds.Blend = CanvasBlend.Copy;
@@ -248,17 +289,6 @@ public sealed class RedactionCompositor(ICanvasResourceCreator device) : IDispos
         target.SetPixelBytes(bytes, area.X, area.Y, area.Width, area.Height);
     }
 
-    private bool SameKey(IReadOnlyList<Annotation> objects, int count)
-    {
-        if (_count != count) return false;
-        int i = 0;
-        foreach (var o in KeyOf(objects, count))
-        {
-            if (i == _key.Length || !ReferenceEquals(_key[i++], o)) return false;
-        }
-        return i == _key.Length;
-    }
-
     /// <summary>
     /// De lo que depende la capa: los objetos hasta la última censura y también los focos de más arriba,
     /// porque la capa oscura se pinta una sola vez, en la posición del más alto y con los huecos de todos.
@@ -269,12 +299,5 @@ public sealed class RedactionCompositor(ICanvasResourceCreator device) : IDispos
         {
             if (i < count || objects[i] is SpotlightObject) yield return objects[i];
         }
-    }
-
-    public void Dispose()
-    {
-        _target?.Dispose();
-        _target = null;
-        _key = [];
     }
 }

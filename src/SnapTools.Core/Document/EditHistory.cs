@@ -8,7 +8,7 @@ namespace SnapTools.Core.Document;
 /// </summary>
 public sealed class EditHistory(DocumentState initial)
 {
-    private sealed record Entry(DocumentState State, string Label, string? MergeKey, long Cost);
+    private sealed record Entry(DocumentState State, string? MergeKey, long Cost);
 
     private readonly LinkedList<Entry> _undo = new();
     private readonly Stack<Entry> _redo = new();
@@ -23,15 +23,13 @@ public sealed class EditHistory(DocumentState initial)
 
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
-    public string? UndoLabel => _undo.Last?.Value.Label;
-    public string? RedoLabel => _redo.TryPeek(out var e) ? e.Label : null;
     public int UndoCount => _undo.Count;
     public long UndoBytes => _undoBytes;
 
     public event Action? Changed;
 
     /// <summary>Aplica un nuevo estado como paso deshacible.</summary>
-    public void Apply(DocumentState next, string label, string? mergeKey = null)
+    public void Apply(DocumentState next, string? mergeKey = null)
     {
         if (ReferenceEquals(next, Current)) return;
 
@@ -39,7 +37,7 @@ public sealed class EditHistory(DocumentState initial)
         if (!merge)
         {
             long cost = EstimateCost(Current, next);
-            _undo.AddLast(new Entry(Current, label, mergeKey, cost));
+            _undo.AddLast(new Entry(Current, mergeKey, cost));
             _undoBytes += cost;
             Trim();
         }
@@ -73,7 +71,7 @@ public sealed class EditHistory(DocumentState initial)
     public bool Redo()
     {
         if (!_redo.TryPop(out var entry)) return false;
-        _undo.AddLast(new Entry(Current, entry.Label, null, entry.Cost));
+        _undo.AddLast(new Entry(Current, null, entry.Cost));
         _undoBytes += entry.Cost;
         Current = entry.State;
         Version++;

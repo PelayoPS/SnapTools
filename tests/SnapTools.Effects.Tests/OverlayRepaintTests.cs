@@ -85,6 +85,25 @@ public sealed partial class OverlayRepaintTests
         screens.ForEach(s => s.Dispose());
     });
 
+    /// <summary>Con todo el monitor resaltado, mover el ratón solo repinta la lupa.</summary>
+    [Fact]
+    public void Moving_the_mouse_repaints_only_what_changes() => HiddenDesktop.Run(() =>
+    {
+        using var stage = new OverlayStage(new OverlayOptions(), new PixelPoint(300, 300), [], (new PixelRect(0, 0, 1000, 700), 96));
+        var screen = OverlayStage.Windows.Single();
+        User32.UpdateWindow(screen);
+        var before = stage.Overlay.MagnifierRect();
+        stage.MoveTo(new PixelPoint(310, 305));
+        Dirty(screen).ShouldBe(RECT.From(before.Union(stage.Overlay.MagnifierRect())));
+    });
+
+    private static unsafe RECT Dirty(nint window)
+    {
+        RECT dirty;
+        GetUpdateRect(window, &dirty, erase: false);
+        return dirty;
+    }
+
     /// <summary>Lo que se ve de una ventana del overlay: cada repintado solo cambia la zona invalidada.</summary>
     private sealed class Screen : IDisposable
     {
@@ -100,10 +119,9 @@ public sealed partial class OverlayRepaintTests
             DrawAll(_shown);
         }
 
-        public unsafe void ShouldMatchAFullDrawing(string step)
+        public void ShouldMatchAFullDrawing(string step)
         {
-            RECT dirty;
-            GetUpdateRect(_window, &dirty, erase: false);
+            var dirty = Dirty(_window);
             User32.UpdateWindow(_window);
             Read(_drawn);
             for (int y = dirty.Top; y < dirty.Bottom; y++)

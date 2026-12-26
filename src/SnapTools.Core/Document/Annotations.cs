@@ -34,7 +34,7 @@ public abstract record Annotation(int Id)
     public abstract Annotation Offset(Vector2 delta);
 
     /// <summary>Redimensiona proyectando la geometría del marco <paramref name="from"/> al marco <paramref name="to"/>.</summary>
-    public abstract Annotation Transform(RectF from, RectF to);
+    public virtual Annotation Transform(RectF from, RectF to) => Remap(p => from.MapTo(p, to), 1);
 
     /// <summary>
     /// Proyecta la geometría con <paramref name="map"/> (rotar, voltear, redimensionar la imagen)
@@ -63,8 +63,6 @@ public sealed record StrokeObject(int Id, ImmutableArray<Vector2> Points, Stroke
 
     public override Annotation Offset(Vector2 delta) => this with { Points = Points.Select(p => p + delta).ToImmutableArray() };
 
-    public override Annotation Transform(RectF from, RectF to) => this with { Points = Points.Select(p => from.MapTo(p, to)).ToImmutableArray() };
-
     public override Annotation Remap(Func<Vector2, Vector2> map, float scale) =>
         this with { Points = Points.Select(map).ToImmutableArray(), Style = Style.Scaled(scale) };
 
@@ -92,8 +90,6 @@ public sealed record LineObject(int Id, Vector2 Start, Vector2 End, StrokeStyle 
         GeometryMath.DistanceToSegment(p, Start, End) <= MathF.Max(Style.Width / 2, IsArrow ? Style.Width : 0) + tolerance;
 
     public override Annotation Offset(Vector2 delta) => this with { Start = Start + delta, End = End + delta };
-
-    public override Annotation Transform(RectF from, RectF to) => this with { Start = from.MapTo(Start, to), End = from.MapTo(End, to) };
 
     public override Annotation Remap(Func<Vector2, Vector2> map, float scale) =>
         this with { Start = map(Start), End = map(End), Style = Style.Scaled(scale) };
@@ -124,9 +120,6 @@ public sealed record ShapeObject(int Id, ShapeKind Kind, RectF Rect, StrokeStyle
 
     public override Annotation Offset(Vector2 delta) => this with { Rect = Rect.Offset(delta) };
 
-    public override Annotation Transform(RectF from, RectF to) =>
-        this with { Rect = MapRect(Rect, p => from.MapTo(p, to)) };
-
     public override Annotation Remap(Func<Vector2, Vector2> map, float scale) =>
         this with { Rect = MapRect(Rect, map), Style = Style.Scaled(scale) };
 }
@@ -139,7 +132,7 @@ public sealed record TextObject(int Id, Vector2 Position, string Text, TextStyle
 {
     /// <summary>Margen interior del fondo alrededor del texto.</summary>
     [JsonIgnore]
-    public float BackgroundPadding => Style.Background is null ? 0 : MathF.Round(Style.FontSize * 0.25f);
+    public float BackgroundPadding => Style.BackgroundPadding;
 
     [JsonIgnore]
     public override RectF Frame => new(Position.X, Position.Y, Size.X, Size.Y);
@@ -205,9 +198,6 @@ public sealed record RedactionObject(int Id, RectF Rect, RedactionKind Kind, flo
 
     public override Annotation Offset(Vector2 delta) => this with { Rect = Rect.Offset(delta) };
 
-    public override Annotation Transform(RectF from, RectF to) =>
-        this with { Rect = MapRect(Rect, p => from.MapTo(p, to)) };
-
     public override Annotation Remap(Func<Vector2, Vector2> map, float scale) =>
         this with { Rect = MapRect(Rect, map), Strength = Math.Clamp(Strength * scale, MinStrength, MaxStrength) };
 }
@@ -262,9 +252,6 @@ public sealed record SpotlightObject(int Id, RectF Rect, ShapeKind Shape, float 
             : GeometryMath.InsideEllipse(p, Rect.Inflate(tolerance));
 
     public override Annotation Offset(Vector2 delta) => this with { Rect = Rect.Offset(delta) };
-
-    public override Annotation Transform(RectF from, RectF to) =>
-        this with { Rect = MapRect(Rect, p => from.MapTo(p, to)) };
 
     public override Annotation Remap(Func<Vector2, Vector2> map, float scale) => this with { Rect = MapRect(Rect, map) };
 }

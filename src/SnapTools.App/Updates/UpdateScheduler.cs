@@ -48,7 +48,7 @@ internal sealed class UpdateScheduler(SettingsService settings, Action<Action> p
     {
         if (_stop.IsCancellationRequested) return;
         bool isNews = version.Length > 0 && version != settings.Current.AvailableUpdate;
-        settings.Update(s => UpdateCheck.Record(s, version));
+        settings.TryUpdate(s => UpdateCheck.Record(s, version), "Actualizaciones");
         if (!isNews) return;
         Log.Info($"Versión nueva disponible: {version}");
         var view = new ActionToast.Action(Strings.UpdateView, () => UpdateCheck.OpenReleasePage(version), Primary: !UpdateInstall.IsAvailable);

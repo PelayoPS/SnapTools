@@ -12,6 +12,8 @@ public enum LogLevel { Debug, Info, Warn, Error }
 public static class Log
 {
     private const long MaxFileBytes = 2 * 1024 * 1024;
+    private const int MaxAttempts = 10;
+    private const int SharingViolation = unchecked((int)0x80070020);
     private static readonly Lock s_lock = new();
     private static string? s_path;
 
@@ -51,13 +53,21 @@ public static class Log
         if (s_path is null) return;
         lock (s_lock)
         {
-            try
+            for (int attempt = 1; ; attempt++)
             {
-                File.AppendAllText(s_path, line + Environment.NewLine, Encoding.UTF8);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // El registro nunca debe tumbar la aplicación.
+                try
+                {
+                    File.AppendAllText(s_path, line + Environment.NewLine, Encoding.UTF8);
+                    return;
+                }
+                catch (IOException ex) when (ex.HResult == SharingViolation && attempt < MaxAttempts)
+                {
+                    Thread.Sleep(5); // el residente y el editor comparten el archivo: escribe el otro
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return; // el registro nunca debe tumbar la aplicación
+                }
             }
         }
     }

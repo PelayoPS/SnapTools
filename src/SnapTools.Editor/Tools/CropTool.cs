@@ -115,13 +115,13 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
     {
         var rect = PendingRect;
         PixelRect? crop = rect == Document.ImageBounds ? null : rect;
-        if (crop != Document.State.Crop) Canvas.Commit(State.WithCrop(crop), "Recortar");
+        if (crop != Document.State.Crop) Canvas.Commit(State.WithCrop(crop));
         Canvas.RestorePreviousTool();
     }
 
     public void Reset()
     {
-        if (Document.State.Crop is not null) Canvas.Commit(State.WithCrop(null), "Quitar recorte");
+        if (Document.State.Crop is not null) Canvas.Commit(State.WithCrop(null));
         _rect = ImageRect;
         OnRectChanged();
     }

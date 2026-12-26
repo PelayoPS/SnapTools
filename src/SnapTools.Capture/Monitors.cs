@@ -7,7 +7,6 @@ namespace SnapTools.Capture;
 /// <summary>Monitor físico. Todas las coordenadas en píxeles físicos del escritorio virtual.</summary>
 public sealed record MonitorInfo(
     nint Handle,
-    string DeviceName,
     PixelRect Bounds,
     PixelRect WorkArea,
     bool IsPrimary,
@@ -54,6 +53,9 @@ public static unsafe class Monitors
         return monitors.FirstOrDefault(m => m.Handle == handle) ?? monitors[0];
     }
 
+    /// <summary>Monitor en el que está el ratón.</summary>
+    public static MonitorInfo AtCursor() => FromPoint(GetAll(), CursorPosition());
+
     public static PixelPoint CursorPosition()
     {
         User32.GetCursorPos(out var pt);
@@ -67,8 +69,7 @@ public static unsafe class Monitors
         var mi = new MONITORINFOEXW { cbSize = (uint)sizeof(MONITORINFOEXW) };
         if (User32.GetMonitorInfoW(monitor, &mi) == 0) return 1;
         uint dpi = Shcore.GetDpiForMonitor(monitor, 0 /* MDT_EFFECTIVE_DPI */, out var dx, out _) == 0 ? dx : 96;
-        var name = new string(mi.szDevice).TrimEnd('\0');
-        list.Add(new MonitorInfo(monitor, name, mi.rcMonitor.ToPixelRect(), mi.rcWork.ToPixelRect(),
+        list.Add(new MonitorInfo(monitor, mi.rcMonitor.ToPixelRect(), mi.rcWork.ToPixelRect(),
             (mi.dwFlags & MONITORINFOF_PRIMARY) != 0, dpi));
         return 1;
     }

@@ -12,10 +12,15 @@ namespace SnapTools.Editor.Tools;
 internal sealed class CounterTool(EditorCanvas canvas) : EditorTool(canvas, ToolKind.Counter)
 {
     private CounterObject? _preview;
+    private bool _down;
 
     public override Annotation? Preview => _preview;
 
-    public override void OnPressed(Vector2 p, Modifiers mods) => Canvas.ClearSelection();
+    public override void OnPressed(Vector2 p, Modifiers mods)
+    {
+        _down = true;
+        Canvas.ClearSelection();
+    }
 
     public override void OnMoved(Vector2 p, Modifiers mods, bool pressed)
     {
@@ -25,8 +30,10 @@ internal sealed class CounterTool(EditorCanvas canvas) : EditorTool(canvas, Tool
 
     public override void OnReleased(Vector2 p, Modifiers mods)
     {
+        if (!_down) return; // cancelado con Esc
+        _down = false;
         var created = StyleFactory.Counter(Document.NewId(), p, CounterObject.NextNumber(State.Objects), Style);
-        Canvas.Commit(State.Add(created), "Contador");
+        Canvas.Commit(State.Add(created));
         _preview = null;
         Canvas.Invalidate();
     }
@@ -41,7 +48,8 @@ internal sealed class CounterTool(EditorCanvas canvas) : EditorTool(canvas, Tool
 
     public override bool OnKeyDown(VirtualKey key, Modifiers mods)
     {
-        if (key != VirtualKey.Escape || _preview is null) return false;
+        if (key != VirtualKey.Escape || (_preview is null && !_down)) return false;
+        _down = false;
         _preview = null;
         Canvas.Invalidate();
         return true;

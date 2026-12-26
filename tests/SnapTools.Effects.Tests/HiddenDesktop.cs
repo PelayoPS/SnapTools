@@ -69,7 +69,7 @@ internal sealed class OverlayStage : IDisposable
         {
             var white = new PixelBuffer(m.Bounds.Width, m.Bounds.Height);
             white.Data.AsSpan().Fill(255);
-            return new MonitorCapture(new MonitorInfo(i + 1, "simulado", m.Bounds, m.Bounds, IsPrimary: i == 0, m.Dpi), DibBitmap.FromPixelBuffer(white));
+            return new MonitorCapture(new MonitorInfo(i + 1, m.Bounds, m.Bounds, IsPrimary: i == 0, m.Dpi), DibBitmap.FromPixelBuffer(white));
         }).ToList();
         Snapshot = new ScreenSnapshot(captures, windows);
         Overlay = new SelectionOverlay { CursorPosition = () => _mouse };

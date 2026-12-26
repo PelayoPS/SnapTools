@@ -22,7 +22,7 @@ public sealed class SelectionOverlay : IDisposable
     internal const int MagnifierCells = 15;
 
     private readonly List<OverlayMonitorWindow> _windows = [];
-    private List<PixelRect> _lastVisual = [];
+    private Visual[] _lastVisual = [];
     private ScreenSnapshot? _snapshot;
     private PerfTimer _sinceTrigger;
     private int _pendingFirstPaint;
@@ -39,6 +39,9 @@ public sealed class SelectionOverlay : IDisposable
 
     /// <summary>Lo que se puede elegir con Tab: una ventana visible o un monitor completo (Window null).</summary>
     private sealed record Target(string Name, PixelRect Bounds, WindowInfo? Window);
+
+    /// <summary>Algo que se dibuja: dónde y de qué depende, además de su sitio, lo que se ve.</summary>
+    private readonly record struct Visual(PixelRect Rect, object? State = null);
 
     internal sealed record ModeButton(ModeCommand Command, string Glyph, Func<OverlayOptions, string> Tip);
 
@@ -124,7 +127,7 @@ public sealed class SelectionOverlay : IDisposable
         {
             w.ShowAndPaint(activate: w.Bounds.Contains(Cursor));
         }
-        _lastVisual = VisualRects();
+        _lastVisual = Visuals();
     }
 
     private void OnFirstPaint()
@@ -677,37 +680,41 @@ public sealed class SelectionOverlay : IDisposable
         return new PixelRect(monitor.Bounds.X + (monitor.Bounds.Width - w) / 2, y, w, h);
     }
 
-    /// <summary>Las zonas en las que se dibuja algo. Lo que se pinte fuera de ellas deja un rastro al mover el ratón.</summary>
-    private List<PixelRect> VisualRects()
+    /// <summary>
+    /// Lo que se dibuja, siempre en el mismo orden. Lo que se pinte fuera de estas zonas, o cambie sin que
+    /// cambie su estado, deja un rastro al mover el ratón.
+    /// </summary>
+    private Visual[] Visuals()
     {
-        var rects = new List<PixelRect>(8);
         // El borde y los tiradores van por fuera, y cada monitor los dibuja a su escala: se cuenta con la mayor.
         double scale = Snapshot.Monitors.Max(m => m.Monitor.Scale);
-        if (HasSelection)
-        {
-            rects.Add(Selection.Inflate(HandleSize(scale) + 4));
-            rects.Add(LabelRect());
-        }
-        if (!HoverRect.IsEmpty) rects.Add(HoverRect.Inflate(BorderThickness(scale)));
-        rects.Add(MagnifierRect());
-        rects.Add(HintRect());
-        rects.Add(ModeBar().Bounds);
-        rects.Add(QuickBar().Bounds);
-        rects.Add(QuickTipRect());
-        return rects;
+        var hint = HintRect();
+        return
+        [
+            new(HasSelection ? Selection.Inflate(HandleSize(scale) + 4) : PixelRect.Empty, IsCreating),
+            new(LabelRect(), (Selection.Width, Selection.Height)),
+            new(HoverRect.IsEmpty ? PixelRect.Empty : HoverRect.Inflate(BorderThickness(scale))),
+            new(MagnifierRect(), Cursor),
+            new(hint, (HintText(), hint.Contains(Cursor))),
+            new(ModeBar().Bounds, (Mode, ModeHover)),
+            new(QuickBar().Bounds, QuickHover),
+            new(QuickTipRect(), QuickHover),
+        ];
     }
 
-    /// <summary>Invalida solo la unión de lo que se pintó antes y lo que hay que pintar ahora.</summary>
+    /// <summary>Invalida solo lo que ha cambiado: donde estaba y donde está ahora.</summary>
     private void Refresh()
     {
         if (!IsOpen) return;
-        var now = VisualRects();
+        var now = Visuals();
         foreach (var w in _windows)
         {
             var dirty = PixelRect.Empty;
-            foreach (var r in _lastVisual.Concat(now))
+            foreach (var (before, after) in _lastVisual.Zip(now))
             {
-                if (!r.IsEmpty) dirty = dirty.Union(r.Intersect(w.Bounds));
+                if (before == after) continue;
+                if (!before.Rect.IsEmpty) dirty = dirty.Union(before.Rect.Intersect(w.Bounds));
+                if (!after.Rect.IsEmpty) dirty = dirty.Union(after.Rect.Intersect(w.Bounds));
             }
             if (!dirty.IsEmpty) w.Invalidate(RECT.From(dirty.Offset(-w.Bounds.X, -w.Bounds.Y)));
         }

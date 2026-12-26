@@ -17,7 +17,7 @@ public class DocumentRendererTests
     private static EditorDocument WhiteDocument(int w = 100, int h = 100) =>
         new(TestImages.Solid(w, h, White), new CaptureInfo(DateTime.Now, CaptureKind.Region, null, null, 144));
 
-    private static void Add(EditorDocument doc, Annotation a) => doc.History.Apply(doc.State.Add(a), "test");
+    private static void Add(EditorDocument doc, Annotation a) => doc.History.Apply(doc.State.Add(a));
 
     [Fact]
     public void Sin_objetos_la_imagen_sale_identica()
@@ -69,6 +69,75 @@ public class DocumentRendererTests
         }
     }
 
+    /// <summary>
+    /// Lo que se ve al editar con varias censuras, que reutiliza lo ya compuesto, es lo mismo que se exporta,
+    /// que parte siempre de cero: también al mover, tapar, quitar o deshacer cualquiera de ellas.
+    /// </summary>
+    [Fact]
+    public void Editing_several_redactions_looks_like_the_export()
+    {
+        var doc = WhiteDocument();
+        for (int i = 0; i < 100; i++) doc.BaseImage.SetPixel(i, i, Black);
+        RedactionObject Redact(int id, float x, RedactionKind kind) => new(id, new RectF(x, x, 30, 30), kind, 5, ArgbColor.Black);
+        ShapeObject Box(int id, float x) => new(id, ShapeKind.Rectangle, new RectF(x, 20, 20, 60), new StrokeStyle(ArgbColor.Black, 2), FillMode.Both, ArgbColor.Red);
+        SpotlightObject Spot(int id, float x) => new(id, new RectF(x, 0, 40, 60), ShapeKind.Rectangle, 0.5f);
+        (string Step, Annotation[] Objects)[] steps =
+        [
+            ("una", [Box(1, 10), Redact(2, 5, RedactionKind.Pixelate)]),
+            ("dos", [Box(1, 10), Redact(2, 5, RedactionKind.Pixelate), Box(3, 40), Redact(4, 40, RedactionKind.Blur)]),
+            ("mover la última", [Box(1, 10), Redact(2, 5, RedactionKind.Pixelate), Box(3, 40), Redact(4, 50, RedactionKind.Blur)]),
+            ("mover la primera", [Box(1, 10), Redact(2, 15, RedactionKind.Pixelate), Box(3, 40), Redact(4, 50, RedactionKind.Blur)]),
+            ("mover lo de debajo", [Box(1, 20), Redact(2, 15, RedactionKind.Pixelate), Box(3, 40), Redact(4, 50, RedactionKind.Blur)]),
+            ("tres", [Box(1, 20), Redact(2, 15, RedactionKind.Pixelate), Box(3, 40), Redact(4, 50, RedactionKind.Blur), Redact(5, 30, RedactionKind.Solid)]),
+            ("un foco encima", [Box(1, 20), Redact(2, 15, RedactionKind.Pixelate), Box(3, 40), Redact(4, 50, RedactionKind.Blur), Spot(6, 0)]),
+            ("un foco entre medias", [Box(1, 20), Redact(2, 15, RedactionKind.Pixelate), Spot(6, 10), Redact(4, 50, RedactionKind.Blur)]),
+            ("otro foco encima", [Box(1, 20), Redact(2, 15, RedactionKind.Pixelate), Spot(6, 10), Redact(4, 50, RedactionKind.Blur), Spot(7, 60)]),
+            ("quitar la primera", [Box(1, 20), Box(3, 40), Redact(4, 50, RedactionKind.Blur)]),
+            ("ninguna", [Box(1, 20)]),
+        ];
+        using var device = new CanvasDevice(forceSoftwareRenderer: true);
+        using var baseImage = RenderDevice.ToCanvasBitmap(device, doc.BaseImage);
+        using var compositor = new RedactionCompositor(device); // el del lienzo, que se conserva entre fotogramas
+
+        // Los objetos son los mismos de un paso a otro si no cambian, como en el documento.
+        var known = new Dictionary<Annotation, Annotation>();
+        foreach (var (step, objects) in steps.Concat(steps.Reverse()))
+        {
+            var state = DocumentState.Empty;
+            foreach (var o in objects) state = state.Add(known.TryGetValue(o, out var same) ? same : known[o] = o);
+            doc.History.Apply(state);
+            using var frame = new CanvasRenderTarget(device, 100, 100, 96);
+            using (var ds = frame.CreateDrawingSession())
+            {
+                DocumentRenderer.DrawScene(ds, baseImage, doc.State.Objects, CanvasImageInterpolation.NearestNeighbor, compositor);
+            }
+            frame.GetPixelBytes().ShouldBe(DocumentRenderer.Render(doc, device).Data, step);
+            frame.GetPixelBytes().ShouldBe(FromScratch(device, baseImage, doc.State.Objects), $"{step}, paso a paso");
+        }
+    }
+
+    /// <summary>La misma escena sin reutilizar nada: tras cada censura, el resultado pasa a ser la imagen base.</summary>
+    private static byte[] FromScratch(CanvasDevice device, CanvasBitmap baseImage, IReadOnlyList<Annotation> objects)
+    {
+        var target = new CanvasRenderTarget(device, 100, 100, 96);
+        using (var ds = target.CreateDrawingSession()) ds.DrawImage(baseImage);
+        int from = 0;
+        for (int i = 0; i <= objects.Count; i++)
+        {
+            if (i < objects.Count && objects[i] is not RedactionObject) continue;
+            using (var ds = target.CreateDrawingSession()) DocumentRenderer.DrawObjects(ds, objects, from, i, new Windows.Foundation.Rect(0, 0, 100, 100));
+            if (i < objects.Count)
+            {
+                var redaction = (RedactionObject)objects[i];
+                var image = new PixelBuffer(100, 100, target.GetPixelBytes());
+                RedactionFilters.Apply(image, redaction.PixelArea, redaction.Kind, redaction.Strength, redaction.Color);
+                target.SetPixelBytes(image.Data);
+            }
+            from = i + 1;
+        }
+        using (target) return target.GetPixelBytes();
+    }
+
     [Fact]
     public void Rectangulo_relleno_y_contorno()
     {
@@ -89,7 +158,7 @@ public class DocumentRendererTests
         var doc = WhiteDocument();
         Add(doc, new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(20, 20, 10, 10),
             new StrokeStyle(ArgbColor.Black, 1), FillMode.Fill, ArgbColor.FromRgb(255, 0, 0)));
-        doc.History.Apply(doc.State.WithCrop(new PixelRect(20, 20, 30, 15)), "crop");
+        doc.History.Apply(doc.State.WithCrop(new PixelRect(20, 20, 30, 15)));
 
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var output = DocumentRenderer.Render(doc, device);

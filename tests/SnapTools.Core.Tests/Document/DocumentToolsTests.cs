@@ -75,9 +75,9 @@ public class DocumentToolsTests
         var doc = Doc(40, 20);
         var arrow = new LineObject(doc.NewId(), new Vector2(0, 0), new Vector2(10, 5), new StrokeStyle(ArgbColor.Red, 4), ArrowHead.None, ArrowHead.Filled);
         var text = new TextObject(doc.NewId(), new Vector2(30, 2), "Hola", new TextStyle("Segoe UI", 12, ArgbColor.Black), new Vector2(8, 4));
-        doc.History.Apply(doc.State.Add(arrow).Add(text).WithCrop(new PixelRect(0, 0, 20, 10)), "setup");
+        doc.History.Apply(doc.State.Add(arrow).Add(text).WithCrop(new PixelRect(0, 0, 20, 10)));
 
-        doc.History.Apply(DocumentOperations.Orient(doc, OrientationOp.RotateRight), "rotar");
+        doc.History.Apply(DocumentOperations.Orient(doc, OrientationOp.RotateRight));
         doc.BaseImage.Width.ShouldBe(20);
         doc.BaseImage.Height.ShouldBe(40);
         var rotated = (LineObject)doc.State.Find(arrow.Id)!;
@@ -100,8 +100,8 @@ public class DocumentToolsTests
     {
         var doc = Doc(40, 20);
         var shape = new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(4, 4, 10, 6), new StrokeStyle(ArgbColor.Red, 4), FillMode.Outline, ArgbColor.Red);
-        doc.History.Apply(doc.State.Add(shape), "forma");
-        doc.History.Apply(DocumentOperations.Resize(doc, 20, 10), "redimensionar");
+        doc.History.Apply(doc.State.Add(shape));
+        doc.History.Apply(DocumentOperations.Resize(doc, 20, 10));
         var s = (ShapeObject)doc.State.Find(shape.Id)!;
         s.Rect.ShouldBe(new RectF(2, 2, 5, 3));
         s.Style.Width.ShouldBe(2);
@@ -148,7 +148,7 @@ public class DocumentToolsTests
         };
         var state = doc.State;
         foreach (var o in objects) state = state.Add(o);
-        doc.History.Apply(state.WithCrop(new PixelRect(1, 1, 20, 15)).WithPresentation(Presentation.None with { BorderWidth = 3, Shadow = true }), "todo");
+        doc.History.Apply(state.WithCrop(new PixelRect(1, 1, 20, 15)).WithPresentation(Presentation.None with { BorderWidth = 3, Shadow = true }));
 
         using var ms = new MemoryStream();
         ProjectFile.Save(ms, doc);
@@ -193,13 +193,43 @@ public class DocumentToolsTests
     public void Project_saves_the_rotated_image()
     {
         var doc = Doc(6, 4);
-        doc.History.Apply(DocumentOperations.Orient(doc, OrientationOp.RotateLeft), "rotar");
+        doc.History.Apply(DocumentOperations.Orient(doc, OrientationOp.RotateLeft));
         using var ms = new MemoryStream();
         ProjectFile.Save(ms, doc);
         ms.Position = 0;
         var loaded = ProjectFile.Load(ms);
         loaded.BaseImage.Width.ShouldBe(4);
         loaded.BaseImage.Data.ShouldBe(doc.BaseImage.Data);
+    }
+
+    /// <summary>La copia de recuperación cambia las anotaciones una y otra vez sin volver a comprimir la imagen.</summary>
+    [Fact]
+    public void Updating_a_project_changes_the_annotations_and_keeps_the_image()
+    {
+        var doc = Doc(6, 4);
+        var folder = Directory.CreateTempSubdirectory("snaptools-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "copia.snapt");
+            ProjectFile.Save(path, doc);
+            for (int count = 1; count <= 3; count++)
+            {
+                doc.History.Apply(doc.State.Add(new CounterObject(doc.NewId(), new Vector2(2, 2), count, 9, ArgbColor.Red, ArgbColor.White)));
+                ProjectFile.UpdateDocument(path, doc.BaseImage, doc.Info, doc.State);
+
+                var loaded = ProjectFile.Load(path);
+                loaded.State.Objects.ShouldBe(doc.State.Objects);
+                loaded.BaseImage.Data.ShouldBe(doc.BaseImage.Data);
+            }
+
+            File.WriteAllBytes(path, [1, 2, 3]);
+            Should.Throw<InvalidDataException>(() => ProjectFile.UpdateDocument(path, doc.BaseImage, doc.Info, doc.State));
+            folder.GetFiles().Length.ShouldBe(1, "no queda ningún temporal");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 
     [Fact]

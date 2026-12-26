@@ -39,6 +39,9 @@ internal sealed class CaptureController(
     private CountdownWindow? _countdown;
     private Request _request = new();
 
+    /// <summary>Se ha fijado o cerrado una imagen: hay memoria que devolver.</summary>
+    public event Action? PinsChanged;
+
     public bool IsBusy => _overlay is not null || _countdown is not null;
 
     public void Start(CaptureCommand command, PerfTimer trigger, nint caller = 0, bool closeCaller = false, int delaySeconds = 0)
@@ -87,14 +90,13 @@ internal sealed class CaptureController(
         }
         catch (Exception ex)
         {
-            Log.Error("No se pudo empezar la captura", ex);
             _overlay?.Dispose(); // puede haberse abierto ya en algún monitor
             _overlay = null;
             _snapshot?.Dispose();
             _snapshot = null;
             editor.CancelPending(); // con el temporizador puede haber uno preparado
             BringBack(_request.Caller);
-            tray.ShowBalloon(Strings.CaptureFailedTitle, ex.Message, warning: true);
+            ReportFailure("No se pudo empezar la captura", ex);
         }
     }
 
@@ -230,14 +232,7 @@ internal sealed class CaptureController(
     {
         var current = settings.Current.LastRegion;
         if (current is [var x, var y, var w, var h] && x == r.X && y == r.Y && w == r.Width && h == r.Height) return;
-        try
-        {
-            settings.Update(s => s.LastRegion = [r.X, r.Y, r.Width, r.Height]);
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"No se pudo recordar la región: {ex.Message}"); // la captura sigue adelante
-        }
+        settings.TryUpdate(s => s.LastRegion = [r.X, r.Y, r.Width, r.Height], "Última región");
     }
 
     /// <summary>Captura al instante la misma región que la última vez, sin overlay.</summary>
@@ -303,7 +298,7 @@ internal sealed class CaptureController(
         }
     }
 
-    public async Task DeliverAsync(PixelBuffer image, CaptureInfo info, AfterCaptureAction action)
+    private async Task DeliverAsync(PixelBuffer image, CaptureInfo info, AfterCaptureAction action)
     {
         switch (action)
         {
@@ -413,7 +408,9 @@ internal sealed class CaptureController(
         _ = new PinWindow(image, screenRect, new PinActions(
             Copy: img => Copy(img, info, notify: false),
             Save: img => _ = SavePinnedAsync(img, info),
-            Edit: img => _ = OpenEditorAsync(img, info)));
+            Edit: img => _ = OpenEditorAsync(img, info),
+            Closed: () => PinsChanged?.Invoke()));
+        PinsChanged?.Invoke();
         Log.Info($"Imagen fijada ({image.Width}×{image.Height}); fijadas: {PinWindow.Count}");
     }
 

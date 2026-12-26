@@ -23,7 +23,6 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
     ];
 
     private Action<ArgbColor>? _eyedropperTarget;
-    private bool _updatingCropFields;
     private NumberInput? _cropWidth, _cropHeight;
 
     public StackPanel View { get; } = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
@@ -110,7 +109,7 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
             .Select(o => o is TextObject t ? t with { Size = AnnotationRenderer.MeasureText(canvas.Device, t.Text, t.Style) } : o)
             .Where(o => o != document.State.Find(o.Id)) // sin cambios no hay nada que deshacer ni que guardar
             .ToList();
-        if (updated.Count > 0) canvas.Commit(document.State.ReplaceAll(updated), "Estilo", "style:" + property);
+        if (updated.Count > 0) canvas.Commit(document.State.ReplaceAll(updated), "style:" + property);
         canvas.Tool.OnStyleChanged(change);
     }
 
@@ -256,7 +255,7 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
         {
             if (document.State.Find(counter.Id) is CounterObject current)
             {
-                canvas.Commit(document.State.Replace(current with { Number = (int)v }), Strings.Number, "counter:number");
+                canvas.Commit(document.State.Replace(current with { Number = (int)v }), "counter:number");
             }
         });
     }
@@ -287,14 +286,8 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
         int current = Array.FindIndex(ratios, r => r == crop.Aspect);
         Add(Combo(Strings.AspectName, aspects, Math.Max(0, current), i => crop.SetAspect(ratios[i])));
 
-        _cropWidth = Number(Strings.ImageWidth, crop.PendingRect.Width, 1, document.BaseImage.Width, v =>
-        {
-            if (!_updatingCropFields) crop.SetSize((int)v, crop.PendingRect.Height);
-        });
-        _cropHeight = Number(Strings.ImageHeight, crop.PendingRect.Height, 1, document.BaseImage.Height, v =>
-        {
-            if (!_updatingCropFields) crop.SetSize(crop.PendingRect.Width, (int)v);
-        });
+        _cropWidth = Number(Strings.ImageWidth, crop.PendingRect.Width, 1, document.BaseImage.Width, v => crop.SetSize((int)v, crop.PendingRect.Height));
+        _cropHeight = Number(Strings.ImageHeight, crop.PendingRect.Height, 1, document.BaseImage.Height, v => crop.SetSize(crop.PendingRect.Width, (int)v));
         Add(_cropWidth.View, Label("×"), _cropHeight.View, Label("px"),
             TextButton(Strings.ApplyCrop, () =>
             {
@@ -308,10 +301,8 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
     {
         if (_cropWidth is null || _cropHeight is null) return;
         var r = canvas.GetTool<Tools.CropTool>(ToolKind.Crop).PendingRect;
-        _updatingCropFields = true;
         _cropWidth.Value = r.Width;
         _cropHeight.Value = r.Height;
-        _updatingCropFields = false;
     }
 
     // ---------------------------------------------------------------- Borde y sombra
@@ -329,7 +320,7 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
             bool any = ps.Border || ps.Corners || ps.Shadow;
             if (any) settings.Presentation = ps with { };
             var next = document.State.WithPresentation(any ? ps.ToPresentation() : Presentation.None);
-            canvas.Commit(next, "Borde y sombra", "presentation");
+            canvas.Commit(next, "presentation");
             canvas.ZoomFit();
         }
 

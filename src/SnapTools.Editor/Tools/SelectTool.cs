@@ -73,10 +73,10 @@ internal sealed class SelectTool(EditorCanvas canvas) : EditorTool(canvas, ToolK
             case Mode.Move:
                 var delta = p - _start;
                 if (mods.Shift) delta = MathF.Abs(delta.X) >= MathF.Abs(delta.Y) ? delta with { Y = 0 } : delta with { X = 0 };
-                Canvas.Commit(State.ReplaceAll(_startObjects.Select(o => o.Offset(delta))), "Mover", "move");
+                Canvas.Commit(State.ReplaceAll(_startObjects.Select(o => o.Offset(delta))), "move");
                 break;
             case Mode.Resize:
-                Canvas.Commit(State.ReplaceAll(Resize(p, mods.Shift)), "Redimensionar", "resize");
+                Canvas.Commit(State.ReplaceAll(Resize(p, mods.Shift)), "resize");
                 break;
             case Mode.Marquee:
                 _marquee = RectF.FromPoints(_start, p);
@@ -122,8 +122,8 @@ internal sealed class SelectTool(EditorCanvas canvas) : EditorTool(canvas, ToolK
         if (delta is { } d)
         {
             var objects = Canvas.SelectedObjects();
-            if (mods.Ctrl) Canvas.Commit(State.ReplaceAll(Grow(objects, d)), "Redimensionar", "grow");
-            else Canvas.Commit(State.ReplaceAll(objects.Select(o => o.Offset(d))), "Mover", "nudge");
+            if (mods.Ctrl) Canvas.Commit(State.ReplaceAll(Grow(objects, d)), "grow");
+            else Canvas.Commit(State.ReplaceAll(objects.Select(o => o.Offset(d))), "nudge");
             return true;
         }
         if (key == VirtualKey.Escape)

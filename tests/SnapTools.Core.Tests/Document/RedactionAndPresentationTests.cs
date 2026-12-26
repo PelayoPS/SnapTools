@@ -134,13 +134,13 @@ public class RedactionAndPresentationTests
         doc.State.HasRedactions.ShouldBeFalse();
 
         var settings = new PresentationSettings { BorderWidth = 3, Corners = false, Shadow = false };
-        doc.History.Apply(doc.State.WithPresentation(settings.ToPresentation()), "borde");
+        doc.History.Apply(doc.State.WithPresentation(settings.ToPresentation()));
         doc.PresentedBounds.ShouldBe(PixelRect.FromEdges(-3, -3, 103, 53));
         doc.State.Presentation.CornerRadius.ShouldBe(0);
         doc.History.Undo();
         doc.State.Presentation.IsNone.ShouldBeTrue();
 
-        doc.History.Apply(doc.State.Add(new RedactionObject(doc.NewId(), new RectF(0, 0, 5, 5), RedactionKind.Blur, 8, ArgbColor.Black)), "censura");
+        doc.History.Apply(doc.State.Add(new RedactionObject(doc.NewId(), new RectF(0, 0, 5, 5), RedactionKind.Blur, 8, ArgbColor.Black)));
         doc.State.HasRedactions.ShouldBeTrue();
     }
 

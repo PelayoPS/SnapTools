@@ -27,6 +27,9 @@ namespace SnapTools.App;
 /// </summary>
 public sealed partial class HistoryWindow : Window
 {
+    /// <summary>A cuánto de la parte visible se carga una miniatura: unas tres filas, para no ver huecos al desplazarse.</summary>
+    private const double ThumbLoadDistance = 720;
+
     private readonly HistoryStore _store;
     private readonly ClipboardService _clipboard = new();
     // Con el teclado, la cuadrícula es una sola parada de Tab y se recorre con las flechas.
@@ -135,14 +138,13 @@ public sealed partial class HistoryWindow : Window
     private Button Card(HistoryEntry entry)
     {
         var image = new Image { Stretch = Stretch.Uniform, Height = 160 };
-        try
+        // Solo tienen imagen las que se ven o están cerca: con un historial largo, todas gastarían mucha memoria.
+        image.EffectiveViewportChanged += (_, e) =>
         {
-            image.Source = new BitmapImage(new Uri(_store.ThumbPath(entry.Id))) { DecodePixelWidth = HistoryStore.ThumbWidth };
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Historial: miniatura ilegible: {ex.Message}");
-        }
+            bool near = e.BringIntoViewDistanceY < ThumbLoadDistance;
+            if (near == image.Source is not null) return;
+            image.Source = near ? Thumbnail(entry.Id) : null;
+        };
 
         var caption = new TextBlock { Text = entry.Caption, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
         var details = new TextBlock
@@ -185,6 +187,19 @@ public sealed partial class HistoryWindow : Window
         menu.Items.Add(MenuItem(Strings.HistoryDelete, "\uE74D", () => Delete(entry)));
         card.ContextFlyout = menu;
         return card;
+    }
+
+    private BitmapImage? Thumbnail(string id)
+    {
+        try
+        {
+            return new BitmapImage(new Uri(_store.ThumbPath(id))) { DecodePixelWidth = HistoryStore.ThumbWidth };
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Historial: miniatura ilegible: {ex.Message}");
+            return null;
+        }
     }
 
     private void Open(HistoryEntry entry) => UiProcess.Start(UiProcess.Open, _store.ImagePath(entry.Id));

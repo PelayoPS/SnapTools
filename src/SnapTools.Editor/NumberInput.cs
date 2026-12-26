@@ -68,6 +68,7 @@ public sealed class NumberInput
 
     public StackPanel View { get; }
 
+    /// <summary>Asignarlo no lanza <see cref="ValueChanged"/>: solo avisan los cambios del usuario.</summary>
     public double Value
     {
         get => _value;

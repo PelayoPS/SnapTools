@@ -83,6 +83,22 @@ public sealed class LogTests : IDisposable
         }
     }
 
+    /// <summary>El residente y el editor escriben en el mismo archivo, a veces en el mismo instante.</summary>
+    [Fact]
+    public async Task A_line_is_not_lost_while_another_process_writes()
+    {
+        Log.Initialize(_dir);
+        Log.Info("primera");
+        Task write;
+        using (new FileStream(Log.FilePath!, FileMode.Open, FileAccess.Write, FileShare.Read))
+        {
+            write = Task.Run(() => Log.Error("segunda"), TestContext.Current.CancellationToken);
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        }
+        await write;
+        File.ReadAllText(Log.FilePath!).ShouldContain("segunda");
+    }
+
     [Fact]
     public void PerfTimer_measures_elapsed_time()
     {

@@ -23,6 +23,26 @@ public static class TempFiles
     public static bool Contains(string fullPath) =>
         fullPath.StartsWith(Path.GetFullPath(AppPaths.TempDirectory) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Borra un archivo; si no se puede (p. ej. lo está usando otro programa), queda en el registro y se sigue.</summary>
+    /// <returns>True si el archivo ya no está.</returns>
+    public static bool TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"No se pudo borrar {Path.GetFileName(path)}: {ex.Message}");
+            return false;
+        }
+    }
+
     public static void Cleanup() => Cleanup(AppPaths.TempDirectory, DateTime.UtcNow);
 
     /// <summary>Borra lo que lleve más de ese tiempo en otra carpeta de la app.</summary>

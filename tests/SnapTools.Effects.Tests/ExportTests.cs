@@ -19,7 +19,7 @@ public class ExportTests
     public void Border_grows_the_image_and_surrounds_the_content()
     {
         var doc = Gray();
-        doc.History.Apply(doc.State.WithPresentation(Presentation.None with { BorderWidth = 5, BorderColor = ArgbColor.FromRgb(255, 0, 0) }), "borde");
+        doc.History.Apply(doc.State.WithPresentation(Presentation.None with { BorderWidth = 5, BorderColor = ArgbColor.FromRgb(255, 0, 0) }));
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var output = DocumentRenderer.Render(doc, device);
         output.Width.ShouldBe(70);
@@ -33,7 +33,7 @@ public class ExportTests
     {
         var doc = Gray();
         var presentation = Presentation.None with { CornerRadius = 12, Shadow = true, ShadowBlur = 8, ShadowOffset = new Vector2(0, 4) };
-        doc.History.Apply(doc.State.WithPresentation(presentation), "sombra");
+        doc.History.Apply(doc.State.WithPresentation(presentation));
         var pad = doc.State.Presentation.Padding;
         pad.Left.ShouldBe(12);   // 1,5 × difuminado
         pad.Bottom.ShouldBe(16); // + desplazamiento
@@ -57,7 +57,7 @@ public class ExportTests
     {
         var doc = Gray(120, 80);
         doc.History.Apply(doc.State.Add(new LineObject(doc.NewId(), new Vector2(5, 5), new Vector2(110, 70),
-            new StrokeStyle(ArgbColor.Red, 6), ArrowHead.None, ArrowHead.Filled)), "flecha");
+            new StrokeStyle(ArgbColor.Red, 6), ArrowHead.None, ArrowHead.Filled)));
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var rendered = DocumentRenderer.Render(doc, device);
 
@@ -83,7 +83,7 @@ public class ExportTests
         var doc = new EditorDocument(image, new CaptureInfo(DateTime.Now, CaptureKind.Screen, null, null, 96));
         doc.History.Apply(doc.State
             .Add(new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(100, 100, 800, 400), new StrokeStyle(ArgbColor.Red, 6), FillMode.Outline, ArgbColor.Red))
-            .Add(new RedactionObject(doc.NewId(), new RectF(1200, 300, 900, 200), RedactionKind.Pixelate, 12, ArgbColor.Black)), "objetos");
+            .Add(new RedactionObject(doc.NewId(), new RectF(1200, 300, 900, 200), RedactionKind.Pixelate, 12, ArgbColor.Black)));
 
         using var device = new CanvasDevice(); // hardware si existe, como en la app
         using var warm = new MemoryStream();
