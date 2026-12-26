@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [versionado semántico](https://semver.org/lang/es/).
 
+## [1.0.0-alpha.6] - 2026-12-26
+
+### Corregido
+
+- Al cerrar un trabajo recuperado sin haberlo guardado, el editor pregunta antes. Hasta ahora se cerraba sin avisar.
+- El buscador del historial encuentra también las capturas de pantalla completa, de todos los monitores y las demás que no
+  tienen título de ventana, por el nombre que se ve en su tarjeta.
+- Un doble clic en una captura del historial abre un solo editor.
+- Guardar varias capturas casi a la vez ya no falla en ocasiones con un error de acceso denegado.
+
 ## [1.0.0-alpha.5] - 2026-12-26
 
 ### Cambiado
