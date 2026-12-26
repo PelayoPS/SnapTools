@@ -88,6 +88,7 @@ internal sealed class CaptureController(
         catch (Exception ex)
         {
             Log.Error("No se pudo empezar la captura", ex);
+            _overlay?.Dispose(); // puede haberse abierto ya en algún monitor
             _overlay = null;
             _snapshot?.Dispose();
             _snapshot = null;

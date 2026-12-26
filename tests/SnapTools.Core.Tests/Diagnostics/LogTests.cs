@@ -66,6 +66,24 @@ public sealed class LogTests : IDisposable
     }
 
     [Fact]
+    public void A_log_without_write_permission_does_not_break_the_app()
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "snaptools.log");
+        File.WriteAllText(path, "");
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+        try
+        {
+            Log.Initialize(_dir);
+            Should.NotThrow(() => Log.Info("no se puede escribir"));
+        }
+        finally
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
     public void PerfTimer_measures_elapsed_time()
     {
         var timer = PerfTimer.Start();

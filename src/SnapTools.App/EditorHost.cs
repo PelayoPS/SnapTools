@@ -213,7 +213,7 @@ internal sealed class EditorHost : IEditorHost, IDisposable
         }
         if (!File.Exists(RecoveryPath)) return; // no se llegó a cambiar nada
         try { File.Delete(RecoveryPath); }
-        catch (IOException ex) { Log.Warn($"No se pudo borrar la copia de recuperación: {ex.Message}"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn($"No se pudo borrar la copia de recuperación: {ex.Message}"); }
     }
 
     public void Dispose()

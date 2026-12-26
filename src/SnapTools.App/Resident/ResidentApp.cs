@@ -495,7 +495,7 @@ internal sealed class ResidentApp : IDisposable
         foreach (var file in TakeUnclosedEdits())
         {
             try { File.Delete(file); }
-            catch (IOException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn($"Recuperación: no se pudo borrar: {ex.Message}"); }
         }
     }
 

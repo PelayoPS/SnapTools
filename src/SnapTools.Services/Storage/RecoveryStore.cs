@@ -34,7 +34,7 @@ public static class RecoveryStore
         {
             // Un .tmp es una escritura interrumpida: no se puede recuperar.
             try { if (File.GetLastWriteTimeUtc(tmp) < DateTime.UtcNow.AddMinutes(-5)) File.Delete(tmp); }
-            catch (IOException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
         return result.OrderByDescending(r => r.Time).Select(r => r.Path).ToList();
     }

@@ -21,19 +21,19 @@ public static class Log
 
     public static void Initialize(string directory)
     {
-        Directory.CreateDirectory(directory);
         s_path = Path.Combine(directory, "snaptools.log");
         try
         {
+            Directory.CreateDirectory(directory);
             var fi = new FileInfo(s_path);
             if (fi.Exists && fi.Length > MaxFileBytes)
             {
                 File.Move(s_path, Path.Combine(directory, "snaptools.old.log"), overwrite: true);
             }
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Otro proceso puede estar escribiendo: seguimos con el archivo actual.
+            // Otro proceso puede estar escribiendo o falta el permiso: seguimos con lo que haya.
         }
     }
 
@@ -55,7 +55,7 @@ public static class Log
             {
                 File.AppendAllText(s_path, line + Environment.NewLine, Encoding.UTF8);
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // El registro nunca debe tumbar la aplicación.
             }
