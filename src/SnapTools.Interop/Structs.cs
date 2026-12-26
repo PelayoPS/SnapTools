@@ -13,13 +13,6 @@ public struct POINT
 }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct SIZE
-{
-    public int cx;
-    public int cy;
-}
-
-[StructLayout(LayoutKind.Sequential)]
 public struct RECT
 {
     public int Left;

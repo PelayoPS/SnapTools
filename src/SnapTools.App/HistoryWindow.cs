@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -52,14 +51,8 @@ public sealed partial class HistoryWindow : Window
         Title = Strings.HistoryTitle;
         SystemBackdrop = new MicaBackdrop();
 
-        var root = new Grid { Padding = new Thickness(20, 16, 20, 0), RowSpacing = 12 };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-
-        var top = new Grid { ColumnSpacing = 12 };
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var root = new Grid { Padding = new Thickness(20, 16, 20, 0), RowSpacing = 12 }.Rows(GridLength.Auto, Star);
+        var top = new Grid { ColumnSpacing = 12 }.Columns(Star, GridLength.Auto, GridLength.Auto);
         _search = new TextBox { PlaceholderText = Strings.HistorySearch, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 260 }.Named(Strings.HistorySearch);
         _search.TextChanged += (_, _) =>
         {
@@ -232,13 +225,12 @@ public sealed partial class HistoryWindow : Window
     private void ConfirmClear(FrameworkElement anchor)
     {
         var flyout = new Flyout();
-        var yes = new Button { Content = Strings.HistoryClear };
-        yes.Click += (_, _) =>
+        var yes = TextButton(Strings.HistoryClear, () =>
         {
             flyout.Hide();
             _store.Clear();
             Reload();
-        };
+        });
         var panel = new StackPanel { Spacing = 12, MaxWidth = 300 };
         panel.Children.Add(new TextBlock { Text = Strings.HistoryClearConfirm, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(yes);

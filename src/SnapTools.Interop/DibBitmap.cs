@@ -88,8 +88,6 @@ public sealed unsafe class DibBitmap : IDisposable
         return result;
     }
 
-    public PixelBuffer ToPixelBuffer() => ToPixelBuffer(new PixelRect(0, 0, Width, Height));
-
     public void Dispose()
     {
         if (HBitmap != 0)

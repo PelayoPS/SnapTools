@@ -125,7 +125,7 @@ public sealed record ShapeObject(int Id, ShapeKind Kind, RectF Rect, StrokeStyle
     public override Annotation Offset(Vector2 delta) => this with { Rect = Rect.Offset(delta) };
 
     public override Annotation Transform(RectF from, RectF to) =>
-        this with { Rect = RectF.FromPoints(from.MapTo(Rect.TopLeft, to), from.MapTo(Rect.BottomRight, to)) };
+        this with { Rect = MapRect(Rect, p => from.MapTo(p, to)) };
 
     public override Annotation Remap(Func<Vector2, Vector2> map, float scale) =>
         this with { Rect = MapRect(Rect, map), Style = Style.Scaled(scale) };
@@ -154,23 +154,17 @@ public sealed record TextObject(int Id, Vector2 Position, string Text, TextStyle
     public override Annotation Transform(RectF from, RectF to)
     {
         float scale = from.Height <= 0 ? 1 : to.Height / from.Height;
-        float fontSize = Math.Clamp(Style.FontSize * scale, 4, 1000);
-        float k = fontSize / Style.FontSize;
-        return this with
-        {
-            Position = from.MapTo(Position, to),
-            Style = Style with { FontSize = fontSize },
-            Size = Size * k,
-        };
+        var style = Style.Scaled(scale);
+        return this with { Position = from.MapTo(Position, to), Style = style, Size = Size * (style.FontSize / Style.FontSize) };
     }
 
     /// <summary>El texto no se gira ni se refleja: se mueve su centro y se escala la fuente.</summary>
     public override Annotation Remap(Func<Vector2, Vector2> map, float scale)
     {
-        float fontSize = Math.Clamp(Style.FontSize * scale, 4, 1000);
-        var size = Size * (fontSize / Style.FontSize);
+        var style = Style.Scaled(scale);
+        var size = Size * (style.FontSize / Style.FontSize);
         var center = MapRect(Frame, map).Center;
-        return this with { Position = center - size / 2, Style = Style with { FontSize = fontSize }, Size = size };
+        return this with { Position = center - size / 2, Style = style, Size = size };
     }
 
     [JsonIgnore]
@@ -212,7 +206,7 @@ public sealed record RedactionObject(int Id, RectF Rect, RedactionKind Kind, flo
     public override Annotation Offset(Vector2 delta) => this with { Rect = Rect.Offset(delta) };
 
     public override Annotation Transform(RectF from, RectF to) =>
-        this with { Rect = RectF.FromPoints(from.MapTo(Rect.TopLeft, to), from.MapTo(Rect.BottomRight, to)) };
+        this with { Rect = MapRect(Rect, p => from.MapTo(p, to)) };
 
     public override Annotation Remap(Func<Vector2, Vector2> map, float scale) =>
         this with { Rect = MapRect(Rect, map), Strength = Math.Clamp(Strength * scale, MinStrength, MaxStrength) };
@@ -228,8 +222,6 @@ public sealed record CounterObject(int Id, Vector2 Center, int Number, float Rad
 
     [JsonIgnore]
     public override RectF Frame => new(Center.X - Radius, Center.Y - Radius, 2 * Radius, 2 * Radius);
-
-    protected override float Padding => 2;
 
     public override bool HitTest(Vector2 p, float tolerance) => Vector2.Distance(p, Center) <= Radius + tolerance;
 
@@ -272,7 +264,7 @@ public sealed record SpotlightObject(int Id, RectF Rect, ShapeKind Shape, float 
     public override Annotation Offset(Vector2 delta) => this with { Rect = Rect.Offset(delta) };
 
     public override Annotation Transform(RectF from, RectF to) =>
-        this with { Rect = RectF.FromPoints(from.MapTo(Rect.TopLeft, to), from.MapTo(Rect.BottomRight, to)) };
+        this with { Rect = MapRect(Rect, p => from.MapTo(p, to)) };
 
     public override Annotation Remap(Func<Vector2, Vector2> map, float scale) => this with { Rect = MapRect(Rect, map) };
 }

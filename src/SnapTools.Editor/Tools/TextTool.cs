@@ -79,7 +79,7 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
         _box.TextChanged += (_, _) => Remeasure();
         _box.KeyDown += (_, e) =>
         {
-            bool ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+            bool ctrl = UiKit.IsDown(VirtualKey.Control);
             if (e.Key == VirtualKey.Escape || (e.Key == VirtualKey.Enter && ctrl))
             {
                 e.Handled = true;

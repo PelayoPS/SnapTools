@@ -22,14 +22,14 @@ public static class RedactionFlattener
     {
         var state = document.State;
         var area = document.OutputBounds;
-        int flattened = DocumentRenderer.LastRedaction(state.Objects) + 1;
+        int flattened = DocumentRenderer.LastIndexOf<RedactionObject>(state.Objects) + 1;
 
         var above = state.Objects.Skip(flattened).ToList();
         // El foco es una sola capa pintada en la posición del más alto. Si esa capa queda por
         // encima, los focos de abajo siguen haciendo falta: aportan sus huecos y no llevan contenido.
         if (above.Any(o => o is SpotlightObject)) above.InsertRange(0, state.Objects.Take(flattened).Where(o => o is SpotlightObject));
 
-        var visible = new RectF(area.X, area.Y, area.Width, area.Height);
+        var visible = RectF.From(area);
         var toNewOrigin = new Vector2(-area.X, -area.Y);
         var objects = above
             .Where(o => o is SpotlightObject || o.Bounds.IntersectsWith(visible)) // un foco fuera del recorte también oscurece

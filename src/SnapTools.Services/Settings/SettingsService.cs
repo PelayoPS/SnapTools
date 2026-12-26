@@ -54,6 +54,20 @@ public sealed class SettingsService : IDisposable
         Changed?.Invoke(Current);
     }
 
+    /// <summary>Como <see cref="Update"/>, para las ventanas: si no se puede guardar, queda en el registro y se sigue.</summary>
+    /// <param name="source">Quién lo cambia, para el registro.</param>
+    public void TryUpdate(Action<AppSettings> change, string source)
+    {
+        try
+        {
+            Update(change);
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"{source}: no se pudo guardar", ex);
+        }
+    }
+
     private void Save()
     {
         var json = JsonSerializer.Serialize(Current.Normalize(), SettingsJsonContext.Default.AppSettings);

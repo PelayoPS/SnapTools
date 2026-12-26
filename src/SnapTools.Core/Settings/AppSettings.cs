@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using SnapTools.Core.Imaging;
+using SnapTools.Core.Input;
 
 namespace SnapTools.Core.Settings;
 
@@ -34,6 +35,7 @@ public enum ExportFormat { Png, Jpeg, WebP, Bmp }
 public sealed class AppSettings
 {
     public const int CurrentSchemaVersion = 1;
+    private const string DefaultFileNameTemplate = "SnapTools_{fecha}_{hora}";
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
@@ -52,7 +54,7 @@ public sealed class AppSettings
     /// <summary>Carpeta de guardado; null = la predeterminada. En modo portable puede ser relativa al programa.</summary>
     public string? SaveFolder { get; set; }
 
-    public string FileNameTemplate { get; set; } = "SnapTools_{fecha}_{hora}";
+    public string FileNameTemplate { get; set; } = DefaultFileNameTemplate;
 
     /// <summary>Formato del guardado rápido y el predeterminado en "Guardar como…".</summary>
     public ExportFormat SaveFormat { get; set; } = ExportFormat.Png;
@@ -127,6 +129,15 @@ public sealed class AppSettings
 
     public int HistoryMaxMegabytes { get; set; } = 500;
 
+    /// <summary>Los atajos de una acción, sin los que no se entienden.</summary>
+    public IEnumerable<Hotkey> HotkeysFor(HotkeyAction action)
+    {
+        foreach (var text in Hotkeys.GetValueOrDefault(action) ?? [])
+        {
+            if (Hotkey.TryParse(text, out var hotkey)) yield return hotkey;
+        }
+    }
+
     public static Dictionary<HotkeyAction, List<string>> DefaultHotkeys() => new()
     {
         [HotkeyAction.CaptureRegion] = ["PrintScreen", "Ctrl+Shift+S"],
@@ -155,7 +166,7 @@ public sealed class AppSettings
         if (LastRegion is not { Length: 4 } || LastRegion[2] <= 0 || LastRegion[3] <= 0) LastRegion = null;
         JpegQuality = Math.Clamp(JpegQuality, 1, 100);
         WebPQuality = Math.Clamp(WebPQuality, 1, 100);
-        FileNameTemplate = string.IsNullOrWhiteSpace(FileNameTemplate) ? "SnapTools_{fecha}_{hora}" : FileNameTemplate;
+        FileNameTemplate = string.IsNullOrWhiteSpace(FileNameTemplate) ? DefaultFileNameTemplate : FileNameTemplate;
         Language = Language is "es" or "en" ? Language : "system";
         Theme = Theme is "light" or "dark" ? Theme : "system";
         Editor = (Editor ?? new EditorSettings()).Normalize();

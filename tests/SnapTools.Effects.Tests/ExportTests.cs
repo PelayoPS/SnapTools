@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.Graphics.Canvas;
 using Shouldly;
 using SnapTools.Core.Document;
@@ -7,22 +6,14 @@ using SnapTools.Core.Geometry;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Settings;
 using SnapTools.Services.Export;
-using Windows.Graphics.Imaging;
 
 namespace SnapTools.Effects.Tests;
 
 /// <summary>Presentación (borde, esquinas, sombra) y exportación.</summary>
 public class ExportTests
 {
-    private static EditorDocument Gray(int w = 60, int h = 40)
-    {
-        var image = new PixelBuffer(w, h);
-        for (int y = 0; y < h; y++)
-        {
-            for (int x = 0; x < w; x++) image.SetPixel(x, y, 0xFF808080);
-        }
-        return new EditorDocument(image, new CaptureInfo(new DateTime(2026, 12, 14, 10, 30, 5), CaptureKind.Window, "notepad", "Sin título: Bloc", 96));
-    }
+    private static EditorDocument Gray(int w = 60, int h = 40) =>
+        new(TestImages.Solid(w, h, 0xFF808080), new CaptureInfo(new DateTime(2026, 12, 14, 10, 30, 5), CaptureKind.Window, "notepad", "Sin título: Bloc", 96));
 
     [Fact]
     public void Border_grows_the_image_and_surrounds_the_content()
@@ -72,7 +63,7 @@ public class ExportTests
 
         using var file = new MemoryStream();
         await ImageEncoder.EncodeAsync(rendered, file, ExportFormat.Png);
-        var decoded = await DecodeAsync(file.ToArray());
+        var decoded = await TestImages.DecodeAsync(file.ToArray());
         decoded.Data.ShouldBe(rendered.Data);
     }
 
@@ -195,13 +186,4 @@ public class ExportTests
     [InlineData("a.webp", ExportFormat.WebP)]
     [InlineData("a.bmp", ExportFormat.Bmp)]
     public void Format_from_extension(string path, ExportFormat expected) => ImageEncoder.FormatFromPath(path).ShouldBe(expected);
-
-    private static async Task<PixelBuffer> DecodeAsync(byte[] bytes)
-    {
-        using var stream = new MemoryStream(bytes).AsRandomAccessStream();
-        var decoder = await BitmapDecoder.CreateAsync(stream);
-        var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
-            new BitmapTransform(), ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
-        return new PixelBuffer((int)decoder.PixelWidth, (int)decoder.PixelHeight, data.DetachPixelData());
-    }
 }

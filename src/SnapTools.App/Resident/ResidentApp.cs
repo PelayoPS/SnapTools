@@ -43,9 +43,9 @@ internal sealed class ResidentApp : IDisposable
         var instance = SingleInstance.TryAcquire();
         if (instance is null)
         {
-            // Ya hay un residente: le pasamos la orden (o "--show") y terminamos.
+            // Ya hay un residente: le pasamos la orden (o la de mostrarse) y terminamos.
             User32.AllowSetForegroundWindow(ASFW.ANY);
-            return SingleInstance.SendToPrimary(args.Length > 0 ? args : ["--show"]) ? 0 : 1;
+            return SingleInstance.SendToPrimary(args.Length > 0 ? args : [UiProcess.Show]) ? 0 : 1;
         }
 
         Log.Initialize(AppPaths.LogDirectory);
@@ -130,17 +130,17 @@ internal sealed class ResidentApp : IDisposable
     private void HandleCommand(string[] args, bool startup)
     {
         if (args.Length == 0) return;
-        Log.Info($"Orden recibida: {args[0]}{(args[0] is "--capture" or "--hotkeys" && args.Length > 1 ? " " + args[1] : "")}");
+        Log.Info($"Orden recibida: {args[0]}{(args[0] is UiProcess.Capture or UiProcess.Hotkeys && args.Length > 1 ? " " + args[1] : "")}");
         switch (args[0])
         {
-            case "--exit":
+            case UiProcess.Exit:
                 MessageLoop.Quit();
                 break;
-            case "--updated": // lo abre el instalador después de «Actualizar»
+            case UiProcess.Updated: // lo abre el instalador después de «Actualizar»
                 ActionToast.Show(Strings.UpdatedTitle(AppInfo.Version), Strings.UpdatedText, null,
                     [new(Strings.UpdateView, () => UpdateCheck.OpenReleasePage(AppInfo.Version))], lifetimeMs: 10_000);
                 break;
-            case "--show" when !startup:
+            case UiProcess.Show when !startup:
                 OpenMainWindow(); // han vuelto a abrir la app
                 break;
             case UiProcess.MainCapture when args.Length > 3 && nint.TryParse(args[1], CultureInfo.InvariantCulture, out var main)
@@ -157,18 +157,18 @@ internal sealed class ResidentApp : IDisposable
             case UiProcess.Pin when args.Length > 1:
                 PinFromFile(args[1]);
                 break;
-            case "--paste":
+            case UiProcess.Paste:
                 _ = EditFromClipboardAsync();
                 break;
             case UiProcess.History:
                 OpenHistoryWindow();
                 break;
-            case "--hotkeys" when args.Length > 1:
+            case UiProcess.Hotkeys when args.Length > 1:
                 // La ventana de configuración graba atajos: si siguieran activos, dispararían la captura.
-                if (args[1] == "pause") PauseHotkeys();
+                if (args[1] == UiProcess.Pause) PauseHotkeys();
                 else ResumeHotkeys();
                 break;
-            case "--capture":
+            case UiProcess.Capture:
                 var kind = args.Length > 1 ? args[1] : "region";
                 if (ParseCapture(kind) is { } c) StartCapture(c, PerfTimer.Start());
                 else Log.Warn($"Tipo de captura desconocido: {kind}");
@@ -223,7 +223,7 @@ internal sealed class ResidentApp : IDisposable
                     Log.Warn($"Atajo no válido en la configuración: \"{keys[i]}\" ({action})");
                     continue;
                 }
-                if (hotkey.Key == VK.SNAPSHOT && hotkey.Modifiers == 0) usesPlainPrintScreen = true;
+                if (hotkey.IsPlainPrintScreen) usesPlainPrintScreen = true;
                 int id = (int)action * 16 + i + 1;
                 if (_hotkeys.Register(id, (uint)hotkey.Modifiers, (uint)hotkey.Key)) _hotkeyIds[id] = action;
                 else failed.Add(hotkey.ToDisplayString());
@@ -267,19 +267,22 @@ internal sealed class ResidentApp : IDisposable
     private void OnHotkey(int id, long timestamp)
     {
         if (!_hotkeyIds.TryGetValue(id, out var action)) return;
-        var trigger = PerfTimer.FromTimestamp(timestamp);
-        switch (action)
-        {
-            case HotkeyAction.CaptureRegion: StartCapture(CaptureCommand.Region, trigger); break;
-            case HotkeyAction.CaptureWindow: StartCapture(CaptureCommand.Window, trigger); break;
-            case HotkeyAction.CaptureScreen: StartCapture(CaptureCommand.Screen, trigger); break;
-            case HotkeyAction.CaptureAllScreens: StartCapture(CaptureCommand.AllScreens, trigger); break;
-            case HotkeyAction.CaptureWithTimer: StartCapture(CaptureCommand.Timer, trigger); break;
-            case HotkeyAction.RepeatLastRegion: StartCapture(CaptureCommand.RepeatRegion, trigger); break;
-            case HotkeyAction.Ocr: StartCapture(CaptureCommand.Ocr, trigger); break;
-            case HotkeyAction.OpenHistory: OpenHistoryWindow(); break;
-        }
+        if (CommandFor(action) is { } command) StartCapture(command, PerfTimer.FromTimestamp(timestamp));
+        else if (action == HotkeyAction.OpenHistory) OpenHistoryWindow();
     }
+
+    /// <summary>La captura que hace una acción, o null si no es de captura.</summary>
+    private static CaptureCommand? CommandFor(HotkeyAction action) => action switch
+    {
+        HotkeyAction.CaptureRegion => CaptureCommand.Region,
+        HotkeyAction.CaptureWindow => CaptureCommand.Window,
+        HotkeyAction.CaptureScreen => CaptureCommand.Screen,
+        HotkeyAction.CaptureAllScreens => CaptureCommand.AllScreens,
+        HotkeyAction.CaptureWithTimer => CaptureCommand.Timer,
+        HotkeyAction.RepeatLastRegion => CaptureCommand.RepeatRegion,
+        HotkeyAction.Ocr => CaptureCommand.Ocr,
+        _ => null,
+    };
 
     /// <param name="caller">Editor minimizado que pide la captura, o 0.</param>
     private void StartCapture(CaptureCommand command, PerfTimer trigger, nint caller = 0)
@@ -318,27 +321,32 @@ internal sealed class ResidentApp : IDisposable
     private static string HotkeySignature(AppSettings s) =>
         string.Join(';', s.Hotkeys.OrderBy(p => p.Key).Select(p => $"{p.Key}={string.Join(',', p.Value)}"));
 
-    private void SetAfterCapture(AfterCaptureAction action) => _settings.Update(s => s.AfterCapture = action);
-
     // ---------------------------------------------------------------- Menú de la bandeja
 
     private IReadOnlyList<TrayMenuItem> BuildMenu()
     {
         var s = _settings.Current;
         bool busy = _capture.IsBusy;
+
+        TrayMenuItem Capture(string text, HotkeyAction action, bool enabled = true) =>
+            new(WithKey(text, action), () => StartCapture(CommandFor(action)!.Value, PerfTimer.Start()), !busy && enabled);
+
+        TrayMenuItem After(string text, AfterCaptureAction action) =>
+            new(text, () => _settings.Update(x => x.AfterCapture = action), Checked: s.AfterCapture == action);
+
         return
         [
             new(Strings.OpenApp, OpenMainWindow),
             .. _updates.Available is { } update ? [UpdateMenu(update)] : Array.Empty<TrayMenuItem>(),
             TrayMenuItem.Separator,
-            new(WithKey(Strings.CaptureRegion, HotkeyAction.CaptureRegion), () => StartCapture(CaptureCommand.Region, PerfTimer.Start()), !busy),
-            new(WithKey(Strings.CaptureWindow, HotkeyAction.CaptureWindow), () => StartCapture(CaptureCommand.Window, PerfTimer.Start()), !busy),
-            new(WithKey(Strings.CaptureScreen, HotkeyAction.CaptureScreen), () => StartCapture(CaptureCommand.Screen, PerfTimer.Start()), !busy),
-            new(WithKey(Strings.CaptureAllScreens, HotkeyAction.CaptureAllScreens), () => StartCapture(CaptureCommand.AllScreens, PerfTimer.Start()), !busy),
-            new(WithKey(Strings.CaptureWithTimer(s.TimerSeconds), HotkeyAction.CaptureWithTimer), () => StartCapture(CaptureCommand.Timer, PerfTimer.Start()), !busy),
-            new(WithKey(Strings.RepeatLastRegion, HotkeyAction.RepeatLastRegion), () => StartCapture(CaptureCommand.RepeatRegion, PerfTimer.Start()), !busy && s.LastRegion is not null),
+            Capture(Strings.CaptureRegion, HotkeyAction.CaptureRegion),
+            Capture(Strings.CaptureWindow, HotkeyAction.CaptureWindow),
+            Capture(Strings.CaptureScreen, HotkeyAction.CaptureScreen),
+            Capture(Strings.CaptureAllScreens, HotkeyAction.CaptureAllScreens),
+            Capture(Strings.CaptureWithTimer(s.TimerSeconds), HotkeyAction.CaptureWithTimer),
+            Capture(Strings.RepeatLastRegion, HotkeyAction.RepeatLastRegion, s.LastRegion is not null),
             new(Strings.CaptureWindowList, Children: WindowListMenu(busy)),
-            new(WithKey(Strings.ExtractTextFromScreen, HotkeyAction.Ocr), () => StartCapture(CaptureCommand.Ocr, PerfTimer.Start()), !busy),
+            Capture(Strings.ExtractTextFromScreen, HotkeyAction.Ocr),
             TrayMenuItem.Separator,
             new(Strings.OpenImage, OpenImageDialog),
             new(Strings.PasteFromClipboard, () => _ = EditFromClipboardAsync()),
@@ -348,14 +356,14 @@ internal sealed class ResidentApp : IDisposable
             TrayMenuItem.Separator,
             new(Strings.AfterCapture, Children:
             [
-                new(Strings.AfterOpenEditor, () => SetAfterCapture(AfterCaptureAction.OpenEditor), Checked: s.AfterCapture == AfterCaptureAction.OpenEditor),
-                new(Strings.AfterCopy, () => SetAfterCapture(AfterCaptureAction.CopyToClipboard), Checked: s.AfterCapture == AfterCaptureAction.CopyToClipboard),
-                new(Strings.AfterSave, () => SetAfterCapture(AfterCaptureAction.SaveToFile), Checked: s.AfterCapture == AfterCaptureAction.SaveToFile),
-                new(Strings.AfterCopyAndSave, () => SetAfterCapture(AfterCaptureAction.CopyAndSave), Checked: s.AfterCapture == AfterCaptureAction.CopyAndSave),
+                After(Strings.AfterOpenEditor, AfterCaptureAction.OpenEditor),
+                After(Strings.AfterCopy, AfterCaptureAction.CopyToClipboard),
+                After(Strings.AfterSave, AfterCaptureAction.SaveToFile),
+                After(Strings.AfterCopyAndSave, AfterCaptureAction.CopyAndSave),
             ]),
-            new(Strings.OpenCaptureFolder, OpenCaptureFolder),
+            new(Strings.OpenCaptureFolder, () => ShellDialogs.OpenFolder(QuickSave.Folder(_settings.Current))),
             new(Strings.Settings, OpenSettingsWindow),
-            new(Strings.OpenSettingsFile, () => Shell32.ShellExecuteW(0, "open", "notepad.exe", $"\"{AppPaths.SettingsFile}\"", null, SW.SHOWNORMAL)),
+            new(Strings.OpenSettingsFile, () => ShellDialogs.Open("notepad.exe", $"\"{AppPaths.SettingsFile}\"")),
             new(Strings.UsePrintScreen, PrintScreenKey.OpenWindowsSetting),
             TrayMenuItem.Separator,
             new(Strings.Exit, MessageLoop.Quit),
@@ -387,11 +395,10 @@ internal sealed class ResidentApp : IDisposable
     private List<TrayMenuItem> WindowListMenu(bool busy)
     {
         var items = new List<TrayMenuItem>();
-        foreach (var w in WindowEnumerator.CapturableWindows().Take(30))
+        foreach (var window in WindowEnumerator.CapturableWindows().Take(30))
         {
-            var title = w.Title.Length > 60 ? w.Title[..57] + "…" : w.Title;
-            if (w.IsMinimized) title += $" ({Strings.Minimized})";
-            var window = w;
+            var title = window.Title.Length > 60 ? window.Title[..57] + "…" : window.Title;
+            if (window.IsMinimized) title += $" ({Strings.Minimized})";
             items.Add(new TrayMenuItem(title.Replace("&", "&&"), () => _ = _capture.CaptureWindowAsync(window), !busy));
         }
         if (items.Count == 0) items.Add(new TrayMenuItem("—", null, Enabled: false));
@@ -497,13 +504,6 @@ internal sealed class ResidentApp : IDisposable
         var files = _unclosedEdits;
         _unclosedEdits = [];
         return files;
-    }
-
-    private void OpenCaptureFolder()
-    {
-        var folder = QuickSave.Folder(_settings.Current);
-        Directory.CreateDirectory(folder);
-        Shell32.ShellExecuteW(0, "open", folder, null, null, SW.SHOWNORMAL);
     }
 
     public void Dispose()

@@ -24,7 +24,7 @@ internal static class CloseCommand
         if (!CloseWindows()) return 1; // el residente se queda: todo sigue como estaba
         // También el de otra copia, como la portable: solo puede haber uno y recibiría las órdenes de la instalada.
         // Sin esperar aquí: si está colgado, la orden no termina de enviarse nunca.
-        _ = Task.Run(() => SingleInstance.SendToPrimary(["--exit"]));
+        _ = Task.Run(() => SingleInstance.SendToPrimary([UiProcess.Exit]));
 
         var clock = Stopwatch.StartNew();
         while (SingleInstance.IsRunning || Others().Count > 0)
@@ -42,7 +42,7 @@ internal static class CloseCommand
         var clock = Stopwatch.StartNew();
         while (true)
         {
-            var windows = Others().Where(w => w != 0 && WindowEnumerator.GetClassName(w) == "WinUIDesktopWin32WindowClass").ToList();
+            var windows = Others().Where(w => w != 0 && WindowEnumerator.GetClassName(w) == UiProcess.WindowClass).ToList();
             if (windows.Count == 0) return true;
             foreach (var window in windows)
             {

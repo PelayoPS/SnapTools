@@ -38,7 +38,7 @@ public class RedactionFlattenerTests
         var state = doc.State
             .Add(new SpotlightObject(doc.NewId(), new RectF(30, 20, 60, 60), ShapeKind.Rectangle, 0.5f))
             .Add(new TextObject(doc.NewId(), new Vector2(45, 35), SecretText, new TextStyle("Segoe UI", 14, red), new Vector2(70, 20)))
-            .Add(new RedactionObject(doc.NewId(), new RectF(Secret.X, Secret.Y, Secret.Width, Secret.Height), kind, 12, ArgbColor.Black))
+            .Add(new RedactionObject(doc.NewId(), RectF.From(Secret), kind, 12, ArgbColor.Black))
             .Add(new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(100, 50, 40, 30), new StrokeStyle(red, 3), FillMode.Outline, red))
             .Add(new LineObject(doc.NewId(), new Vector2(180, 105), new Vector2(195, 115), new StrokeStyle(red, 2))); // fuera del recorte
         if (spotlightAbove) state = state.Add(new SpotlightObject(doc.NewId(), new RectF(110, 40, 50, 50), ShapeKind.Ellipse, 0.5f));

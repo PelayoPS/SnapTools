@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using SnapTools.Core.Diagnostics;
+using SnapTools.Core.Settings;
 using SnapTools.Core.Updates;
 using SnapTools.Interop;
 using SnapTools.Services.Storage;
@@ -34,10 +35,20 @@ internal static class UpdateCheck
     /// <summary>Si <paramref name="version"/> es más nueva que esta. Lo guardado puede ser de antes de actualizar.</summary>
     public static bool IsNewer(string? version) => Current is not null && ReleaseVersion.Parse(version) is { } other && other.CompareTo(Current) > 0;
 
+    /// <summary>Versión nueva que ya se conoce, o null.</summary>
+    public static string? Available(AppSettings settings) => IsNewer(settings.AvailableUpdate) ? settings.AvailableUpdate : null;
+
+    /// <summary>Anota lo que ha devuelto <see cref="FindAsync"/>.</summary>
+    public static void Record(AppSettings settings, string version)
+    {
+        settings.LastUpdateCheck = DateTime.UtcNow;
+        settings.AvailableUpdate = version.Length > 0 ? version : null;
+    }
+
     public static void OpenReleasePage(string version)
     {
         if (s_repository is null || ReleaseVersion.Parse(version) is not { } parsed) return;
-        Shell32.ShellExecuteW(0, "open", $"https://github.com/{s_repository}/releases/tag/v{parsed}", null, null, SW.SHOWNORMAL);
+        ShellDialogs.Open($"https://github.com/{s_repository}/releases/tag/v{parsed}");
     }
 
     /// <summary>Dirección de un archivo publicado con esa versión.</summary>

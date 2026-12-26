@@ -272,9 +272,6 @@ public static unsafe partial class User32
     public static partial uint RegisterClipboardFormatW(string name);
 
     [LibraryImport(Dll)]
-    public static partial nint CreateIconIndirect(ICONINFO* info);
-
-    [LibraryImport(Dll)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool AllowSetForegroundWindow(uint processId);
 
@@ -299,9 +296,6 @@ public static unsafe partial class Gdi32
 
     [LibraryImport(Dll)]
     public static partial nint CreateCompatibleBitmap(nint hdc, int width, int height);
-
-    [LibraryImport(Dll)]
-    public static partial nint CreateBitmap(int width, int height, uint planes, uint bitCount, void* bits);
 
     [LibraryImport(Dll, SetLastError = true)]
     public static partial nint CreateDIBSection(nint hdc, BITMAPINFO* bmi, uint usage, void** bits, nint section, uint offset);
@@ -350,10 +344,6 @@ public static unsafe partial class Gdi32
 
     [LibraryImport(Dll)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool Rectangle(nint hdc, int left, int top, int right, int bottom);
-
-    [LibraryImport(Dll)]
-    [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool MoveToEx(nint hdc, int x, int y, POINT* prev);
 
     [LibraryImport(Dll)]
@@ -367,10 +357,6 @@ public static unsafe partial class Gdi32
     [LibraryImport(Dll)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool RoundRect(nint hdc, int left, int top, int right, int bottom, int width, int height);
-
-    [LibraryImport(Dll)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool Ellipse(nint hdc, int left, int top, int right, int bottom);
 
     [LibraryImport(Dll)]
     public static partial nint CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);

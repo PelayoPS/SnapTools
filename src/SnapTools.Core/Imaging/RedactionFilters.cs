@@ -145,8 +145,8 @@ public static class RedactionFilters
         var temp = new float[small.Length];
         for (int pass = 0; pass < 3; pass++)
         {
-            BoxHorizontal(small, temp, sw, sh, boxRadius);
-            BoxVertical(temp, small, sw, sh, boxRadius);
+            ImageOps.BoxBlur(small, temp, sw, sh, boxRadius, horizontal: true, channels: 4);
+            ImageOps.BoxBlur(temp, small, sw, sh, boxRadius, horizontal: false, channels: 4);
         }
 
         // 3. Ampliación bilineal (centros de bloque alineados).
@@ -190,44 +190,6 @@ public static class RedactionFilters
         h = (h ^ (h >> 13)) * 0x27D4EB2Fu;
         h ^= h >> 16;
         return (int)(h % (2 * PixelateJitter + 1)) - PixelateJitter;
-    }
-
-    private static void BoxHorizontal(float[] src, float[] dst, int w, int h, int r)
-    {
-        float scale = 1f / (2 * r + 1);
-        for (int y = 0; y < h; y++)
-        {
-            int row = y * w * 4;
-            for (int c = 0; c < 4; c++)
-            {
-                float sum = 0;
-                for (int k = -r; k <= r; k++) sum += src[row + Math.Clamp(k, 0, w - 1) * 4 + c];
-                for (int x = 0; x < w; x++)
-                {
-                    dst[row + x * 4 + c] = sum * scale;
-                    sum += src[row + Math.Min(w - 1, x + r + 1) * 4 + c] - src[row + Math.Max(0, x - r) * 4 + c];
-                }
-            }
-        }
-    }
-
-    private static void BoxVertical(float[] src, float[] dst, int w, int h, int r)
-    {
-        float scale = 1f / (2 * r + 1);
-        for (int x = 0; x < w; x++)
-        {
-            for (int c = 0; c < 4; c++)
-            {
-                int col = x * 4 + c;
-                float sum = 0;
-                for (int k = -r; k <= r; k++) sum += src[Math.Clamp(k, 0, h - 1) * w * 4 + col];
-                for (int y = 0; y < h; y++)
-                {
-                    dst[y * w * 4 + col] = sum * scale;
-                    sum += src[Math.Min(h - 1, y + r + 1) * w * 4 + col] - src[Math.Max(0, y - r) * w * 4 + col];
-                }
-            }
-        }
     }
 
     private static uint Premultiplied(ArgbColor c)

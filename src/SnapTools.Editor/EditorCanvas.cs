@@ -50,7 +50,6 @@ internal sealed partial class EditorCanvas : Grid
     private ToolKind _previousTool = ToolKind.Select;
     private bool _spaceDown, _panning, _toolDown, _firstLayout = true, _firstDraw;
     private Vector2 _panLast;
-    private uint _capturedPointer;
 
     public EditorCanvas(EditorDocument document, Func<ToolKind, ToolStyleSettings> styleFor)
     {
@@ -210,33 +209,30 @@ internal sealed partial class EditorCanvas : Grid
 
     public List<Annotation> SelectedObjects() => Document.State.Objects.Where(o => _selection.Contains(o.Id)).ToList();
 
-    public void Select(int id, bool add = false)
-    {
-        if (!add) _selection.Clear();
-        _selection.Add(id);
-        Invalidate();
-        SelectionChanged?.Invoke();
-    }
+    public void Select(int id) => SelectMany([id], add: false);
 
     public void SelectMany(IEnumerable<int> ids, bool add)
     {
         if (!add) _selection.Clear();
         foreach (var id in ids) _selection.Add(id);
-        Invalidate();
-        SelectionChanged?.Invoke();
+        OnSelectionChanged();
     }
 
     public void ToggleSelection(int id)
     {
         if (!_selection.Remove(id)) _selection.Add(id);
-        Invalidate();
-        SelectionChanged?.Invoke();
+        OnSelectionChanged();
     }
 
     public void ClearSelection()
     {
         if (_selection.Count == 0) return;
         _selection.Clear();
+        OnSelectionChanged();
+    }
+
+    private void OnSelectionChanged()
+    {
         Invalidate();
         SelectionChanged?.Invoke();
     }
@@ -254,17 +250,8 @@ internal sealed partial class EditorCanvas : Grid
 
     public RectF SelectionFrame() => FrameOf(SelectedObjects());
 
-    private static RectF FrameOf(List<Annotation> objects)
-    {
-        var frame = RectF.Empty;
-        bool first = true;
-        foreach (var o in objects)
-        {
-            frame = first ? o.Frame : frame.Union(o.Frame);
-            first = false;
-        }
-        return frame;
-    }
+    internal static RectF FrameOf(List<Annotation> objects) =>
+        objects.Count == 0 ? RectF.Empty : objects.Select(o => o.Frame).Aggregate((a, b) => a.Union(b));
 
     /// <summary>Tiradores de la selección en coordenadas de imagen: extremos para una línea, 8 para el resto.</summary>
     public List<(Handle Kind, Vector2 Point)> SelectionHandles() => HandlesOf(SelectedObjects());
@@ -323,14 +310,7 @@ internal sealed partial class EditorCanvas : Grid
     /// Zona visible del documento: la imagen entera al recortar; si no, la zona exportada con su
     /// borde y sombra (lo que se ve es exactamente lo que se exporta).
     /// </summary>
-    public RectF ContentRect
-    {
-        get
-        {
-            var r = _tool.ShowsFullImage ? Document.ImageBounds : Document.PresentedBounds;
-            return new RectF(r.X, r.Y, r.Width, r.Height);
-        }
-    }
+    public RectF ContentRect => RectF.From(_tool.ShowsFullImage ? Document.ImageBounds : Document.PresentedBounds);
 
     public void ZoomStep(int direction, Vector2? anchor = null)
     {
@@ -423,7 +403,6 @@ internal sealed partial class EditorCanvas : Grid
             _panning = true;
             _panLast = pos;
             CapturePointer(e.Pointer);
-            _capturedPointer = e.Pointer.PointerId;
             SetCursor(InputSystemCursorShape.SizeAll);
             e.Handled = true;
             return;
@@ -433,7 +412,6 @@ internal sealed partial class EditorCanvas : Grid
         _toolDown = true;
         _strokeStart = System.Diagnostics.Stopwatch.GetTimestamp();
         CapturePointer(e.Pointer);
-        _capturedPointer = e.Pointer.PointerId;
         _tool.OnPressed(View.ToDocument(pos), Modifiers.From(e.KeyModifiers));
         e.Handled = true;
     }

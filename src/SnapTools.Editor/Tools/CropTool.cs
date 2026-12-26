@@ -35,13 +35,18 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
 
     public override bool ShowsFullImage => true;
 
-    private RectF ImageRect => new(0, 0, Document.BaseImage.Width, Document.BaseImage.Height);
+    private RectF ImageRect => RectF.From(Document.ImageBounds);
 
     public override void Activate()
     {
         base.Activate();
-        var crop = Document.State.Crop ?? Document.ImageBounds;
-        _rect = new RectF(crop.X, crop.Y, crop.Width, crop.Height);
+        _rect = RectF.From(Document.OutputBounds);
+        RectChanged?.Invoke();
+    }
+
+    private void OnRectChanged()
+    {
+        Canvas.Invalidate();
         RectChanged?.Invoke();
     }
 
@@ -88,8 +93,7 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
                 break;
         }
         if (_rect.Width < 1 || _rect.Height < 1) _rect = _rect with { Width = MathF.Max(1, _rect.Width), Height = MathF.Max(1, _rect.Height) };
-        Canvas.Invalidate();
-        RectChanged?.Invoke();
+        OnRectChanged();
     }
 
     public override bool OnKeyDown(VirtualKey key, Modifiers mods)
@@ -119,8 +123,7 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
     {
         if (Document.State.Crop is not null) Canvas.Commit(State.WithCrop(null), "Quitar recorte");
         _rect = ImageRect;
-        Canvas.Invalidate();
-        RectChanged?.Invoke();
+        OnRectChanged();
     }
 
     public void SetAspect(float? aspect)
@@ -138,8 +141,7 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
             var c = _rect.Center;
             _rect = new RectF(c.X - w / 2, c.Y - h / 2, w, h);
         }
-        Canvas.Invalidate();
-        RectChanged?.Invoke();
+        OnRectChanged();
     }
 
     /// <summary>Tamaño exacto en píxeles, anclado a la esquina superior izquierda.</summary>
@@ -151,8 +153,7 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
         float x = Math.Clamp(_rect.X, 0, image.Width - width);
         float y = Math.Clamp(_rect.Y, 0, image.Height - height);
         _rect = new RectF(x, y, width, height);
-        Canvas.Invalidate();
-        RectChanged?.Invoke();
+        OnRectChanged();
     }
 
     /// <summary>Lados que mueve un tirador: -1 izquierda o arriba, 1 derecha o abajo, 0 ninguno.</summary>

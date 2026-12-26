@@ -57,9 +57,6 @@ public static unsafe partial class ShellDialogs
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetOpenFileNameW(OPENFILENAMEW* ofn);
 
-    [LibraryImport("comdlg32.dll")]
-    private static partial uint CommDlgExtendedError();
-
     [LibraryImport("shell32.dll")]
     private static partial int SHOpenWithDialog(nint hwnd, OPENASINFO* info);
 
@@ -78,6 +75,9 @@ public static unsafe partial class ShellDialogs
     /// <summary>Un filtro del diálogo: nombre visible y patrón (p. ej. "PNG", "*.png").</summary>
     public readonly record struct FileFilter(string Name, string Pattern, string Extension);
 
+    private static string FilterText(IReadOnlyList<FileFilter> filters) =>
+        string.Concat(filters.Select(f => $"{f.Name} ({f.Pattern})\0{f.Pattern}\0")) + "\0";
+
     /// <summary>
     /// Diálogo nativo "Guardar como". Devuelve la ruta (con la extensión del filtro elegido si el
     /// usuario no escribió una válida) y el índice del filtro (base 0), o null si se cancela.
@@ -85,7 +85,7 @@ public static unsafe partial class ShellDialogs
     public static (string Path, int FilterIndex)? SaveFile(nint owner, string title, string? initialFolder, string fileName,
         IReadOnlyList<FileFilter> filters, int filterIndex)
     {
-        var filterText = string.Concat(filters.Select(f => $"{f.Name} ({f.Pattern})\0{f.Pattern}\0")) + "\0";
+        var filterText = FilterText(filters);
         var buffer = new char[32768];
         fileName.AsSpan(0, Math.Min(fileName.Length, buffer.Length - 1)).CopyTo(buffer);
         var defExt = filters.Count > 0 ? filters[Math.Clamp(filterIndex, 0, filters.Count - 1)].Extension.TrimStart('.') : "";
@@ -127,7 +127,7 @@ public static unsafe partial class ShellDialogs
     /// <summary>Diálogo nativo "Abrir". Devuelve la ruta elegida o null si se cancela.</summary>
     public static string? OpenFile(nint owner, string title, string? initialFolder, IReadOnlyList<FileFilter> filters)
     {
-        var filterText = string.Concat(filters.Select(f => $"{f.Name} ({f.Pattern})\0{f.Pattern}\0")) + "\0";
+        var filterText = FilterText(filters);
         var buffer = new char[32768];
         fixed (char* pFilter = filterText)
         fixed (char* pFile = buffer)
@@ -150,6 +150,17 @@ public static unsafe partial class ShellDialogs
         }
     }
 
+    /// <summary>Abre un archivo, una carpeta o una dirección con el programa que tenga asignado Windows.</summary>
+    public static void Open(string target, string? parameters = null) =>
+        Shell32.ShellExecuteW(0, "open", target, parameters, null, SW.SHOWNORMAL);
+
+    /// <summary>Abre una carpeta en el Explorador; si no existe, la crea.</summary>
+    public static void OpenFolder(string path)
+    {
+        Directory.CreateDirectory(path);
+        Open(path);
+    }
+
     /// <summary>Abre el Explorador con el archivo seleccionado.</summary>
     public static void ShowInFolder(string path)
     {
@@ -157,7 +168,7 @@ public static unsafe partial class ShellDialogs
         nint pidl = ILCreateFromPathW(Path.GetFullPath(path));
         if (pidl == 0)
         {
-            Shell32.ShellExecuteW(0, "open", Path.GetDirectoryName(path) ?? path, null, null, 1);
+            Open(Path.GetDirectoryName(path) ?? path);
             return;
         }
         try
@@ -205,13 +216,10 @@ public static unsafe partial class ShellDialogs
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SHGetPathFromIDListW(nint pidl, char* path);
 
-    [LibraryImport("user32.dll")]
-    private static partial nint SendMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
-
     [UnmanagedCallersOnly]
     private static int BrowseCallback(nint hwnd, uint msg, nint lParam, nint data)
     {
-        if (msg == BFFM_INITIALIZED && data != 0) SendMessageW(hwnd, BFFM_SETSELECTIONW, 1, data);
+        if (msg == BFFM_INITIALIZED && data != 0) User32.SendMessageW(hwnd, BFFM_SETSELECTIONW, 1, data);
         return 0;
     }
 

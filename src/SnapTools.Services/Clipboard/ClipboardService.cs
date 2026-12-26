@@ -58,12 +58,7 @@ public sealed unsafe class ClipboardService : NativeWindow
         {
             User32.EmptyClipboard();
             _pending = null;
-            int bytes = (text.Length + 1) * 2;
-            var mem = Kernel32.GlobalAlloc(GMEM.MOVEABLE, (nuint)bytes);
-            var ptr = (char*)Kernel32.GlobalLock(mem);
-            text.AsSpan().CopyTo(new Span<char>(ptr, text.Length));
-            ptr[text.Length] = '\0';
-            Kernel32.GlobalUnlock(mem);
+            var mem = CopyToGlobal<char>(text + '\0');
             if (User32.SetClipboardData(CF.UNICODETEXT, mem) != 0) return true;
             Kernel32.GlobalFree(mem);
             Log.Warn("El portapapeles no ha aceptado el texto.");
@@ -195,12 +190,17 @@ public sealed unsafe class ClipboardService : NativeWindow
         if (_pending is null) return;
         var timer = PerfTimer.Start();
         var png = PngWriter.Encode(_pending);
-        var mem = Kernel32.GlobalAlloc(GMEM.MOVEABLE, (nuint)png.Length);
-        var ptr = Kernel32.GlobalLock(mem);
-        png.AsSpan().CopyTo(new Span<byte>(ptr, png.Length));
-        Kernel32.GlobalUnlock(mem);
+        var mem = CopyToGlobal<byte>(png);
         if (User32.SetClipboardData(_pngFormat, mem) == 0) Kernel32.GlobalFree(mem);
         Log.Debug($"PNG del portapapeles generado bajo demanda en {timer.ElapsedMs:F0} ms ({png.Length / 1024} KB)");
+    }
+
+    private static nint CopyToGlobal<T>(ReadOnlySpan<T> data) where T : unmanaged
+    {
+        var mem = Kernel32.GlobalAlloc(GMEM.MOVEABLE, (nuint)(data.Length * sizeof(T)));
+        data.CopyTo(new Span<T>((void*)Kernel32.GlobalLock(mem), data.Length));
+        Kernel32.GlobalUnlock(mem);
+        return mem;
     }
 
     /// <summary>DIB v5 de 32 bpp, de abajo arriba, alfa sin premultiplicar.</summary>

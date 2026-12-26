@@ -155,16 +155,14 @@ internal static unsafe class GdiKit
 /// <summary>Fila de botones planos (texto) con "hover" y pulsación, para ventanas GDI.</summary>
 internal sealed class ButtonStrip
 {
-    public sealed record Item(string Label, Action OnClick, bool Primary = false, string? Tooltip = null);
-
-    private readonly List<Item> _items;
+    private readonly List<ActionToast.Action> _items;
     private RECT[] _rects = [];
 
-    public ButtonStrip(IEnumerable<Item> items) => _items = items.ToList();
+    public ButtonStrip(IEnumerable<ActionToast.Action> items) => _items = items.ToList();
 
     public int Hover { get; private set; } = -1;
 
-    public IReadOnlyList<Item> Items => _items;
+    public IReadOnlyList<ActionToast.Action> Items => _items;
 
     /// <summary>Coloca los botones de izquierda a derecha en <paramref name="area"/>; devuelve el ancho usado.</summary>
     public int Layout(nint hdc, RECT area, nint font, int padX, int gap)

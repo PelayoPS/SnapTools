@@ -32,7 +32,7 @@ public sealed class EditorDocument
 
     public DocumentState State => History.Current;
 
-    public PixelRect ImageBounds => new(0, 0, BaseImage.Width, BaseImage.Height);
+    public PixelRect ImageBounds => BaseImage.Bounds;
 
     /// <summary>Zona que se exporta: el recorte si lo hay, si no la imagen entera.</summary>
     public PixelRect OutputBounds => State.Crop ?? ImageBounds;

@@ -14,15 +14,8 @@ public class DocumentRendererTests
     private const uint Black = 0xFF000000;
     private const uint Red = 0xFFFF0000;
 
-    private static EditorDocument WhiteDocument(int w = 100, int h = 100)
-    {
-        var image = new PixelBuffer(w, h);
-        for (int y = 0; y < h; y++)
-        {
-            for (int x = 0; x < w; x++) image.SetPixel(x, y, White);
-        }
-        return new EditorDocument(image, new CaptureInfo(DateTime.Now, CaptureKind.Region, null, null, 144)) { };
-    }
+    private static EditorDocument WhiteDocument(int w = 100, int h = 100) =>
+        new(TestImages.Solid(w, h, White), new CaptureInfo(DateTime.Now, CaptureKind.Region, null, null, 144));
 
     private static void Add(EditorDocument doc, Annotation a) => doc.History.Apply(doc.State.Add(a), "test");
 

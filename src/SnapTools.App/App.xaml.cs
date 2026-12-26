@@ -102,7 +102,7 @@ public partial class App : Application
         if (!created)
         {
             // Con la clase: una carpeta "SnapTools" abierta en el Explorador puede tener el mismo título.
-            if (User32.FindWindowW("WinUIDesktopWin32WindowClass", title()) is var existing and not 0) WindowActivation.BringToFront(existing);
+            if (User32.FindWindowW(UiProcess.WindowClass, title()) is var existing and not 0) WindowActivation.BringToFront(existing);
             Exit();
             return;
         }
@@ -189,7 +189,7 @@ public partial class App : Application
 
     private async Task RunEditorAsync()
     {
-        var pipe = GetArg("--pipe");
+        var pipe = GetArg(UiProcess.Pipe);
         if (pipe is null)
         {
             Log.Warn("Proceso de UI sin --pipe: nada que abrir.");

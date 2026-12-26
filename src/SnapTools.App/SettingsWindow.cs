@@ -52,17 +52,7 @@ public sealed class SettingsWindow : Window
 
     private AppSettings Settings => _service.Current;
 
-    private void Update(Action<AppSettings> change)
-    {
-        try
-        {
-            _service.Update(change);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Configuración: no se pudo guardar", ex);
-        }
-    }
+    private void Update(Action<AppSettings> change) => _service.TryUpdate(change, "Configuración");
 
     private void Build()
     {
@@ -162,8 +152,8 @@ public sealed class SettingsWindow : Window
         _page.Children.Add(Hint(Strings.PrivacySummary));
         _page.Children.Add(Hint(AppPaths.IsPortable ? Strings.PortableData(AppPaths.DataDirectory) : Strings.UserData(AppPaths.DataDirectory)));
         _page.Children.Add(Horizontal(8,
-            TextButton(Strings.OpenDataFolder, () => OpenFolder(AppPaths.DataDirectory)),
-            TextButton(Strings.OpenLogFolder, () => OpenFolder(AppPaths.LogDirectory)),
+            TextButton(Strings.OpenDataFolder, () => ShellDialogs.OpenFolder(AppPaths.DataDirectory)),
+            TextButton(Strings.OpenLogFolder, () => ShellDialogs.OpenFolder(AppPaths.LogDirectory)),
             TextButton(Strings.ShowWelcome, () => UiProcess.Start(UiProcess.Welcome))));
     }
 
@@ -172,7 +162,7 @@ public sealed class SettingsWindow : Window
     {
         AddCheck(Strings.CheckForUpdates, Settings.CheckForUpdates, (x, v) => x.CheckForUpdates = v);
         var result = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        string? found = UpdateCheck.IsNewer(Settings.AvailableUpdate) ? Settings.AvailableUpdate : null;
+        string? found = UpdateCheck.Available(Settings);
         var view = TextButton(Strings.UpdateView, () => { if (found is not null) UpdateCheck.OpenReleasePage(found); });
         Button search = null!, install = null!;
         install = TextButton(Strings.UpdateInstall, async () =>
@@ -192,14 +182,7 @@ public sealed class SettingsWindow : Window
             result.Text = Strings.UpdateSearching;
             var version = await UpdateCheck.FindAsync();
             search.IsEnabled = true;
-            if (version is not null)
-            {
-                Update(x =>
-                {
-                    x.LastUpdateCheck = DateTime.UtcNow;
-                    x.AvailableUpdate = version.Length > 0 ? version : null;
-                });
-            }
+            if (version is not null) Update(x => UpdateCheck.Record(x, version));
             found = version is { Length: > 0 } ? version : null;
             Show(version switch { null => Strings.UpdateFailed, "" => Strings.UpdateNone, _ => Strings.UpdateTitle(version) });
             Announce(search, result.Text);
@@ -215,12 +198,6 @@ public sealed class SettingsWindow : Window
         Show(found is null ? "" : Strings.UpdateTitle(found));
         _page.Children.Add(Horizontal(8, search, install, view));
         _page.Children.Add(result);
-    }
-
-    private static void OpenFolder(string path)
-    {
-        Directory.CreateDirectory(path);
-        Shell32.ShellExecuteW(0, "open", path, null, null, SW.SHOWNORMAL);
     }
 
     private void UpdatePreview()
@@ -246,8 +223,7 @@ public sealed class SettingsWindow : Window
         foreach (var action in Enum.GetValues<HotkeyAction>())
         {
             var keys = Settings.Hotkeys.GetValueOrDefault(action) ?? [];
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            row.Children.Add(new TextBlock { Text = Strings.HotkeyName(action), Width = 230, VerticalAlignment = VerticalAlignment.Center });
+            var row = Horizontal(6, new TextBlock { Text = Strings.HotkeyName(action), Width = 230, VerticalAlignment = VerticalAlignment.Center });
             for (int i = 0; i < keys.Count; i++) row.Children.Add(Recorder(action, keys[i], i));
             if (keys.Count < 2) row.Children.Add(Recorder(action, null, keys.Count));
             _hotkeys.Children.Add(row);
@@ -264,7 +240,7 @@ public sealed class SettingsWindow : Window
     /// una captura en vez de grabarse. En segundo plano: si no hay residente, tarda en saberse.
     /// </summary>
     private static void PauseHotkeys(bool pause) =>
-        _ = Task.Run(() => SingleInstance.SendToPrimary(["--hotkeys", pause ? "pause" : "resume"], timeoutMs: 500));
+        _ = Task.Run(() => SingleInstance.SendToPrimary([UiProcess.Hotkeys, pause ? UiProcess.Pause : UiProcess.Resume], timeoutMs: 500));
 
     /// <summary>
     /// Botón que graba una combinación: al pulsarlo escucha el teclado. Esc cancela,

@@ -18,7 +18,7 @@ internal static class StartupOption
     {
         var check = new CheckBox { Content = Strings.StartWithWindows, IsEnabled = false };
         var hint = new TextBlock { Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(28, 0, 0, 0), Visibility = Visibility.Collapsed };
-        var open = UiKit.TextButton(Strings.OpenStartupApps, () => Shell32.ShellExecuteW(0, "open", "ms-settings:startupapps", null, null, SW.SHOWNORMAL));
+        var open = UiKit.TextButton(Strings.OpenStartupApps, () => ShellDialogs.Open("ms-settings:startupapps"));
         open.Margin = new Thickness(28, 0, 0, 0);
         open.Visibility = Visibility.Collapsed;
 

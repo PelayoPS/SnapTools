@@ -11,7 +11,6 @@ public static class RawImageFile
 {
     private static ReadOnlySpan<byte> Magic => "STRW"u8;
     private const int HeaderSize = 16;
-    private const long MaxBytes = 1L << 30;
 
     public static void Write(string path, PixelBuffer image)
     {
@@ -35,7 +34,7 @@ public static class RawImageFile
         int h = BinaryPrimitives.ReadInt32LittleEndian(header[8..]);
         int dpi = BinaryPrimitives.ReadInt32LittleEndian(header[12..]);
         long bytes = (long)w * h * PixelBuffer.BytesPerPixel;
-        if (w <= 0 || h <= 0 || bytes > MaxBytes || file.Length != HeaderSize + bytes) throw new InvalidDataException("Dimensiones no válidas.");
+        if (w <= 0 || h <= 0 || bytes > PixelBuffer.MaxBytes || file.Length != HeaderSize + bytes) throw new InvalidDataException("Dimensiones no válidas.");
         var data = new byte[bytes];
         file.ReadExactly(data);
         return new PixelBuffer(w, h, data) { SourceDpi = dpi > 0 ? dpi / 100.0 : 96 };

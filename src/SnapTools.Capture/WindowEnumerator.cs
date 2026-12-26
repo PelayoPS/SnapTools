@@ -34,17 +34,7 @@ public static unsafe class WindowEnumerator
 
     public static IReadOnlyList<WindowInfo> Snapshot(bool includeMinimized = false)
     {
-        var handles = new List<nint>(256);
-        var gc = GCHandle.Alloc(handles);
-        try
-        {
-            User32.EnumWindows(&Callback, GCHandle.ToIntPtr(gc));
-        }
-        finally
-        {
-            gc.Free();
-        }
-
+        var handles = Handles(256);
         uint ownPid = Kernel32.GetCurrentProcessId();
         var result = new List<WindowInfo>(handles.Count);
         foreach (var hwnd in handles)
@@ -77,16 +67,7 @@ public static unsafe class WindowEnumerator
     /// </summary>
     public static List<PixelRect> ChildRects(nint hwnd, int max = 2000)
     {
-        var handles = new List<nint>(64);
-        var gc = GCHandle.Alloc(handles);
-        try
-        {
-            User32.EnumChildWindows(hwnd, &Callback, GCHandle.ToIntPtr(gc));
-        }
-        finally
-        {
-            gc.Free();
-        }
+        var handles = Handles(64, hwnd);
         var result = new List<PixelRect>(Math.Min(handles.Count, max));
         foreach (var child in handles)
         {
@@ -139,6 +120,23 @@ public static unsafe class WindowEnumerator
         var buffer = stackalloc char[256];
         int n = User32.GetClassNameW(hwnd, buffer, 256);
         return new string(buffer, 0, n);
+    }
+
+    /// <summary>Las ventanas de nivel superior o, con <paramref name="parent"/>, todas las que contiene.</summary>
+    private static List<nint> Handles(int capacity, nint parent = 0)
+    {
+        var handles = new List<nint>(capacity);
+        var gc = GCHandle.Alloc(handles);
+        try
+        {
+            if (parent == 0) User32.EnumWindows(&Callback, GCHandle.ToIntPtr(gc));
+            else User32.EnumChildWindows(parent, &Callback, GCHandle.ToIntPtr(gc));
+        }
+        finally
+        {
+            gc.Free();
+        }
+        return handles;
     }
 
     [UnmanagedCallersOnly]

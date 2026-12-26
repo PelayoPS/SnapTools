@@ -103,8 +103,7 @@ public sealed class SelectionOverlay : IDisposable
         _sinceTrigger = sinceTrigger;
         Options = options;
         Mode = options.InitialMode;
-        HasSelection = false;
-        Selection = PixelRect.Empty;
+        ClearSelection();
         _drag = DragKind.None;
         _pressedQuick = -1;
         _pressedMode = null;
@@ -195,7 +194,7 @@ public sealed class SelectionOverlay : IDisposable
         _pressedQuick = QuickHover;
         if (_pressedQuick >= 0) return; // clic en la barra rápida: no empieza ningún arrastre
 
-        var hit = HasSelection ? HitTest(Cursor) : Handle.None;
+        var hit = HitTest(Cursor);
         _dragStartRect = Selection;
         if (hit == Handle.Inside)
         {
@@ -258,16 +257,14 @@ public sealed class SelectionOverlay : IDisposable
 
     internal void OnDoubleClick()
     {
-        if (HasSelection && Selection.Contains(Cursor)) Finish(OverlayAction.Confirm);
-        else if (Mode == OverlayMode.Window && !HoverRect.IsEmpty) Finish(OverlayAction.Confirm);
+        if ((HasSelection && Selection.Contains(Cursor)) || (Mode == OverlayMode.Window && !HoverRect.IsEmpty)) Finish(OverlayAction.Confirm);
     }
 
     internal void OnRightUp()
     {
         if (HasSelection && _drag == DragKind.None)
         {
-            HasSelection = false;
-            Selection = PixelRect.Empty;
+            ClearSelection();
             _targetIndex = -1;
             UpdateHover();
             Refresh();
@@ -278,11 +275,9 @@ public sealed class SelectionOverlay : IDisposable
 
     internal void OnCaptureLost()
     {
-        if (_drag is DragKind.Create or DragKind.Move or DragKind.Resize or DragKind.Pending)
-        {
-            _drag = DragKind.None;
-            Refresh();
-        }
+        if (_drag == DragKind.None) return;
+        _drag = DragKind.None;
+        Refresh();
     }
 
     // ---------------------------------------------------------------- Teclado
@@ -299,7 +294,7 @@ public sealed class SelectionOverlay : IDisposable
                 Finish(OverlayAction.Cancel);
                 return;
             case VK.RETURN:
-                if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Confirm);
+                FinishIfTarget(OverlayAction.Confirm);
                 return;
             case VK.SPACE:
                 SetMode(Mode == OverlayMode.Region ? OverlayMode.Window : OverlayMode.Region);
@@ -314,19 +309,19 @@ public sealed class SelectionOverlay : IDisposable
                 if (_drag == DragKind.None) CycleTarget(backwards: shift);
                 return;
             case 'C' when ctrl:
-                if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Copy);
+                FinishIfTarget(OverlayAction.Copy);
                 return;
             case 'S' when ctrl:
-                if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Save);
+                FinishIfTarget(OverlayAction.Save);
                 return;
             case 'T' when !ctrl:
-                if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Ocr);
+                FinishIfTarget(OverlayAction.Ocr);
                 return;
             case 'P' when !ctrl:
-                if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Pin);
+                FinishIfTarget(OverlayAction.Pin);
                 return;
             case 'E' when !ctrl:
-                if (HasSelection || !HoverRect.IsEmpty) Finish(OverlayAction.Edit);
+                FinishIfTarget(OverlayAction.Edit);
                 return;
             case 'C':
                 var color = ColorText(Cursor);
@@ -355,14 +350,16 @@ public sealed class SelectionOverlay : IDisposable
         }
     }
 
+    private void ClearSelection()
+    {
+        HasSelection = false;
+        Selection = PixelRect.Empty;
+    }
+
     private void SetMode(OverlayMode mode)
     {
         Mode = mode;
-        if (mode == OverlayMode.Window)
-        {
-            HasSelection = false;
-            Selection = PixelRect.Empty;
-        }
+        if (mode == OverlayMode.Window) ClearSelection();
         _targetIndex = -1;
         UpdateHover();
         Refresh();
@@ -498,13 +495,19 @@ public sealed class SelectionOverlay : IDisposable
         };
     }
 
+    // Qué lados mueve cada tirador.
+    private static bool MovesLeft(Handle h) => h is Handle.TopLeft or Handle.Left or Handle.BottomLeft;
+    private static bool MovesRight(Handle h) => h is Handle.TopRight or Handle.Right or Handle.BottomRight;
+    private static bool MovesTop(Handle h) => h is Handle.TopLeft or Handle.Top or Handle.TopRight;
+    private static bool MovesBottom(Handle h) => h is Handle.BottomLeft or Handle.Bottom or Handle.BottomRight;
+
     private static PixelRect Resize(PixelRect r, Handle h, int dx, int dy)
     {
         int l = r.Left, t = r.Top, rr = r.Right, b = r.Bottom;
-        if (h is Handle.TopLeft or Handle.Left or Handle.BottomLeft) l += dx;
-        if (h is Handle.TopRight or Handle.Right or Handle.BottomRight) rr += dx;
-        if (h is Handle.TopLeft or Handle.Top or Handle.TopRight) t += dy;
-        if (h is Handle.BottomLeft or Handle.Bottom or Handle.BottomRight) b += dy;
+        if (MovesLeft(h)) l += dx;
+        if (MovesRight(h)) rr += dx;
+        if (MovesTop(h)) t += dy;
+        if (MovesBottom(h)) b += dy;
         var result = PixelRect.FromPoints(new(l, t), new(rr, b));
         return result with { Width = Math.Max(1, result.Width), Height = Math.Max(1, result.Height) };
     }
@@ -548,10 +551,10 @@ public sealed class SelectionOverlay : IDisposable
         int t = SnapThreshold;
         var (cx, cy) = r.Center;
         int l = r.Left, top = r.Top, right = r.Right, b = r.Bottom;
-        if (h is Handle.TopLeft or Handle.Left or Handle.BottomLeft) l = EdgeSnapper.SnapX(l, cy, rects, t);
-        if (h is Handle.TopRight or Handle.Right or Handle.BottomRight) right = EdgeSnapper.SnapX(right, cy, rects, t);
-        if (h is Handle.TopLeft or Handle.Top or Handle.TopRight) top = EdgeSnapper.SnapY(cx, top, rects, t);
-        if (h is Handle.BottomLeft or Handle.Bottom or Handle.BottomRight) b = EdgeSnapper.SnapY(cx, b, rects, t);
+        if (MovesLeft(h)) l = EdgeSnapper.SnapX(l, cy, rects, t);
+        if (MovesRight(h)) right = EdgeSnapper.SnapX(right, cy, rects, t);
+        if (MovesTop(h)) top = EdgeSnapper.SnapY(cx, top, rects, t);
+        if (MovesBottom(h)) b = EdgeSnapper.SnapY(cx, b, rects, t);
         return right > l && b > top ? PixelRect.FromEdges(l, top, right, b) : r;
     }
 
@@ -712,6 +715,12 @@ public sealed class SelectionOverlay : IDisposable
     }
 
     // ---------------------------------------------------------------- Cierre
+
+    /// <summary>Las teclas de acción no hacen nada si no hay qué capturar: <see cref="Finish"/> cancelaría.</summary>
+    private void FinishIfTarget(OverlayAction action)
+    {
+        if (HasSelection || !HoverRect.IsEmpty) Finish(action);
+    }
 
     private void Finish(OverlayAction action)
     {

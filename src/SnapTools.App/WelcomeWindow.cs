@@ -3,7 +3,6 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using SnapTools.App.Updates;
-using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Input;
 using SnapTools.Core.Localization;
 using SnapTools.Core.Settings;
@@ -26,6 +25,7 @@ public sealed class WelcomeWindow : Window
     public WelcomeWindow(SettingsService service)
     {
         var settings = service.Current;
+        void Save(Action<AppSettings> change) => service.TryUpdate(change, "Bienvenida");
         Title = Strings.WelcomeTitle;
         SystemBackdrop = new MicaBackdrop();
 
@@ -39,8 +39,8 @@ public sealed class WelcomeWindow : Window
         options.Margin = new Thickness(0, 8, 0, 0);
         page.Children.Add(options);
         page.Children.Add(StartupOption.Create());
-        if (UpdateCheck.IsAvailable) page.Children.Add(Check(Strings.CheckForUpdates, settings.CheckForUpdates, v => Save(service, x => x.CheckForUpdates = v)));
-        page.Children.Add(Check(Strings.HistoryEnabled, settings.HistoryEnabled, v => Save(service, x => x.HistoryEnabled = v)));
+        if (UpdateCheck.IsAvailable) page.Children.Add(Check(Strings.CheckForUpdates, settings.CheckForUpdates, v => Save(x => x.CheckForUpdates = v)));
+        page.Children.Add(Check(Strings.HistoryEnabled, settings.HistoryEnabled, v => Save(x => x.HistoryEnabled = v)));
         page.Children.Add(new TextBlock
         {
             Text = $"{Strings.HistoryPrivacy} {Strings.PrivacySummary}",
@@ -60,9 +60,7 @@ public sealed class WelcomeWindow : Window
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
         buttons.Padding = new Thickness(32, 12, 32, 20);
 
-        var root = new Grid();
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var root = new Grid().Rows(Star, GridLength.Auto);
         root.Children.Add(VerticalScroller(page));
         Grid.SetRow(buttons, 1);
         root.Children.Add(buttons);
@@ -71,34 +69,17 @@ public sealed class WelcomeWindow : Window
         root.Loaded += (_, _) => start.Focus(FocusState.Programmatic);
     }
 
-    private static void Save(SettingsService service, Action<AppSettings> change)
-    {
-        try
-        {
-            service.Update(change);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Bienvenida: no se pudo guardar", ex);
-        }
-    }
-
     /// <summary>Tabla con los atajos que hay configurados de verdad, no los de fábrica.</summary>
     private static Grid Shortcuts(AppSettings settings)
     {
-        var grid = new Grid { ColumnSpacing = 20, RowSpacing = 8, Margin = new Thickness(0, 4, 0, 4) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var grid = new Grid { ColumnSpacing = 20, RowSpacing = 8, Margin = new Thickness(0, 4, 0, 4) }.Columns(GridLength.Auto, Star);
         foreach (var action in Shown)
         {
-            var keys = (settings.Hotkeys.GetValueOrDefault(action) ?? [])
-                .Select(k => Hotkey.TryParse(k, out var hotkey) ? hotkey.ToDisplayString() : null)
-                .OfType<string>()
-                .ToList();
+            var keys = settings.HotkeysFor(action).Select(h => h.ToDisplayString()).ToList();
             if (keys.Count == 0) continue;
 
             int row = grid.RowDefinitions.Count;
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.Rows(GridLength.Auto);
             var name = new TextBlock { Text = Strings.HotkeyName(action), VerticalAlignment = VerticalAlignment.Center };
             var combos = Horizontal(8);
             foreach (var key in keys)

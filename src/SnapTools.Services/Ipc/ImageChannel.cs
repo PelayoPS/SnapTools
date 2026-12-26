@@ -17,6 +17,7 @@ public static class ImageChannel
     private const int Version = 1;
     private const int KindImage = 1;
     private const int KindCancel = 2;
+    private const int HeaderSize = 24;
 
     /// <summary>
     /// El residente crea la pipe antes de lanzar el editor. Si no está, es que ya ha cancelado (Esc nada
@@ -25,6 +26,18 @@ public static class ImageChannel
     private static readonly TimeSpan s_connectTimeout = TimeSpan.FromSeconds(2);
 
     public static string NewPipeName() => $"SnapTools.Editor.{Guid.NewGuid():N}";
+
+    private static byte[] Header(int kind, int width = 0, int height = 0, int jsonLength = 0)
+    {
+        var header = new byte[HeaderSize];
+        int offset = 0;
+        foreach (int value in (ReadOnlySpan<int>)[Magic, Version, kind, width, height, jsonLength])
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(offset), value);
+            offset += sizeof(int);
+        }
+        return header;
+    }
 
     /// <summary>Lado del residente.</summary>
     public sealed class Server : IDisposable
@@ -43,14 +56,7 @@ public static class ImageChannel
         {
             await _connected.WaitAsync(timeout);
             var json = JsonSerializer.SerializeToUtf8Bytes(info, CaptureInfoJsonContext.Default.CaptureInfo);
-            var header = new byte[24];
-            BinaryPrimitives.WriteInt32LittleEndian(header, Magic);
-            BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(4), Version);
-            BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(8), KindImage);
-            BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(12), image.Width);
-            BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(16), image.Height);
-            BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(20), json.Length);
-            await _pipe.WriteAsync(header);
+            await _pipe.WriteAsync(Header(KindImage, image.Width, image.Height, json.Length));
             await _pipe.WriteAsync(json);
             await _pipe.WriteAsync(image.Data);
             await _pipe.FlushAsync();
@@ -60,14 +66,7 @@ public static class ImageChannel
         {
             try
             {
-                if (_connected.IsCompletedSuccessfully)
-                {
-                    var header = new byte[24];
-                    BinaryPrimitives.WriteInt32LittleEndian(header, Magic);
-                    BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(4), Version);
-                    BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(8), KindCancel);
-                    _pipe.Write(header);
-                }
+                if (_connected.IsCompletedSuccessfully) _pipe.Write(Header(KindCancel));
             }
             catch (IOException)
             {
@@ -88,7 +87,7 @@ public static class ImageChannel
             using var cts = new CancellationTokenSource(timeout);
             await pipe.ConnectAsync(s_connectTimeout, cts.Token);
 
-            var header = new byte[24];
+            var header = new byte[HeaderSize];
             await pipe.ReadExactlyAsync(header.AsMemory(0, 12), cts.Token);
             if (BinaryPrimitives.ReadInt32LittleEndian(header) != Magic) return null;
             if (BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(8)) != KindImage) return null;

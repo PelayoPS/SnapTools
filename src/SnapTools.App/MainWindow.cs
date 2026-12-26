@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using SnapTools.Capture;
-using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Input;
 using SnapTools.Core.Localization;
@@ -89,9 +88,7 @@ public sealed class MainWindow : Window
         text.Tip(Strings.ExtractTextFromScreen);
         text.Click += (_, _) => Capture("ocr");
 
-        var toolbar = new Grid { Padding = new Thickness(12, 8, 12, 8) };
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var toolbar = new Grid { Padding = new Thickness(12, 8, 12, 8) }.Columns(Star, GridLength.Auto);
         toolbar.Children.Add(HorizontalScroller(Horizontal(8, start, _kindButton, _delayButton, text)));
         var more = MoreButton();
         foreach (var button in new[] { start, _kindButton, _delayButton, text, more }) button.Height = 34; // con texto o sin él
@@ -105,9 +102,7 @@ public sealed class MainWindow : Window
         message.Children.Add(_summary);
         Grid.SetRow(message, 1);
 
-        var root = new Grid();
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        var root = new Grid().Rows(GridLength.Auto, Star);
         root.Children.Add(toolbar);
         root.Children.Add(message);
 
@@ -153,27 +148,20 @@ public sealed class MainWindow : Window
         {
             if (ImageFileDialog.Pick(Hwnd, QuickSave.Folder(_service.Current)) is { } path) UiProcess.Start(UiProcess.Open, path);
         }));
-        menu.Items.Add(MenuItem(Strings.PasteFromClipboard, "\uE77F", () => UiProcess.SendToResident("--paste")));
+        menu.Items.Add(MenuItem(Strings.PasteFromClipboard, "\uE77F", () => UiProcess.SendToResident(UiProcess.Paste)));
         menu.Items.Add(MenuItem(Strings.History, "\uE81C", () => UiProcess.Start(UiProcess.History)));
-        menu.Items.Add(MenuItem(Strings.OpenCaptureFolder, "\uE838", OpenCaptureFolder));
+        menu.Items.Add(MenuItem(Strings.OpenCaptureFolder, "\uE838", () => ShellDialogs.OpenFolder(QuickSave.Folder(_service.Current))));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem(Strings.Settings, "\uE713", () => UiProcess.Start(UiProcess.Settings)));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem(Strings.ExitApp, "\uE7E8", () =>
         {
             _exiting = true;
-            SingleInstance.SendToPrimary(["--exit"]);
+            SingleInstance.SendToPrimary([UiProcess.Exit]);
             Close();
         }));
         var more = new Button { Content = Icon("\uE712"), Flyout = menu };
         return more.Tip(Strings.More);
-    }
-
-    private void OpenCaptureFolder()
-    {
-        var folder = QuickSave.Folder(_service.Current);
-        Directory.CreateDirectory(folder);
-        Shell32.ShellExecuteW(0, "open", folder, null, null, SW.SHOWNORMAL);
     }
 
     private void Capture() => Capture(Kind switch
@@ -193,17 +181,7 @@ public sealed class MainWindow : Window
             _service.Current.MainDelaySeconds.ToString(CultureInfo.InvariantCulture));
     }
 
-    private void Update(Action<AppSettings> change)
-    {
-        try
-        {
-            _service.Update(change);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Ventana principal: no se pudo guardar", ex);
-        }
-    }
+    private void Update(Action<AppSettings> change) => _service.TryUpdate(change, "Ventana principal");
 
     private void OnSettingsChanged(AppSettings settings)
     {
@@ -243,10 +221,8 @@ public sealed class MainWindow : Window
 
     /// <summary>Atajo para capturar una región. Impr Pant sola, la última: Windows 11 suele reservarla para Recortes.</summary>
     private static string? Shortcut(AppSettings settings) =>
-        (settings.Hotkeys.GetValueOrDefault(HotkeyAction.CaptureRegion) ?? [])
-            .Select(k => Hotkey.TryParse(k, out var hotkey) ? hotkey : (Hotkey?)null)
-            .OfType<Hotkey>()
-            .OrderBy(h => h.Key == VK.SNAPSHOT && h.Modifiers == 0)
+        settings.HotkeysFor(HotkeyAction.CaptureRegion)
+            .OrderBy(h => h.IsPlainPrintScreen)
             .Select(h => h.ToDisplayString())
             .FirstOrDefault();
 }

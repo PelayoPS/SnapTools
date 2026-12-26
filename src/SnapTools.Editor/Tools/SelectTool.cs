@@ -158,7 +158,7 @@ internal sealed class SelectTool(EditorCanvas canvas) : EditorTool(canvas, ToolK
     private static IEnumerable<Annotation> Grow(List<Annotation> objects, Vector2 delta)
     {
         if (objects is [LineObject line]) return [line with { End = line.End + delta }];
-        var frame = objects.Select(o => o.Frame).Aggregate((a, b) => a.Union(b));
+        var frame = EditorCanvas.FrameOf(objects);
         var target = ResizeFrame(frame, Handle.BottomRight, Vector2.Max(delta, new Vector2(1 - frame.Width, 1 - frame.Height)), keepAspect: false);
         return objects.Select(o => o.Transform(frame, target));
     }

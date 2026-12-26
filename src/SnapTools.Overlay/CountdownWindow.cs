@@ -9,12 +9,10 @@ namespace SnapTools.Overlay;
 /// desplegables que el usuario abra durante la cuenta atrás sigan abiertos, y queda excluida
 /// de la captura (WDA_EXCLUDEFROMCAPTURE).
 /// </summary>
-public sealed unsafe class CountdownWindow : NativeWindow
+public sealed class CountdownWindow : NativeWindow
 {
     private readonly Action _onElapsed;
     private readonly nint _font;
-    private readonly nint _bgBrush;
-    private readonly nint _accentBrush;
     private int _remaining;
 
     public CountdownWindow(int seconds, Action onElapsed)
@@ -26,15 +24,13 @@ public sealed unsafe class CountdownWindow : NativeWindow
         var monitor = Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
         double s = monitor.Scale;
         int size = (int)(120 * s);
-        _font = Gdi32.CreateFontW(-(int)(72 * s), 0, 0, 0, GDI.FW_SEMIBOLD, 0, 0, 0, 1, 0, 0, GDI.CLEARTYPE_QUALITY, 0, "Segoe UI");
-        _bgBrush = Gdi32.CreateSolidBrush(GdiKit.Colors.Label);
-        _accentBrush = Gdi32.CreateSolidBrush(GdiKit.Colors.Accent);
+        _font = GdiKit.Font(s, 72, bold: true);
 
         var b = monitor.Bounds;
         CreateHandle("SnapTools.Countdown", WS_EX.TOPMOST | WS_EX.TOOLWINDOW | WS_EX.NOACTIVATE | WS_EX.TRANSPARENT | WS_EX.LAYERED,
             WS.POPUP, b.X + (b.Width - size) / 2, b.Y + (b.Height - size) / 2, size, size);
         // Capa semitransparente (85 %) para no tapar del todo lo que hay detrás.
-        User32.SetLayeredWindowAttributes(Handle, 0, 217, 2 /* LWA_ALPHA */);
+        User32.SetLayeredWindowAttributes(Handle, 0, 217, LWA.ALPHA);
         User32.SetWindowDisplayAffinity(Handle, WDA.EXCLUDEFROMCAPTURE);
         SetAccessibleName(Strings.CountdownName);
         User32.ShowWindow(Handle, SW.SHOWNA);
@@ -61,32 +57,19 @@ public sealed unsafe class CountdownWindow : NativeWindow
                 return 0;
             case WM.PAINT:
                 handled = true;
-                PAINTSTRUCT ps;
-                var hdc = User32.BeginPaint(Handle, &ps);
-                User32.GetClientRect(Handle, out var rc);
-                User32.FillRect(hdc, &rc, _bgBrush);
-                var border = rc;
-                for (int i = 0; i < 3; i++)
-                {
-                    User32.FrameRect(hdc, &border, _accentBrush);
-                    border = new RECT(border.Left + 1, border.Top + 1, border.Right - 1, border.Bottom - 1);
-                }
-                var old = Gdi32.SelectObject(hdc, _font);
-                Gdi32.SetBkMode(hdc, GDI.TRANSPARENT);
-                Gdi32.SetTextColor(hdc, GdiKit.Colors.Text);
-                var text = _remaining.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                User32.DrawTextW(hdc, text, text.Length, &rc, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
-                Gdi32.SelectObject(hdc, old);
-                User32.EndPaint(Handle, &ps);
+                GdiKit.DoubleBuffered(Handle, Paint);
                 return 0;
         }
         return 0;
     }
 
-    protected override void OnDestroyed()
+    private void Paint(nint hdc, RECT rc)
     {
-        Gdi32.DeleteObject(_font);
-        Gdi32.DeleteObject(_bgBrush);
-        Gdi32.DeleteObject(_accentBrush);
+        GdiKit.Fill(hdc, rc, GdiKit.Colors.Label);
+        GdiKit.Frame(hdc, rc, GdiKit.Colors.Accent, width: 3);
+        var text = _remaining.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        GdiKit.Text(hdc, text, rc, _font, GdiKit.Colors.Text, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
     }
+
+    protected override void OnDestroyed() => Gdi32.DeleteObject(_font);
 }

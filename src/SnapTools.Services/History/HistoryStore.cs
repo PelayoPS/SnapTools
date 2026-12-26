@@ -34,8 +34,7 @@ public sealed partial class HistoryStore(string folder)
         var png = PngWriter.Encode(image, CompressionLevel.Fastest);
         WriteAtomic(ImagePath(id), png);
 
-        var thumb = Thumbnail(image);
-        var thumbPng = PngWriter.Encode(thumb, CompressionLevel.Fastest);
+        var thumbPng = PngWriter.Encode(Thumbnail(image), CompressionLevel.Fastest);
         WriteAtomic(ThumbPath(id), thumbPng);
 
         var entry = new HistoryEntry(id, info.Timestamp, info.Kind, info.AppName, info.WindowTitle,
@@ -105,9 +104,11 @@ public sealed partial class HistoryStore(string folder)
     /// </summary>
     internal void DeleteOrphans(DateTime utcNow)
     {
-        foreach (var file in Files().ToList())
+        var files = Files().ToList();
+        var paths = files.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
         {
-            bool complete = Path.GetExtension(file.Path) is not ".tmp" && File.Exists(MetaPath(file.Id)) && File.Exists(ImagePath(file.Id));
+            bool complete = Path.GetExtension(file.Path) is not ".tmp" && paths.Contains(MetaPath(file.Id)) && paths.Contains(ImagePath(file.Id));
             if (!complete && utcNow - File.GetLastWriteTimeUtc(file.Path) > s_orphanAge) TryDelete(file.Path);
         }
     }

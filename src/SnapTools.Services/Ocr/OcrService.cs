@@ -7,12 +7,10 @@ namespace SnapTools.Services.Ocr;
 
 /// <summary>
 /// Reconocimiento de texto con el motor de Windows, sin red ni dependencias. Usa los
-/// idiomas del perfil del usuario; si ninguno tiene OCR instalado, <see cref="IsAvailable"/> es false.
+/// idiomas del perfil del usuario; si ninguno tiene OCR instalado, <see cref="RecognizeAsync"/> devuelve null.
 /// </summary>
 public static class OcrService
 {
-    public static bool IsAvailable => OcrEngine.TryCreateFromUserProfileLanguages() is not null;
-
     /// <summary>Texto reconocido (una línea por línea detectada) o null si no hay motor de OCR.</summary>
     public static async Task<string?> RecognizeAsync(PixelBuffer image)
     {

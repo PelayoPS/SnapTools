@@ -5,7 +5,6 @@ namespace SnapTools.Core.Document;
 /// <summary>Color ARGB de 8 bits por canal (sin premultiplicar).</summary>
 public readonly record struct ArgbColor(byte A, byte R, byte G, byte B)
 {
-    public static readonly ArgbColor Transparent = new(0, 0, 0, 0);
     public static readonly ArgbColor White = new(255, 255, 255, 255);
     public static readonly ArgbColor Black = new(255, 0, 0, 0);
     public static readonly ArgbColor Red = new(255, 0xE8, 0x11, 0x23);
@@ -76,4 +75,8 @@ public sealed record TextStyle(
     bool Bold = false,
     bool Italic = false,
     ArgbColor? Background = null,
-    ArgbColor? Outline = null);
+    ArgbColor? Outline = null)
+{
+    /// <summary>Mismo estilo con la letra multiplicada.</summary>
+    public TextStyle Scaled(float scale) => this with { FontSize = Math.Clamp(FontSize * scale, 4, 1000) };
+}

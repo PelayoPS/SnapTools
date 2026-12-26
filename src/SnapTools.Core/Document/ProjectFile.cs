@@ -31,7 +31,6 @@ public static class ProjectFile
     public const int CurrentVersion = 1;
     private const string DocumentEntry = "document.json";
     private const string ImageEntry = "image.bgra";
-    private const long MaxImageBytes = 1L << 30; // 1 GiB: protege de archivos manipulados
 
     public static void Save(Stream stream, EditorDocument document, CompressionLevel level = CompressionLevel.Optimal) =>
         Save(stream, document.BaseImage, document.Info, document.State, level);
@@ -93,7 +92,7 @@ public static class ProjectFile
         }
         if (data.Version > CurrentVersion) throw new InvalidDataException(Strings.ProjectTooNew(data.Version));
         long bytes = (long)data.Width * data.Height * PixelBuffer.BytesPerPixel;
-        if (data.Width <= 0 || data.Height <= 0 || bytes > MaxImageBytes || imgEntry.Length != bytes)
+        if (data.Width <= 0 || data.Height <= 0 || bytes > PixelBuffer.MaxBytes || imgEntry.Length != bytes)
         {
             throw new InvalidDataException(Strings.ProjectBadSize);
         }

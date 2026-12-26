@@ -14,8 +14,6 @@ namespace SnapTools.Overlay;
 internal sealed unsafe class OverlayMonitorWindow : NativeWindow
 {
     private const string ClassName = "SnapTools.Overlay";
-    private const uint CS_DBLCLKS = 0x0008;
-    private const uint DT_END_ELLIPSIS = 0x8000;
 
     private readonly SelectionOverlay _owner;
     private readonly MonitorCapture _capture;
@@ -57,7 +55,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
 
         var b = capture.Monitor.Bounds;
         CreateHandle(ClassName, WS_EX.TOPMOST | WS_EX.TOOLWINDOW, WS.POPUP, b.X, b.Y, b.Width, b.Height,
-            cursorId: 0, classStyle: CS_DBLCLKS);
+            cursorId: 0, classStyle: CS.DBLCLKS);
         SetAccessibleName(owner.AccessibleName());
         // Las ventanas propias nunca aparecen en las capturas.
         User32.SetWindowDisplayAffinity(Handle, WDA.EXCLUDEFROMCAPTURE);
@@ -235,7 +233,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
     {
         int margin = TextMargin;
         var rc = new RECT(r.Left + margin, r.Top, r.Right - margin, r.Bottom);
-        uint flags = GDI.DT_SINGLELINE | GDI.DT_VCENTER | GDI.DT_NOPREFIX | DT_END_ELLIPSIS | (centered ? GDI.DT_CENTER : GDI.DT_LEFT);
+        uint flags = GDI.DT_SINGLELINE | GDI.DT_VCENTER | GDI.DT_NOPREFIX | GDI.DT_END_ELLIPSIS | (centered ? GDI.DT_CENTER : GDI.DT_LEFT);
         User32.DrawTextW(_backDc, text, text.Length, &rc, flags);
     }
 

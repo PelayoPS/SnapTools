@@ -30,6 +30,8 @@ public static class ToolKindExtensions
 /// <summary>Estilo recordado de una herramienta. Cada herramienta usa solo los campos que le afectan.</summary>
 public sealed record ToolStyleSettings
 {
+    public const float MinWidth = 1, MaxWidth = 100, MinFontSize = 6, MaxFontSize = 400;
+
     public string Color { get; set; } = "#E81123";
     public float Width { get; set; } = 4;
     public float Opacity { get; set; } = 1;
@@ -50,9 +52,9 @@ public sealed record ToolStyleSettings
 
     public ToolStyleSettings Normalize()
     {
-        Width = Math.Clamp(Width, 1, 100);
+        Width = Math.Clamp(Width, MinWidth, MaxWidth);
         Opacity = Math.Clamp(Opacity, 0.05f, 1);
-        FontSize = Math.Clamp(FontSize, 6, 400);
+        FontSize = Math.Clamp(FontSize, MinFontSize, MaxFontSize);
         RedactionStrength = Math.Clamp(RedactionStrength, RedactionObject.MinStrength, RedactionObject.MaxStrength);
         if (!ArgbColor.TryParse(Color, out _)) Color = "#E81123";
         if (!ArgbColor.TryParse(FillColor, out _)) FillColor = Color;
@@ -106,6 +108,11 @@ public sealed class EditorSettings
         var text = color.ToString();
         RecentColors.RemoveAll(c => string.Equals(c, text, StringComparison.OrdinalIgnoreCase));
         RecentColors.Insert(0, text);
+        TrimRecentColors();
+    }
+
+    private void TrimRecentColors()
+    {
         if (RecentColors.Count > MaxRecentColors) RecentColors.RemoveRange(MaxRecentColors, RecentColors.Count - MaxRecentColors);
     }
 
@@ -168,7 +175,7 @@ public sealed class EditorSettings
         Presentation = (Presentation ?? new PresentationSettings()).Normalize();
         foreach (var style in Tools.Values) style?.Normalize();
         RecentColors.RemoveAll(c => !ArgbColor.TryParse(c, out _));
-        if (RecentColors.Count > MaxRecentColors) RecentColors.RemoveRange(MaxRecentColors, RecentColors.Count - MaxRecentColors);
+        TrimRecentColors();
         if (!LastTool.IsRememberable()) LastTool = ToolKind.Arrow;
         return this;
     }
@@ -210,11 +217,11 @@ public sealed record PresentationSettings
 
     public PresentationSettings Normalize()
     {
-        BorderWidth = Math.Clamp(BorderWidth, 1, 200);
-        CornerRadius = Math.Clamp(CornerRadius, 1, 500);
-        ShadowBlur = Math.Clamp(ShadowBlur, 0, 200);
-        ShadowOffsetX = Math.Clamp(ShadowOffsetX, -200, 200);
-        ShadowOffsetY = Math.Clamp(ShadowOffsetY, -200, 200);
+        BorderWidth = Math.Clamp(BorderWidth, 1, Document.Presentation.MaxBorderWidth);
+        CornerRadius = Math.Clamp(CornerRadius, 1, Document.Presentation.MaxCornerRadius);
+        ShadowBlur = Math.Clamp(ShadowBlur, 0, Document.Presentation.MaxShadowBlur);
+        ShadowOffsetX = Math.Clamp(ShadowOffsetX, -Document.Presentation.MaxShadowOffset, Document.Presentation.MaxShadowOffset);
+        ShadowOffsetY = Math.Clamp(ShadowOffsetY, -Document.Presentation.MaxShadowOffset, Document.Presentation.MaxShadowOffset);
         if (!ArgbColor.TryParse(BorderColor, out _)) BorderColor = "#202020";
         if (!ArgbColor.TryParse(ShadowColor, out _)) ShadowColor = "#6E000000";
         return this;

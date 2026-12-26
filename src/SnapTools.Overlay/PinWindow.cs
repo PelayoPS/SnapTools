@@ -65,8 +65,8 @@ public sealed unsafe class PinWindow : NativeWindow
         int y = screenRect?.Y ?? wa.Y + (wa.Height - h) / 2;
 
         CreateHandle("SnapTools.Pin", WS_EX.TOPMOST | WS_EX.TOOLWINDOW | WS_EX.LAYERED, WS.POPUP, x, y, w, h,
-            cursorId: IDC.SIZEALL, classStyle: 0x0008 /* CS_DBLCLKS */);
-        User32.SetLayeredWindowAttributes(Handle, 0, _opacity, 2 /* LWA_ALPHA */);
+            cursorId: IDC.SIZEALL, classStyle: CS.DBLCLKS);
+        User32.SetLayeredWindowAttributes(Handle, 0, _opacity, LWA.ALPHA);
         SetAccessibleName(Strings.PinName(image.Width, image.Height));
         User32.ShowWindow(Handle, SW.SHOW);
         User32.SetForegroundWindow(Handle);
@@ -79,22 +79,19 @@ public sealed unsafe class PinWindow : NativeWindow
 
     protected override nint WndProc(uint msg, nint wParam, nint lParam, ref bool handled)
     {
+        handled = true;
         switch (msg)
         {
             case WM.NCHITTEST:
-                handled = true;
                 return HT.CAPTION; // toda la ventana se arrastra
             case WM.NCLBUTTONDBLCLK:
-                handled = true;
                 Dispose();
                 return 0;
             case WM.CONTEXTMENU:
-                handled = true;
                 ShowMenu(LoWord(lParam), HiWord(lParam));
                 return 0;
             case WM.MOUSEWHEEL:
             {
-                handled = true;
                 int delta = HiWord(wParam);
                 bool ctrl = (LoWord(wParam) & 0x0008) != 0; // MK_CONTROL
                 if (ctrl) SetOpacity(_opacity + (delta > 0 ? 25 : -25));
@@ -102,28 +99,24 @@ public sealed unsafe class PinWindow : NativeWindow
                 return 0;
             }
             case WM.KEYDOWN:
-                handled = true;
                 OnKey((int)wParam);
                 return 0;
             case WM.PAINT:
-                handled = true;
                 GdiKit.DoubleBuffered(Handle, Paint);
                 return 0;
             case WM.PRINTCLIENT:
-                handled = true;
                 User32.GetClientRect(Handle, out var client);
                 Paint(wParam, client);
                 return 0;
             case WM.ERASEBKGND:
-                handled = true;
                 return 1;
             case WM.TIMER when wParam == TimerLabel:
-                handled = true;
                 User32.KillTimer(Handle, TimerLabel);
                 _label = null;
                 Invalidate();
                 return 0;
         }
+        handled = false;
         return 0;
     }
 
@@ -184,7 +177,7 @@ public sealed unsafe class PinWindow : NativeWindow
     private void SetOpacity(int value)
     {
         _opacity = (byte)Math.Clamp(value, 40, 255);
-        User32.SetLayeredWindowAttributes(Handle, 0, _opacity, 2);
+        User32.SetLayeredWindowAttributes(Handle, 0, _opacity, LWA.ALPHA);
         ShowLabel(Strings.PinOpacity((int)Math.Round(_opacity * 100 / 255.0)));
     }
 

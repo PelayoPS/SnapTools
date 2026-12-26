@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.Graphics.Canvas;
 using Shouldly;
 using SnapTools.Core.Document;
@@ -7,7 +6,6 @@ using SnapTools.Core.Geometry;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Settings;
 using SnapTools.Services.Export;
-using Windows.Graphics.Imaging;
 
 namespace SnapTools.Effects.Tests;
 
@@ -67,7 +65,7 @@ public class RedactionSecurityTests
         var doc = new EditorDocument(original.Clone(), new CaptureInfo(DateTime.Now, CaptureKind.Region, null, null, 96));
         const float strength = 12; // intensidad por defecto de la herramienta
         doc.History.Apply(doc.State.Add(new RedactionObject(doc.NewId(),
-            new RectF(Secret.X, Secret.Y, Secret.Width, Secret.Height), kind, strength, ArgbColor.Black)), "censura");
+            RectF.From(Secret), kind, strength, ArgbColor.Black)), "censura");
 
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var rendered = DocumentRenderer.Render(doc, device);
@@ -75,7 +73,7 @@ public class RedactionSecurityTests
         using var file = new MemoryStream();
         await ImageEncoder.EncodeAsync(rendered, file, format, quality);
         var bytes = file.ToArray();
-        var decoded = format == ExportFormat.WebP ? WebPCodec.Decode(bytes) : await DecodeWicAsync(bytes);
+        var decoded = format == ExportFormat.WebP ? WebPCodec.Decode(bytes) : await TestImages.DecodeAsync(bytes);
         decoded.Width.ShouldBe(original.Width);
 
         // 1. Ningún bloque de la zona, a la escala de la censura y alineado con ella, se parece al
@@ -115,7 +113,7 @@ public class RedactionSecurityTests
         var original = SecretImage();
         var doc = new EditorDocument(original.Clone(), new CaptureInfo(DateTime.Now, CaptureKind.Region, null, null, 96));
         doc.History.Apply(doc.State.Add(new RedactionObject(doc.NewId(),
-            new RectF(Secret.X, Secret.Y, Secret.Width, Secret.Height), RedactionKind.Solid, 10, ArgbColor.Black)), "censura");
+            RectF.From(Secret), RedactionKind.Solid, 10, ArgbColor.Black)), "censura");
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var rendered = DocumentRenderer.Render(doc, device);
         rendered.GetPixel(Secret.X + 5, Secret.Y + 5).ShouldBe(0xFF000000u);
@@ -130,22 +128,13 @@ public class RedactionSecurityTests
         var blue = ArgbColor.FromRgb(0, 0, 255);
         doc.History.Apply(doc.State
             .Add(new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(50, 40, 20, 20), new StrokeStyle(red, 1), FillMode.Fill, red))
-            .Add(new RedactionObject(doc.NewId(), new RectF(Secret.X, Secret.Y, Secret.Width, Secret.Height), RedactionKind.Solid, 10, ArgbColor.White))
+            .Add(new RedactionObject(doc.NewId(), RectF.From(Secret), RedactionKind.Solid, 10, ArgbColor.White))
             .Add(new ShapeObject(doc.NewId(), ShapeKind.Rectangle, new RectF(100, 40, 20, 20), new StrokeStyle(blue, 1), FillMode.Fill, blue)), "objetos");
 
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         var rendered = DocumentRenderer.Render(doc, device);
         rendered.GetPixel(60, 50).ShouldBe(0xFFFFFFFFu); // el rectángulo rojo quedó debajo de la caja blanca
         rendered.GetPixel(110, 50).ShouldBe(0xFF0000FFu); // el azul está encima
-    }
-
-    private static async Task<PixelBuffer> DecodeWicAsync(byte[] bytes)
-    {
-        using var stream = new MemoryStream(bytes).AsRandomAccessStream();
-        var decoder = await BitmapDecoder.CreateAsync(stream);
-        var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
-            new BitmapTransform(), ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
-        return new PixelBuffer((int)decoder.PixelWidth, (int)decoder.PixelHeight, data.DetachPixelData());
     }
 
     /// <summary>Correlación de Pearson de la luminancia en un bloque (0 si uno de los dos es uniforme).</summary>

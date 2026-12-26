@@ -13,13 +13,10 @@ public sealed class UiDispatcher : NativeWindow
     private readonly ConcurrentQueue<Action> _queue = new();
     private readonly int _threadId;
 
-    public static UiDispatcher? Current { get; private set; }
-
     public UiDispatcher()
     {
         _threadId = Environment.CurrentManagedThreadId;
         CreateHandle("SnapTools.Dispatcher", 0, 0, 0, 0, 0, 0, HWND_.MESSAGE, cursorId: 0);
-        Current = this;
     }
 
     public bool CheckAccess() => Environment.CurrentManagedThreadId == _threadId;

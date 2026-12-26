@@ -234,8 +234,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         CloseMainWindow();
         PublishedApp.WaitUntil("el aviso", () => Native.FindWindowW("SnapTools.Toast", null) != 0);
         resident.HasExited.ShouldBeFalse();
-        app.Launch("--exit");
-        resident.WaitForExit(10000).ShouldBeTrue();
+        app.Exit(resident);
 
         // Con el aviso ya visto no se repite.
         resident = app.LaunchResident();
@@ -243,8 +242,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         Thread.Sleep(700);
         Native.FindWindowW("SnapTools.Toast", null).ShouldBe(0);
         resident.HasExited.ShouldBeFalse();
-        app.Launch("--exit");
-        resident.WaitForExit(10000).ShouldBeTrue();
+        app.Exit(resident);
 
         app.WriteSettings("""{ "language": "en", "welcomeShown": true, "keepInTray": false }""");
         resident = app.LaunchResident();
@@ -275,8 +273,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
 
     private static void NewCapture(nint window)
     {
-        var button = PublishedApp.WaitFor("el botón Nueva", () => PublishedApp.Named(AutomationElement.FromHandle(window), "New capture"));
-        ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        PublishedApp.Click(AutomationElement.FromHandle(window), "New capture");
     }
 
     /// <summary>Avisa una vez de la versión nueva, se puede desactivar y el residente nunca se conecta.</summary>
@@ -288,7 +285,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         var resident = app.LaunchResident();
         Thread.Sleep(2500);
         feed.Requests.ShouldBeEmpty("está desactivado");
-        Exit(resident);
+        app.Exit(resident);
 
         app.WriteSettings("""{ "language": "en", "welcomeShown": true }""");
         resident = app.LaunchResident();
@@ -296,21 +293,15 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         Native.FindWindowW("SnapTools.Toast", "SnapTools 99.0.0-alpha.1 is available").ShouldNotBe(0);
         Native.CountSockets(resident.Id).ShouldBe(0);
         feed.Requests.ShouldBe(["SnapTools"], "una consulta, sin más identificación que el nombre de la app");
-        Exit(resident);
+        app.Exit(resident);
 
         // Ya se ha consultado esta semana.
         resident = app.LaunchResident();
         Thread.Sleep(2500);
         feed.Requests.Count.ShouldBe(1);
         Native.FindWindowW("SnapTools.Toast", null).ShouldBe(0);
-        Exit(resident);
+        app.Exit(resident);
         app.ShouldHaveNoErrors();
-
-        void Exit(System.Diagnostics.Process process)
-        {
-            app.Launch("--exit");
-            process.WaitForExit(10000).ShouldBeTrue();
-        }
     });
 
     [Theory]
@@ -322,8 +313,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         using var feed = new ReleaseServer(response);
         app.WriteSettings("""{ "language": "en", "welcomeShown": true, "checkForUpdates": false }""");
         var (process, window) = app.Open("--settings");
-        var search = PublishedApp.WaitFor("el botón", () => PublishedApp.Named(window, "Look for updates now"));
-        ((InvokePattern)search.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        PublishedApp.Click(window, "Look for updates now");
         PublishedApp.WaitFor(expected, () => PublishedApp.Named(window, expected));
         Native.CountSockets(process.Id).ShouldBe(0);
         app.Close(process, window);
@@ -342,8 +332,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         (resident.PrivateMemorySize64 / (1024 * 1024)).ShouldBeLessThan(40);
         Native.CountSockets(resident.Id).ShouldBe(0);
 
-        app.Launch("--exit");
-        resident.WaitForExit(10000).ShouldBeTrue("--exit cierra el proceso residente");
+        app.Exit(resident);
         resident.ExitCode.ShouldBe(0);
         app.ShouldHaveNoErrors();
     });

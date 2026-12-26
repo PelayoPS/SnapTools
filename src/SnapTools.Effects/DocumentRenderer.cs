@@ -30,7 +30,7 @@ public static class DocumentRenderer
     public static void DrawScene(CanvasDrawingSession ds, CanvasBitmap baseImage, IReadOnlyList<Annotation> objects,
         CanvasImageInterpolation interpolation = CanvasImageInterpolation.Linear, RedactionCompositor? compositor = null)
     {
-        int last = LastRedaction(objects);
+        int last = LastIndexOf<RedactionObject>(objects);
         var size = baseImage.SizeInPixels;
         var source = new Rect(0, 0, size.Width, size.Height);
         if (last < 0)
@@ -52,11 +52,7 @@ public static class DocumentRenderer
     /// </summary>
     internal static void DrawObjects(CanvasDrawingSession ds, IReadOnlyList<Annotation> objects, int from, int to, Rect imageBounds)
     {
-        int lastSpot = -1;
-        for (int i = objects.Count - 1; i >= 0; i--)
-        {
-            if (objects[i] is SpotlightObject) { lastSpot = i; break; }
-        }
+        int lastSpot = LastIndexOf<SpotlightObject>(objects);
         for (int i = from; i < to; i++)
         {
             if (i == lastSpot) DrawSpotlights(ds, objects, imageBounds);
@@ -123,13 +119,13 @@ public static class DocumentRenderer
             using var silhouette = new CanvasCommandList(device);
             using (var cl = silhouette.CreateDrawingSession())
             {
-                cl.FillRoundedRectangle(shapeRect, outer, outer, Colors(presentation.ShadowColor.WithAlpha(255)));
+                cl.FillRoundedRectangle(shapeRect, outer, outer, AnnotationRenderer.ToColor(presentation.ShadowColor.WithAlpha(255)));
             }
             using var shadow = new ShadowEffect
             {
                 Source = silhouette,
                 BlurAmount = MathF.Max(0.01f, presentation.ShadowBlur / 2),
-                ShadowColor = Colors(presentation.ShadowColor),
+                ShadowColor = AnnotationRenderer.ToColor(presentation.ShadowColor),
                 Optimization = EffectOptimization.Quality,
             };
             ds.DrawImage(shadow, presentation.ShadowOffset);
@@ -137,7 +133,7 @@ public static class DocumentRenderer
 
         if (presentation.BorderWidth > 0)
         {
-            ds.FillRoundedRectangle(shapeRect, outer, outer, Colors(presentation.BorderColor.WithAlpha(255)));
+            ds.FillRoundedRectangle(shapeRect, outer, outer, AnnotationRenderer.ToColor(presentation.BorderColor.WithAlpha(255)));
         }
 
         float inner = MathF.Max(0, presentation.CornerRadius);
@@ -180,16 +176,15 @@ public static class DocumentRenderer
         }
     }
 
-    internal static int LastRedaction(IReadOnlyList<Annotation> objects)
+    /// <summary>Posición del objeto más alto de un tipo, o -1.</summary>
+    internal static int LastIndexOf<T>(IReadOnlyList<Annotation> objects) where T : Annotation
     {
         for (int i = objects.Count - 1; i >= 0; i--)
         {
-            if (objects[i] is RedactionObject) return i;
+            if (objects[i] is T) return i;
         }
         return -1;
     }
-
-    private static Color Colors(ArgbColor c) => AnnotationRenderer.ToColor(c);
 }
 
 /// <summary>
@@ -219,12 +214,10 @@ public sealed class RedactionCompositor(ICanvasResourceCreator device) : IDispos
         _key = [.. KeyOf(objects, count)];
 
         int start = 0;
-        bool first = true;
         for (int i = 0; i < count; i++)
         {
             if (objects[i] is not RedactionObject redaction) continue;
-            DrawSegment(baseImage, objects, start, i, first);
-            first = false;
+            DrawSegment(baseImage, objects, start, i, includeBase: start == 0);
             ApplyRedaction(_target, redaction);
             start = i + 1;
         }

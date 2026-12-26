@@ -61,6 +61,9 @@ public readonly record struct Hotkey(KeyModifiers Modifiers, int Key)
         return true;
     }
 
+    /// <summary>Impr Pant sola: Windows 11 suele reservarla para Recortes.</summary>
+    public bool IsPlainPrintScreen => this == new Hotkey(KeyModifiers.None, 0x2C);
+
     /// <summary>
     /// Se puede registrar como atajo global sin estorbar al escribir: necesita Ctrl, Alt o Win, salvo
     /// con las teclas que no escriben nada (Impr Pant, Pausa y F1-F24).

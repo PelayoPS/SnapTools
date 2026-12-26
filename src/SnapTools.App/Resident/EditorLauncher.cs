@@ -27,8 +27,8 @@ internal sealed class EditorLauncher : IDisposable
         var pipeName = ImageChannel.NewPipeName();
         var server = new ImageChannel.Server(pipeName);
         var psi = new ProcessStartInfo(AppPaths.ExecutablePath) { UseShellExecute = false };
-        psi.ArgumentList.Add("--editor");
-        psi.ArgumentList.Add("--pipe");
+        psi.ArgumentList.Add(UiProcess.Editor);
+        psi.ArgumentList.Add(UiProcess.Pipe);
         psi.ArgumentList.Add(pipeName);
         var process = Process.Start(psi) ?? throw new InvalidOperationException(Strings.EditorProcessFailed);
         _pending = new Pending(server, process);

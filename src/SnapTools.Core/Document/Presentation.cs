@@ -17,6 +17,9 @@ public sealed record Presentation(
     float ShadowBlur,
     Vector2 ShadowOffset)
 {
+    /// <summary>Límites, en píxeles: los mismos para lo que ofrece el editor y para lo que se carga de un archivo.</summary>
+    public const float MaxBorderWidth = 200, MaxCornerRadius = 500, MaxShadowBlur = 200, MaxShadowOffset = 200;
+
     public static readonly Presentation None = new(0, ArgbColor.Black, 0, false, ArgbColor.Black.WithAlpha(110), 16, new Vector2(0, 6));
 
     [System.Text.Json.Serialization.JsonIgnore]
@@ -63,14 +66,14 @@ public sealed record Presentation(
 
     /// <summary>Forma con borde (contenido + grosor del borde).</summary>
     public RectF ShapeBounds(PixelRect content) =>
-        new RectF(content.X, content.Y, content.Width, content.Height).Inflate(MathF.Max(0, BorderWidth));
+        RectF.From(content).Inflate(MathF.Max(0, BorderWidth));
 
     public Presentation Normalize() => this with
     {
-        BorderWidth = Math.Clamp(BorderWidth, 0, 200),
-        CornerRadius = Math.Clamp(CornerRadius, 0, 500),
-        ShadowBlur = Math.Clamp(ShadowBlur, 0, 200),
-        ShadowOffset = Vector2.Clamp(ShadowOffset, new Vector2(-200), new Vector2(200)),
+        BorderWidth = Math.Clamp(BorderWidth, 0, MaxBorderWidth),
+        CornerRadius = Math.Clamp(CornerRadius, 0, MaxCornerRadius),
+        ShadowBlur = Math.Clamp(ShadowBlur, 0, MaxShadowBlur),
+        ShadowOffset = Vector2.Clamp(ShadowOffset, new Vector2(-MaxShadowOffset), new Vector2(MaxShadowOffset)),
     };
 }
 
@@ -78,5 +81,4 @@ public sealed record Presentation(
 public readonly record struct EdgeInsets(int Left, int Top, int Right, int Bottom)
 {
     public int Horizontal => Left + Right;
-    public int Vertical => Top + Bottom;
 }

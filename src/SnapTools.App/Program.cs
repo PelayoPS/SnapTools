@@ -34,9 +34,9 @@ public static class Program
 #endif
 
         // "Abrir con" del Explorador pasa la ruta sin más: se trata como --open.
-        if (args is [var single] && !single.StartsWith("--", StringComparison.Ordinal) && File.Exists(single)) args = ["--open", single];
+        if (args is [var single] && !single.StartsWith("--", StringComparison.Ordinal) && File.Exists(single)) args = [UiProcess.Open, single];
 
-        bool uiProcess = args.Length > 0 && args[0] is "--editor" or UiProcess.Settings or UiProcess.History or UiProcess.Welcome or UiProcess.Main or UiProcess.Open;
+        bool uiProcess = args.Length > 0 && args[0] is UiProcess.Editor or UiProcess.Settings or UiProcess.History or UiProcess.Welcome or UiProcess.Main or UiProcess.Open;
 #if SPIKE
         uiProcess |= args is ["--spike", ..];
 #endif

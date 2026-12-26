@@ -2,10 +2,8 @@ using System.Diagnostics;
 using System.Numerics;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
-using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -48,12 +46,6 @@ public sealed partial class EditorWindow : Window
         (ToolKind.Eyedropper, "\uEF3C", () => Strings.ToolEyedropper, VirtualKey.I),
     ];
 
-    private static readonly string[] Fonts =
-    [
-        "Segoe UI", "Segoe UI Variable Display", "Arial", "Calibri", "Cambria", "Cascadia Code", "Consolas",
-        "Comic Sans MS", "Georgia", "Impact", "Times New Roman", "Verdana",
-    ];
-
     private readonly EditorDocument _document;
     private readonly IEditorHost _host;
     // Copia propia de los ajustes del editor y cómo estaban al abrirlo: al cerrar se guarda solo lo que ha cambiado aquí.
@@ -62,14 +54,11 @@ public sealed partial class EditorWindow : Window
     private string _theme;
     private readonly EditorCanvas _canvas;
     private readonly Grid _root;
-    private readonly StackPanel _properties;
+    private readonly PropertiesBar _properties;
     private readonly Dictionary<ToolKind, ToggleButton> _toolButtons = [];
     private readonly Button _undo, _redo, _zoomLabel;
     private readonly TextBlock _status, _cursorText, _sizeText;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _statusTimer;
-    private Action<ArgbColor>? _eyedropperTarget;
-    private bool _updatingCropFields;
-    private NumberInput? _cropWidth, _cropHeight;
     private readonly StackPanel _savedActions;
     private readonly ToggleButton _frameButton;
     private string? _lastSavedPath;
@@ -91,19 +80,13 @@ public sealed partial class EditorWindow : Window
 
         var editor = _settings;
         _canvas = new EditorCanvas(document, kind => editor.StyleFor(kind));
+        _properties = new PropertiesBar(_canvas, document, editor, DeleteSelection, ShowStatus);
 
-        _root = new Grid();
-        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _root = new Grid().Rows(GridLength.Auto, GridLength.Auto, Star, GridLength.Auto);
 
         // --- Barra de herramientas
-        var toolbar = new Grid { Padding = new Thickness(8, 6, 8, 2), ColumnSpacing = 8 };
         // Las herramientas ocupan el espacio libre y se desplazan si no caben: Nueva y Guardar/Copiar/Más siempre visibles.
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var toolbar = new Grid { Padding = new Thickness(8, 6, 8, 2), ColumnSpacing = 8 }.Columns(GridLength.Auto, Star, GridLength.Auto);
 
         // La primera, como en la Herramienta Recortes.
         var newCapture = new Button { Content = Labeled("\uE710", Strings.NewCapture), VerticalAlignment = VerticalAlignment.Top };
@@ -121,12 +104,11 @@ public sealed partial class EditorWindow : Window
         };
         foreach (var (kind, glyph, tip, _) in ToolDefs)
         {
-            var button = new ToggleButton { Content = kind == ToolKind.Counter ? CounterIcon() : Icon(glyph), Padding = s_iconPadding };
+            var button = new ToggleButton { Content = kind == ToolKind.Counter ? CounterIcon() : Icon(glyph), Padding = IconPadding };
             button.Tip(tip());
             button.Click += (_, _) =>
             {
-                if (kind == ToolKind.Eyedropper) _eyedropperTarget = null;
-                _canvas.SetTool(kind);
+                SelectTool(kind);
                 button.IsChecked = true; // pulsar la herramienta activa no la desmarca
                 ReturnFocus(button);
             };
@@ -135,8 +117,8 @@ public sealed partial class EditorWindow : Window
             if (kind is ToolKind.Select or ToolKind.Ellipse or ToolKind.Text) tools.Children.Add(Separator());
         }
 
-        _undo = IconButton("\uE7A7", Strings.Undo, Undo);
-        _redo = IconButton("\uE7A6", Strings.Redo, Redo);
+        _undo = CommandButton("\uE7A7", Strings.Undo, Undo);
+        _redo = CommandButton("\uE7A6", Strings.Redo, Redo);
         tools.Children.Add(Separator());
         tools.Children.Add(_undo);
         tools.Children.Add(_redo);
@@ -145,13 +127,13 @@ public sealed partial class EditorWindow : Window
         toolbar.Children.Add(toolsHost);
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top };
-        _frameButton = new ToggleButton { Content = Icon("\uE81E"), Padding = s_iconPadding };
+        _frameButton = new ToggleButton { Content = Icon("\uE81E"), Padding = IconPadding };
         _frameButton.Tip(Strings.Frame);
         var frameFlyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         _frameButton.Click += (_, _) =>
         {
             _frameButton.IsChecked = !_document.State.Presentation.IsNone; // el estado lo marca el documento
-            frameFlyout.Content = BuildFramePanel();
+            frameFlyout.Content = _properties.BuildFramePanel();
             frameFlyout.ShowAt(_frameButton);
         };
         right.Children.Add(_frameButton);
@@ -172,8 +154,7 @@ public sealed partial class EditorWindow : Window
         _root.Children.Add(toolbar);
 
         // --- Barra de propiedades
-        _properties = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        var propertiesHost = HorizontalScroller(_properties);
+        var propertiesHost = HorizontalScroller(_properties.View);
         propertiesHost.Padding = new Thickness(12, 4, 12, 6);
         propertiesHost.MinHeight = 44;
         Grid.SetRow(propertiesHost, 1);
@@ -190,9 +171,8 @@ public sealed partial class EditorWindow : Window
         _root.Children.Add(canvasBorder);
 
         // --- Barra de estado
-        var statusBar = new Grid { Padding = new Thickness(12, 3, 8, 3), ColumnSpacing = 16 };
-        statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (int i = 0; i < 4; i++) statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var statusBar = new Grid { Padding = new Thickness(12, 3, 8, 3), ColumnSpacing = 16 }
+            .Columns(Star, GridLength.Auto, GridLength.Auto, GridLength.Auto, GridLength.Auto);
         _status = new TextBlock { FontSize = 12, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         _cursorText = new TextBlock { FontSize = 12, Opacity = 0.7, MinWidth = 90, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         _sizeText = new TextBlock { FontSize = 12, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
@@ -201,10 +181,10 @@ public sealed partial class EditorWindow : Window
         _zoomLabel.Tip(Strings.ZoomActual);
         // El zoom va aquí y no arriba: así todas las herramientas caben con el ancho mínimo de la ventana.
         var zoom = Horizontal(2,
-            IconButton("\uE71F", Strings.ZoomOut, () => _canvas.ZoomStep(-1), small: true),
+            CommandButton("\uE71F", Strings.ZoomOut, () => _canvas.ZoomStep(-1), small: true),
             _zoomLabel,
-            IconButton("\uE8A3", Strings.ZoomIn, () => _canvas.ZoomStep(+1), small: true),
-            IconButton("\uE9A6", Strings.ZoomFit, () => _canvas.ZoomFit(), small: true));
+            CommandButton("\uE8A3", Strings.ZoomIn, () => _canvas.ZoomStep(+1), small: true),
+            CommandButton("\uE9A6", Strings.ZoomFit, () => _canvas.ZoomFit(), small: true));
         _savedActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Visibility = Visibility.Collapsed };
         _savedActions.Children.Add(SmallButton(Strings.ShowInFolder, () => { if (_lastSavedPath is { } p) _host.ShowInFolder(p); }));
         _savedActions.Children.Add(SmallButton(Strings.OpenWith, () => { if (_lastSavedPath is { } p) _host.OpenWith(Hwnd, p); }));
@@ -232,10 +212,9 @@ public sealed partial class EditorWindow : Window
         };
 
         // --- Eventos
-        _canvas.ToolChanged += OnToolChanged;
         _canvas.SelectionChanged += () =>
         {
-            ShowSelectionProperties();
+            _properties.ShowSelection();
             UpdateHint();
             AnnounceSelection();
         };
@@ -257,9 +236,9 @@ public sealed partial class EditorWindow : Window
         };
         _canvas.ViewChanged += UpdateZoomLabel; // el resto de UpdateCommands solo cambia con el documento
         _canvas.CursorMoved += p => _cursorText.Text = p is { } v ? $"{(int)MathF.Floor(v.X)}, {(int)MathF.Floor(v.Y)}" : "";
-        _canvas.ColorPicked += OnColorPicked;
+        _canvas.ColorPicked += _properties.OnColorPicked;
         _canvas.FirstDraw += () => FirstDraw?.Invoke();
-        _canvas.GetTool<Tools.CropTool>(ToolKind.Crop).RectChanged += UpdateCropFields;
+        _canvas.GetTool<Tools.CropTool>(ToolKind.Crop).RectChanged += _properties.UpdateCropFields;
 
         _root.PreviewKeyDown += OnPreviewKeyDown;
         _root.PreviewKeyUp += (_, e) =>
@@ -285,6 +264,7 @@ public sealed partial class EditorWindow : Window
         var startTool = editor.LastTool;
         _canvas.SetTool(startTool == ToolKind.Select ? ToolKind.Arrow : startTool);
         if (startTool == ToolKind.Select) _canvas.SetTool(ToolKind.Select);
+        _canvas.ToolChanged += OnToolChanged; // después de elegir la inicial: la barra se monta una sola vez
         OnToolChanged();
         UpdateCommands();
         _root.Loaded += (_, _) => _canvas.FocusCanvas();
@@ -543,48 +523,49 @@ public sealed partial class EditorWindow : Window
             case VirtualKey.Z when shift:
             case VirtualKey.Y:
                 Redo();
-                return true;
+                break;
             case VirtualKey.Z:
                 Undo();
-                return true;
+                break;
             case VirtualKey.C:
                 Copy();
-                return true;
+                break;
             case VirtualKey.S when shift:
                 _ = SaveAsAsync();
-                return true;
+                break;
             case VirtualKey.S:
                 _ = SaveAsync();
-                return true;
+                break;
             case VirtualKey.A:
                 _canvas.SelectAll();
-                return true;
+                break;
             case VirtualKey.R:
                 Orient(shift ? OrientationOp.RotateLeft : OrientationOp.RotateRight);
-                return true;
+                break;
             case VirtualKey.O:
                 _host.OpenFileDialog(Hwnd);
-                return true;
+                break;
             case VirtualKey.N:
                 NewCapture();
-                return true;
+                break;
             case VirtualKey.Number0 or VirtualKey.NumberPad0:
                 _canvas.ZoomFit();
-                return true;
+                break;
             case VirtualKey.Number1 or VirtualKey.NumberPad1:
                 _canvas.ZoomActual();
-                return true;
+                break;
             case VirtualKey.Add or (VirtualKey)187: // '+' en el teclado principal
                 _canvas.ZoomStep(+1);
-                return true;
+                break;
             case VirtualKey.Subtract or (VirtualKey)189: // '-'
                 _canvas.ZoomStep(-1);
-                return true;
+                break;
             case VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down when !onControl:
                 return _canvas.HandleKey(key, new Modifiers(shift, Ctrl: true, Alt: false));
             default:
                 return false;
         }
+        return true;
     }
 
     private bool HandleKey(VirtualKey key, Modifiers mods)
@@ -610,11 +591,16 @@ public sealed partial class EditorWindow : Window
         foreach (var (kind, _, _, shortcut) in ToolDefs)
         {
             if (key != shortcut) continue;
-            if (kind == ToolKind.Eyedropper) _eyedropperTarget = null;
-            _canvas.SetTool(kind);
+            SelectTool(kind);
             return true;
         }
         return false;
+    }
+
+    private void SelectTool(ToolKind kind)
+    {
+        if (kind == ToolKind.Eyedropper) _properties.ClearEyedropperTarget();
+        _canvas.SetTool(kind);
     }
 
     // ---------------------------------------------------------------- Estado de la interfaz
@@ -622,7 +608,7 @@ public sealed partial class EditorWindow : Window
     private void OnToolChanged()
     {
         foreach (var (kind, button) in _toolButtons) button.IsChecked = kind == _canvas.CurrentTool;
-        RebuildProperties();
+        _properties.Rebuild();
         UpdateHint();
     }
 
@@ -666,7 +652,7 @@ public sealed partial class EditorWindow : Window
     /// <summary>Al deshacer o rehacer, el objeto elegido puede tener otro color o grosor: la barra lo refleja.</summary>
     private void ShowSelectionStyle()
     {
-        if (_canvas.CurrentTool is ToolKind.Select or ToolKind.Text && _canvas.Selection.Count > 0) RebuildProperties();
+        if (_canvas.CurrentTool is ToolKind.Select or ToolKind.Text && _canvas.Selection.Count > 0) _properties.Rebuild();
     }
 
     private void DeleteSelection()
@@ -710,377 +696,11 @@ public sealed partial class EditorWindow : Window
         };
     }
 
-    private void OnColorPicked(ArgbColor color)
-    {
-        var target = _eyedropperTarget;
-        _eyedropperTarget = null;
-        _settings.AddRecentColor(color);
-        ShowStatus(Strings.ColorPicked(color.ToString()));
-        if (target is not null)
-        {
-            // La barra se reconstruye al volver a la herramienta anterior; aplicamos después.
-            DispatcherQueue.TryEnqueue(() => target(color));
-            return;
-        }
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (EditContext() is { } ctx) ChangeStyle(ctx, s => s.Color = color.ToString(), "color");
-            RebuildProperties();
-        });
-    }
-
-    // ---------------------------------------------------------------- Propiedades
-
-    /// <param name="Kind">Tipo de objeto al que pertenecen las propiedades.</param>
-    /// <param name="Style">Lo que muestra la barra.</param>
-    /// <param name="ApplyAs">Herramienta activa.</param>
-    private sealed record Context(ToolKind Kind, ToolStyleSettings Style, ToolKind ApplyAs)
-    {
-        /// <summary>
-        /// Objetos que se editan; null = los que estén seleccionados al hacer el cambio. Se fijan al
-        /// montar la barra: un número escrito se confirma al perder el foco, cuando la selección puede ser ya otra.
-        /// </summary>
-        public int[]? Targets { get; set; }
-    }
-
-    private Context? _shown;
-
-    /// <summary>
-    /// Qué estilo edita la barra: el de la herramienta de dibujo activa (se recuerda) o, con la
-    /// herramienta de selección, el del primer objeto seleccionado (solo se aplica a la selección).
-    /// </summary>
-    private Context? EditContext()
-    {
-        var tool = _canvas.CurrentTool;
-        if (tool is ToolKind.Pen or ToolKind.Highlighter or ToolKind.Arrow or ToolKind.Line or ToolKind.Rectangle or ToolKind.Ellipse
-            or ToolKind.Redact or ToolKind.Counter or ToolKind.Spotlight)
-        {
-            return new Context(tool, _settings.StyleFor(tool), tool);
-        }
-        if (tool == ToolKind.Text)
-        {
-            // Con un texto elegido (se está editando o se acaba de escribir), la barra muestra el suyo.
-            var remembered = _settings.StyleFor(tool);
-            return _canvas.SelectedObjects() is [TextObject text]
-                ? new Context(tool, StyleFactory.FromObject(text, remembered), tool) { Targets = [text.Id] }
-                : new Context(tool, remembered, tool) { Targets = [] };
-        }
-        if (tool == ToolKind.Select && _canvas.SelectedObjects() is [var first, ..])
-        {
-            var kind = StyleFactory.ToolFor(first);
-            return new Context(kind, StyleFactory.FromObject(first, _settings.StyleFor(kind)), ToolKind.Select) { Targets = [.. _canvas.Selection] };
-        }
-        return null;
-    }
-
-    private void ChangeStyle(Context ctx, Action<ToolStyleSettings> change, string property)
-    {
-        change(ctx.Style);
-        if (ctx.ApplyAs != ToolKind.Select && _settings.StyleFor(ctx.ApplyAs) is var remembered && !ReferenceEquals(remembered, ctx.Style))
-        {
-            change(remembered); // lo que se cambia con una herramienta de dibujo se recuerda para lo siguiente
-        }
-        var targets = ctx.Targets is { } ids ? _document.State.Objects.Where(o => ids.Contains(o.Id)) : _canvas.SelectedObjects();
-        var updated = targets
-            .Select(o => StyleFactory.Restyle(o, change, ctx.Kind, ctx.ApplyAs))
-            .OfType<Annotation>()
-            // Otra letra u otro tamaño ocupan otra cosa: el fondo y el marco del texto salen de su medida.
-            .Select(o => o is TextObject t ? t with { Size = AnnotationRenderer.MeasureText(_canvas.Device, t.Text, t.Style) } : o)
-            .Where(o => o != _document.State.Find(o.Id)) // sin cambios no hay nada que deshacer ni que guardar
-            .ToList();
-        if (updated.Count > 0) _canvas.Commit(_document.State.ReplaceAll(updated), "Estilo", "style:" + property);
-        _canvas.Tool.OnStyleChanged(change);
-    }
-
-    /// <summary>La barra sigue a la selección con las herramientas de selección y de texto.</summary>
-    private void ShowSelectionProperties()
-    {
-        if (_canvas.CurrentTool == ToolKind.Text)
-        {
-            // Pulsar un botón de la barra confirma el texto que se escribía. Rehacer la barra en ese
-            // momento se llevaría el botón antes de que llegue el clic, y no hace falta: el estilo es el mismo.
-            int[] ids = [.. _canvas.Selection];
-            bool editingAnother = _canvas.GetTool<Tools.TextTool>(ToolKind.Text).IsEditingExisting;
-            if (!editingAnother && ids.Length > 0 && _shown is { Kind: ToolKind.Text, Targets: { } shown } && (shown.Length == 0 || shown.SequenceEqual(ids)))
-            {
-                _shown.Targets = ids;
-                return;
-            }
-        }
-        else if (_canvas.CurrentTool != ToolKind.Select)
-        {
-            return;
-        }
-        RebuildProperties();
-    }
-
-    private void RebuildProperties()
-    {
-        _properties.Children.Clear();
-        _cropWidth = _cropHeight = null;
-        _shown = null;
-        if (_canvas.CurrentTool == ToolKind.Crop)
-        {
-            BuildCropProperties();
-            return;
-        }
-        if (EditContext() is not { } ctx) return;
-
-        _shown = ctx;
-        var s = ctx.Style;
-        var kind = ctx.Kind;
-        if (kind == ToolKind.Redact)
-        {
-            BuildRedactProperties(ctx);
-            return;
-        }
-        if (kind == ToolKind.Counter)
-        {
-            BuildCounterProperties(ctx);
-            return;
-        }
-        if (kind == ToolKind.Spotlight)
-        {
-            BuildSpotlightProperties(ctx);
-            return;
-        }
-        bool stroke = kind is not ToolKind.Text;
-        bool hasDash = kind is ToolKind.Pen or ToolKind.Arrow or ToolKind.Line or ToolKind.Rectangle or ToolKind.Ellipse;
-
-        _properties.Children.Add(ColorControl(Strings.Color, s.Color, c => ChangeStyle(ctx, st => st.Color = c, "color")));
-
-        if (stroke)
-        {
-            _properties.Children.Add(Label(Strings.Width));
-            _properties.Children.Add(Number(Strings.Width, s.Width, 1, 100, v => ChangeStyle(ctx, st => st.Width = (float)v, "width")).View);
-            _properties.Children.Add(Label(Strings.Opacity));
-            var opacity = new Slider { Minimum = 5, Maximum = 100, StepFrequency = 5, Value = s.Opacity * 100, Width = 110, VerticalAlignment = VerticalAlignment.Center }.Named(Strings.Opacity);
-            opacity.ValueChanged += (_, e) => ChangeStyle(ctx, st => st.Opacity = (float)(e.NewValue / 100), "opacity");
-            _properties.Children.Add(opacity);
-        }
-        if (hasDash)
-        {
-            _properties.Children.Add(Combo(Strings.DashStyleName, [Strings.DashSolid, Strings.DashDash, Strings.DashDot], (int)s.Dash,
-                i => ChangeStyle(ctx, st => st.Dash = (DashStyle)i, "dash")));
-        }
-        if (kind == ToolKind.Arrow)
-        {
-            _properties.Children.Add(Combo(Strings.ArrowStyleName, [Strings.ArrowFilled, Strings.ArrowOpen, Strings.ArrowDouble], (int)s.Arrow,
-                i => ChangeStyle(ctx, st => st.Arrow = (ArrowStyle)i, "arrow")));
-        }
-        if (kind is ToolKind.Rectangle or ToolKind.Ellipse)
-        {
-            _properties.Children.Add(Combo(Strings.FillModeName, [Strings.FillOutline, Strings.FillFill, Strings.FillBoth], (int)s.Fill,
-                i => ChangeStyle(ctx, st => st.Fill = (FillMode)i, "fill")));
-            _properties.Children.Add(ColorControl(Strings.FillColor, s.FillColor, c => ChangeStyle(ctx, st => st.FillColor = c, "fillcolor")));
-        }
-        if (kind == ToolKind.Text)
-        {
-            var fonts = Fonts.Contains(s.FontFamily) ? Fonts : [s.FontFamily, .. Fonts];
-            _properties.Children.Add(Label(Strings.Font));
-            _properties.Children.Add(Combo(Strings.Font, fonts, Array.IndexOf(fonts, s.FontFamily), i => ChangeStyle(ctx, st => st.FontFamily = fonts[i], "font"), 170));
-            _properties.Children.Add(Label(Strings.Size));
-            _properties.Children.Add(Number(Strings.Size, s.FontSize, 6, 400, v => ChangeStyle(ctx, st => st.FontSize = (float)v, "fontsize")).View);
-            _properties.Children.Add(Toggle("\uE8DD", Strings.Bold, s.Bold, v => ChangeStyle(ctx, st => st.Bold = v, "bold")));
-            _properties.Children.Add(Separator());
-            _properties.Children.Add(Check(Strings.TextBackground, s.TextBackground, v => ChangeStyle(ctx, st => st.TextBackground = v, "bg")));
-            _properties.Children.Add(ColorControl(Strings.TextBackground, s.TextBackgroundColor, c => ChangeStyle(ctx, st =>
-            {
-                st.TextBackgroundColor = c;
-                st.TextBackground = true;
-            }, "bgcolor"), rebuild: true));
-            _properties.Children.Add(Check(Strings.TextOutline, s.TextOutline, v => ChangeStyle(ctx, st => st.TextOutline = v, "outline")));
-            _properties.Children.Add(ColorControl(Strings.TextOutline, s.TextOutlineColor, c => ChangeStyle(ctx, st =>
-            {
-                st.TextOutlineColor = c;
-                st.TextOutline = true;
-            }, "outlinecolor"), rebuild: true));
-        }
-        AddDeleteButton();
-    }
-
-    /// <summary>Censura: tipo, tamaño de bloque o intensidad, y color de la caja.</summary>
-    private void BuildRedactProperties(Context ctx)
-    {
-        var s = ctx.Style;
-        _properties.Children.Add(Combo(Strings.RedactionKindName, [Strings.RedactPixelate, Strings.RedactBlur, Strings.RedactSolid], (int)s.Redaction, i =>
-        {
-            ChangeStyle(ctx, st => st.Redaction = (RedactionKind)i, "redaction");
-            DispatcherQueue.TryEnqueue(RebuildProperties);
-        }));
-        if (s.Redaction == RedactionKind.Solid)
-        {
-            _properties.Children.Add(ColorControl(Strings.Color, s.Color, c => ChangeStyle(ctx, st => st.Color = c, "color")));
-        }
-        else
-        {
-            var strength = s.Redaction == RedactionKind.Pixelate ? Strings.BlockSize : Strings.Strength;
-            _properties.Children.Add(Label(strength));
-            _properties.Children.Add(Number(strength, s.RedactionStrength, RedactionObject.MinStrength, RedactionObject.MaxStrength,
-                v => ChangeStyle(ctx, st => st.RedactionStrength = (float)v, "strength")).View);
-        }
-        AddDeleteButton();
-    }
-
-    /// <summary>Contador: color, tamaño y, si hay uno seleccionado, su número.</summary>
-    private void BuildCounterProperties(Context ctx)
-    {
-        var s = ctx.Style;
-        _properties.Children.Add(ColorControl(Strings.Color, s.Color, c => ChangeStyle(ctx, st => st.Color = c, "color")));
-        _properties.Children.Add(Label(Strings.Size));
-        _properties.Children.Add(Number(Strings.Size, s.Width, CounterObject.MinRadius, CounterObject.MaxRadius, v => ChangeStyle(ctx, st => st.Width = (float)v, "width")).View);
-        if (ctx.ApplyAs == ToolKind.Select && _canvas.SelectedObjects() is [CounterObject counter])
-        {
-            _properties.Children.Add(Label(Strings.Number));
-            _properties.Children.Add(Number(Strings.Number, counter.Number, 0, 9999, v =>
-            {
-                if (_document.State.Find(counter.Id) is CounterObject current)
-                {
-                    _canvas.Commit(_document.State.Replace(current with { Number = (int)v }), Strings.Number, "counter:number");
-                }
-            }).View);
-        }
-        AddDeleteButton();
-    }
-
-    /// <summary>Foco: forma de la zona y cuánto se oscurece el resto.</summary>
-    private void BuildSpotlightProperties(Context ctx)
-    {
-        var s = ctx.Style;
-        _properties.Children.Add(Combo(Strings.SpotlightShapeName, [Strings.ShapeRectangle, Strings.ShapeEllipse], (int)s.SpotlightShape,
-            i => ChangeStyle(ctx, st => st.SpotlightShape = (ShapeKind)i, "spotshape")));
-        _properties.Children.Add(Label(Strings.Dim));
-        var dim = new Slider { Minimum = 10, Maximum = 95, StepFrequency = 5, Value = s.Opacity * 100, Width = 120, VerticalAlignment = VerticalAlignment.Center }.Named(Strings.Dim);
-        dim.ValueChanged += (_, e) => ChangeStyle(ctx, st => st.Opacity = (float)(e.NewValue / 100), "dim");
-        _properties.Children.Add(dim);
-        AddDeleteButton();
-    }
-
-    private void AddDeleteButton()
-    {
-        if (_canvas.CurrentTool != ToolKind.Select || _canvas.Selection.Count == 0) return;
-        _properties.Children.Add(Separator());
-        _properties.Children.Add(IconButton("\uE74D", Strings.Delete, () =>
-        {
-            DeleteSelection();
-            _canvas.FocusCanvas(); // el botón desaparece con la selección
-        }));
-    }
-
-    /// <summary>Panel de borde, esquinas y sombra. Los valores se recuerdan en los ajustes.</summary>
-    private StackPanel BuildFramePanel()
-    {
-        // Una copia con lo que tiene el documento: abrir el panel no cambia lo recordado, que es también
-        // lo que reciben las capturas nuevas.
-        var ps = _settings.Presentation.With(_document.State.Presentation);
-        var panel = new StackPanel { Spacing = 10, MinWidth = 300 };
-
-        void Apply()
-        {
-            bool any = ps.Border || ps.Corners || ps.Shadow;
-            if (any) _settings.Presentation = ps with { };
-            var next = _document.State.WithPresentation(any ? ps.ToPresentation() : Presentation.None);
-            _canvas.Commit(next, "Borde y sombra", "presentation");
-            _canvas.ZoomFit();
-        }
-
-        panel.Children.Add(Heading(Strings.Frame, 14, AutomationHeadingLevel.Level1));
-
-        panel.Children.Add(Horizontal(8,
-            Check(Strings.Border, ps.Border, v => { ps.Border = v; Apply(); }),
-            Number(Strings.BorderWidthName, ps.BorderWidth, 1, 200, v => { ps.BorderWidth = (float)v; ps.Border = true; Apply(); }).View,
-            ColorControl(Strings.Border, ps.BorderColor, c => { ps.BorderColor = c; ps.Border = true; Apply(); })));
-        panel.Children.Add(Horizontal(8,
-            Check(Strings.Corners, ps.Corners, v => { ps.Corners = v; Apply(); }),
-            Number(Strings.CornerRadiusName, ps.CornerRadius, 1, 500, v => { ps.CornerRadius = (float)v; ps.Corners = true; Apply(); }).View));
-        panel.Children.Add(Horizontal(8,
-            Check(Strings.Shadow, ps.Shadow, v => { ps.Shadow = v; Apply(); }),
-            ColorControl(Strings.Shadow, ps.ShadowColor, c => { ps.ShadowColor = c; ps.Shadow = true; Apply(); })));
-        panel.Children.Add(Horizontal(8,
-            Label(Strings.ShadowBlur),
-            Number(Strings.ShadowBlur, ps.ShadowBlur, 0, 200, v => { ps.ShadowBlur = (float)v; ps.Shadow = true; Apply(); }).View,
-            Label(Strings.ShadowOffset),
-            Number(Strings.ShadowOffset, ps.ShadowOffsetY, -200, 200, v => { ps.ShadowOffsetY = (float)v; ps.Shadow = true; Apply(); }).View));
-        panel.Children.Add(Check(Strings.ApplyToNewCaptures, ps.ApplyByDefault, v => _settings.Presentation.ApplyByDefault = ps.ApplyByDefault = v));
-        return panel;
-    }
-
-    private void BuildCropProperties()
-    {
-        var crop = _canvas.GetTool<Tools.CropTool>(ToolKind.Crop);
-        string[] aspects = [Strings.AspectFree, "1:1", "4:3", "16:9", "3:2", "9:16"];
-        float?[] ratios = [null, 1, 4 / 3f, 16 / 9f, 3 / 2f, 9 / 16f];
-        int current = Array.FindIndex(ratios, r => r == crop.Aspect);
-        _properties.Children.Add(Combo(Strings.AspectName, aspects, Math.Max(0, current), i => crop.SetAspect(ratios[i])));
-
-        _cropWidth = Number(Strings.ImageWidth, crop.PendingRect.Width, 1, _document.BaseImage.Width, v =>
-        {
-            if (!_updatingCropFields) crop.SetSize((int)v, crop.PendingRect.Height);
-        });
-        _cropHeight = Number(Strings.ImageHeight, crop.PendingRect.Height, 1, _document.BaseImage.Height, v =>
-        {
-            if (!_updatingCropFields) crop.SetSize(crop.PendingRect.Width, (int)v);
-        });
-        _properties.Children.Add(_cropWidth.View);
-        _properties.Children.Add(Label("×"));
-        _properties.Children.Add(_cropHeight.View);
-        _properties.Children.Add(Label("px"));
-
-        _properties.Children.Add(TextButton(Strings.ApplyCrop, () =>
-        {
-            crop.Apply();
-            _canvas.FocusCanvas(); // la barra cambia con la herramienta
-        }).Accent());
-        _properties.Children.Add(TextButton(Strings.ResetCrop, crop.Reset));
-    }
-
-    private void UpdateCropFields()
-    {
-        if (_cropWidth is null || _cropHeight is null) return;
-        var r = _canvas.GetTool<Tools.CropTool>(ToolKind.Crop).PendingRect;
-        _updatingCropFields = true;
-        _cropWidth.Value = r.Width;
-        _cropHeight.Value = r.Height;
-        _updatingCropFields = false;
-    }
-
-    // ---------------------------------------------------------------- Controles
-
-    private ColorButton ColorControl(string tooltip, string value, Action<string> onChange, bool rebuild = false)
-    {
-        var button = new ColorButton(tooltip, ArgbColor.Parse(value, ArgbColor.Red), () => _settings.RecentColors);
-        button.ColorChosen += c =>
-        {
-            _settings.AddRecentColor(c);
-            onChange(c.ToString());
-            if (rebuild) RebuildProperties();
-            _canvas.FocusCanvas();
-        };
-        button.EyedropperRequested += () =>
-        {
-            _eyedropperTarget = c =>
-            {
-                onChange(c.ToString());
-                RebuildProperties();
-            };
-            _canvas.SetTool(ToolKind.Eyedropper);
-        };
-        return button;
-    }
-
-    private static TextBlock Label(string text) => new() { Text = text, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 };
-
-    private static ToggleButton Toggle(string glyph, string tooltip, bool value, Action<bool> onChange)
-    {
-        var toggle = new ToggleButton { Content = Icon(glyph), IsChecked = value, Padding = new Thickness(8, 6, 8, 6) };
-        toggle.Tip(tooltip);
-        toggle.Click += (_, _) => onChange(toggle.IsChecked == true);
-        return toggle;
-    }
+    // ---------------------------------------------------------------- Menú
 
     private Button MoreButton()
     {
-        var more = new Button { Content = Icon("\uE712"), Padding = s_iconPadding };
+        var more = new Button { Content = Icon("\uE712"), Padding = IconPadding };
         more.Tip(Strings.More);
         var menu = new MenuFlyout();
         menu.Items.Add(MenuItem(Strings.OpenFile, "\uE8E5", () => _host.OpenFileDialog(Hwnd)));
@@ -1093,7 +713,7 @@ public sealed partial class EditorWindow : Window
         menu.Items.Add(MenuItem(Strings.RotateLeft, "\uE7AD", () => Orient(OrientationOp.RotateLeft)));
         menu.Items.Add(MenuItem(Strings.FlipHorizontal, "\uE8AB", () => Orient(OrientationOp.FlipHorizontal)));
         menu.Items.Add(MenuItem(Strings.FlipVertical, "\uE8AB", () => Orient(OrientationOp.FlipVertical)));
-        menu.Items.Add(MenuItem(Strings.ResizeImage, "\uE740", () => ShowResize(more)));
+        menu.Items.Add(MenuItem(Strings.ResizeImage, "\uE740", () => ResizeFlyout.Show(more, _document.BaseImage.Width, _document.BaseImage.Height, Resize)));
         menu.Items.Add(new MenuFlyoutSeparator());
         // Tema: elementos normales con una marca. Con AOT, abrir un MenuFlyoutSubItem con
         // RadioMenuFlyoutItem termina el proceso (0xC000027B).
@@ -1137,83 +757,17 @@ public sealed partial class EditorWindow : Window
         _document.History.EndMerge();
     }
 
-    /// <summary>
-    /// Cambiar tamaño: ancho y alto en píxeles o porcentaje, manteniendo la proporción.
-    /// Las anotaciones, grosores y el recorte se escalan igual. Es un Flyout (verificado con AOT).
-    /// </summary>
-    private void ShowResize(FrameworkElement anchor)
+    /// <summary>Las anotaciones, grosores y el recorte se escalan igual.</summary>
+    private void Resize(int width, int height)
     {
-        var image = _document.BaseImage;
-        int w0 = image.Width, h0 = image.Height;
-        bool updating = false;
-        var keep = new CheckBox { Content = Strings.KeepAspect, IsChecked = true };
-        var width = new NumberInput(Strings.ImageWidth, w0, 1, 20000, 70);
-        var height = new NumberInput(Strings.ImageHeight, h0, 1, 20000, 70);
-        var percent = new NumberInput(Strings.Percent, 100, 1, 1000, 60);
-        width.ValueChanged += v =>
+        if ((long)width * height > PixelBuffer.MaxPixels || !RenderDevice.Fits(width, height))
         {
-            if (updating) return;
-            updating = true;
-            if (keep.IsChecked == true) height.Value = DocumentOperations.KeepAspect((int)v, w0, h0);
-            percent.Value = Math.Round(v * 100.0 / w0);
-            updating = false;
-        };
-        height.ValueChanged += v =>
-        {
-            if (updating) return;
-            updating = true;
-            if (keep.IsChecked == true) width.Value = DocumentOperations.KeepAspect((int)v, h0, w0);
-            updating = false;
-        };
-        percent.ValueChanged += v =>
-        {
-            if (updating) return;
-            updating = true;
-            width.Value = Math.Max(1, Math.Round(w0 * v / 100));
-            height.Value = Math.Max(1, Math.Round(h0 * v / 100));
-            updating = false;
-        };
-
-        var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
-        var apply = new Button { Content = Strings.Apply, HorizontalAlignment = HorizontalAlignment.Right }.Accent();
-        apply.Click += (_, _) =>
-        {
-            int w = (int)width.Value, h = (int)height.Value;
-            flyout.Hide();
-            if (w == w0 && h == h0) return;
-            if ((long)w * h > 400_000_000 || !RenderDevice.Fits(w, h))
-            {
-                ShowStatus(Strings.ResizeTooLarge(w, h));
-                return;
-            }
-            _canvas.FinishPendingEdit();
-            _canvas.Commit(DocumentOperations.Resize(_document, w, h), Strings.ResizeImage);
-            _document.History.EndMerge();
-        };
-
-        var grid = new Grid { RowSpacing = 8, ColumnSpacing = 8 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        void Row(int r, string label, UIElement control)
-        {
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var l = Label(label);
-            Grid.SetRow(l, r);
-            Grid.SetRow((FrameworkElement)control, r);
-            Grid.SetColumn((FrameworkElement)control, 1);
-            grid.Children.Add(l);
-            grid.Children.Add(control);
+            ShowStatus(Strings.ResizeTooLarge(width, height));
+            return;
         }
-        Row(0, Strings.ImageWidth, width.View);
-        Row(1, Strings.ImageHeight, height.View);
-        Row(2, Strings.Percent, percent.View);
-        var panel = new StackPanel { Spacing = 10, MinWidth = 220 };
-        panel.Children.Add(Heading(Strings.ResizeImage.TrimEnd('…'), 14, AutomationHeadingLevel.Level1));
-        panel.Children.Add(grid);
-        panel.Children.Add(keep);
-        panel.Children.Add(apply);
-        flyout.Content = panel;
-        flyout.ShowAt(anchor);
+        _canvas.FinishPendingEdit();
+        _canvas.Commit(DocumentOperations.Resize(_document, width, height), Strings.ResizeImage);
+        _document.History.EndMerge();
     }
 
     private void Pin()
@@ -1264,36 +818,21 @@ public sealed partial class EditorWindow : Window
 
     private static StackPanel Labeled(string glyph, string text) => Horizontal(8, Icon(glyph), new TextBlock { Text = text });
 
-    private static readonly Thickness s_iconPadding = new(8, 7, 8, 7);
-
-    private Button IconButton(string glyph, string tooltip, Action onClick, bool small = false)
+    /// <summary>Botón que no se queda con el teclado al pulsarlo con el ratón.</summary>
+    private Button ReturningFocus(Button button)
     {
-        var button = new Button { Content = Icon(glyph, small ? 12 : 16), Padding = small ? new Thickness(7, 5, 7, 5) : s_iconPadding };
-        button.Tip(tooltip);
-        button.Click += (_, _) =>
-        {
-            onClick();
-            ReturnFocus(button);
-        };
+        button.Click += (_, _) => ReturnFocus(button);
         return button;
     }
+
+    private Button CommandButton(string glyph, string tooltip, Action onClick, bool small = false) => ReturningFocus(IconButton(glyph, tooltip, onClick, small));
 
     private Button SmallButton(string text, Action onClick)
     {
-        var button = new Button { Content = text, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-        button.Click += (_, _) =>
-        {
-            onClick();
-            ReturnFocus(button);
-        };
+        var button = TextButton(text, onClick);
+        button.FontSize = 12;
+        button.VerticalAlignment = VerticalAlignment.Center;
         button.Padding = new Thickness(8, 2, 8, 3);
-        return button;
+        return ReturningFocus(button);
     }
-
-    private static Border Separator() => new()
-    {
-        Width = 1,
-        Margin = new Thickness(4, 6, 4, 6),
-        Background = new SolidColorBrush(Windows.UI.Color.FromArgb(60, 128, 128, 128)),
-    };
 }

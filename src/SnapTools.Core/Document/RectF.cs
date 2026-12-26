@@ -1,4 +1,5 @@
 using System.Numerics;
+using SnapTools.Core.Geometry;
 
 namespace SnapTools.Core.Document;
 
@@ -16,6 +17,8 @@ public readonly record struct RectF(float X, float Y, float Width, float Height)
     public Vector2 Center => new(X + Width / 2, Y + Height / 2);
     public Vector2 Size => new(Width, Height);
     public bool IsEmpty => Width <= 0 || Height <= 0;
+
+    public static RectF From(PixelRect r) => new(r.X, r.Y, r.Width, r.Height);
 
     /// <summary>Rectángulo normalizado (ancho/alto positivos) a partir de dos esquinas cualesquiera.</summary>
     public static RectF FromPoints(Vector2 a, Vector2 b) =>

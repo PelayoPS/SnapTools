@@ -10,6 +10,12 @@ public sealed class PixelBuffer
 {
     public const int BytesPerPixel = 4;
 
+    /// <summary>Límite de seguridad al abrir o redimensionar: 400 megapíxeles.</summary>
+    public const long MaxPixels = 400_000_000;
+
+    /// <summary>Tope de los píxeles que se leen de un archivo propio, 1 GiB: protege de archivos manipulados.</summary>
+    public const long MaxBytes = 1L << 30;
+
     public int Width { get; }
     public int Height { get; }
     public int Stride => Width * BytesPerPixel;

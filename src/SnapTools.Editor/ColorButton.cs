@@ -82,7 +82,6 @@ internal sealed partial class ColorButton : Button
             flyout.Hide();
         };
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         var more = LinkButton(Strings.MoreColors);
         more.Click += (_, _) => picker.Visibility = Visibility.Visible;
         var dropper = LinkButton(Strings.PickFromImage);
@@ -91,8 +90,7 @@ internal sealed partial class ColorButton : Button
             flyout.Hide();
             EyedropperRequested?.Invoke();
         };
-        actions.Children.Add(more);
-        actions.Children.Add(dropper);
+        var actions = UiKit.Horizontal(6, more, dropper);
         panel.Children.Add(actions);
         panel.Children.Add(picker);
 
@@ -187,9 +185,7 @@ internal sealed partial class RgbPicker : StackPanel
         byte[] values = [initial.R, initial.G, initial.B];
         for (int i = 0; i < 3; i++)
         {
-            var row = new Grid { ColumnSpacing = 8 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var row = new Grid { ColumnSpacing = 8 }.Columns(new GridLength(14), UiKit.Star);
             row.Children.Add(new TextBlock { Text = letters[i], VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 });
             var slider = new Slider { Minimum = 0, Maximum = 255, StepFrequency = 1, Value = values[i], VerticalAlignment = VerticalAlignment.Center }.Named(names[i]);
             slider.ValueChanged += (_, _) => FromSliders();
@@ -199,9 +195,7 @@ internal sealed partial class RgbPicker : StackPanel
             Children.Add(row);
         }
 
-        var bottom = new Grid { ColumnSpacing = 8 };
-        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var bottom = new Grid { ColumnSpacing = 8 }.Columns(UiKit.Star, GridLength.Auto);
         _hex = new TextBox { MaxLength = 7 }.Named(Strings.ColorHex);
         _hex.TextChanged += (_, _) => FromHex();
         _hex.KeyDown += (_, e) =>

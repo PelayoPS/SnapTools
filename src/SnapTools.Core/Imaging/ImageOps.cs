@@ -17,20 +17,19 @@ public static class ImageOps
         var src = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(image.Data);
         var dst = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(result.Data.AsSpan());
         int rw = result.Width;
+        // Dónde va el primer píxel y cuánto se avanza en el destino por cada columna y cada fila del origen.
+        var (first, stepX, stepY) = op switch
+        {
+            OrientationOp.RotateRight => (h - 1, rw, -1),
+            OrientationOp.RotateLeft => ((w - 1) * rw, -rw, 1),
+            OrientationOp.Rotate180 => (w * h - 1, -1, -rw),
+            OrientationOp.FlipHorizontal => (w - 1, -1, rw),
+            _ => ((h - 1) * rw, 1, -rw),
+        };
         for (int y = 0; y < h; y++)
         {
-            for (int x = 0; x < w; x++)
-            {
-                var (nx, ny) = op switch
-                {
-                    OrientationOp.RotateRight => (h - 1 - y, x),
-                    OrientationOp.RotateLeft => (y, w - 1 - x),
-                    OrientationOp.Rotate180 => (w - 1 - x, h - 1 - y),
-                    OrientationOp.FlipHorizontal => (w - 1 - x, y),
-                    _ => (x, h - 1 - y),
-                };
-                dst[ny * rw + nx] = src[y * w + x];
-            }
+            int d = first + y * stepY;
+            for (int x = 0; x < w; x++, d += stepX) dst[d] = src[y * w + x];
         }
         return result;
     }
@@ -210,21 +209,25 @@ public static class ImageOps
         return result;
     }
 
-    private static void BoxBlur(float[] src, float[] dst, int w, int h, int r, bool horizontal)
+    /// <summary>Una pasada de desenfoque de caja en una dirección, con cada canal por separado.</summary>
+    internal static void BoxBlur(float[] src, float[] dst, int w, int h, int r, bool horizontal, int channels = 1)
     {
         int lines = horizontal ? h : w, len = horizontal ? w : h;
-        int step = horizontal ? 1 : w;
+        int step = (horizontal ? 1 : w) * channels, lineStep = (horizontal ? w : 1) * channels;
         float norm = 1f / (2 * r + 1);
         for (int line = 0; line < lines; line++)
         {
-            int start = horizontal ? line * w : line;
-            float sum = 0;
-            for (int k = -r; k <= r; k++) sum += src[start + Math.Clamp(k, 0, len - 1) * step];
-            for (int i = 0; i < len; i++)
+            for (int c = 0; c < channels; c++)
             {
-                dst[start + i * step] = sum * norm;
-                int add = Math.Min(len - 1, i + r + 1), remove = Math.Max(0, i - r);
-                sum += src[start + add * step] - src[start + remove * step];
+                int start = line * lineStep + c;
+                float sum = 0;
+                for (int k = -r; k <= r; k++) sum += src[start + Math.Clamp(k, 0, len - 1) * step];
+                for (int i = 0; i < len; i++)
+                {
+                    dst[start + i * step] = sum * norm;
+                    int add = Math.Min(len - 1, i + r + 1), remove = Math.Max(0, i - r);
+                    sum += src[start + add * step] - src[start + remove * step];
+                }
             }
         }
     }

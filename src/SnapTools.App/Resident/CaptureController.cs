@@ -1,6 +1,5 @@
 using SnapTools.Capture;
 using SnapTools.Core.Diagnostics;
-using SnapTools.Core.Document;
 using SnapTools.Core.Geometry;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Localization;
@@ -98,6 +97,12 @@ internal sealed class CaptureController(
         }
     }
 
+    private void ReportFailure(string log, Exception ex)
+    {
+        Log.Error(log, ex);
+        tray.ShowBalloon(Strings.CaptureFailedTitle, ex.Message, warning: true);
+    }
+
     private void StartCountdown() => StartCountdown(settings.Current.TimerSeconds, () => StartOverlay(PerfTimer.Start()));
 
     private void StartCountdown(int seconds, Action then) => _countdown = new CountdownWindow(seconds, () =>
@@ -184,29 +189,22 @@ internal sealed class CaptureController(
             }
 
             AddToHistory(image, info); // antes de entregarla: si guardar o abrir el editor falla, no se pierde
-            switch (action)
+            if (action == OverlayAction.Pin)
             {
-                case OverlayAction.Pin:
-                    Pin(image, isWindow ? null : result.Region, info);
-                    break;
-                case OverlayAction.Edit:
-                    await DeliverAsync(image, info, AfterCaptureAction.OpenEditor);
-                    break;
-                case OverlayAction.Save:
-                    await DeliverAsync(image, info, AfterCaptureAction.SaveToFile);
-                    break;
-                case OverlayAction.Copy:
-                    await DeliverAsync(image, info, AfterCaptureAction.CopyToClipboard);
-                    break;
-                default:
-                    await DeliverAsync(image, info, settings.Current.AfterCapture);
-                    break;
+                Pin(image, isWindow ? null : result.Region, info);
+                return;
             }
+            await DeliverAsync(image, info, action switch
+            {
+                OverlayAction.Edit => AfterCaptureAction.OpenEditor,
+                OverlayAction.Save => AfterCaptureAction.SaveToFile,
+                OverlayAction.Copy => AfterCaptureAction.CopyToClipboard,
+                _ => settings.Current.AfterCapture,
+            });
         }
         catch (Exception ex)
         {
-            Log.Error("Fallo al procesar la captura", ex);
-            tray.ShowBalloon(Strings.CaptureFailedTitle, ex.Message, warning: true);
+            ReportFailure("Fallo al procesar la captura", ex);
         }
         finally
         {
@@ -222,7 +220,7 @@ internal sealed class CaptureController(
         var image = snapshot.Extract(region);
         var info = InfoFor(snapshot, region, allMonitors ? CaptureKind.AllScreens : CaptureKind.Screen, window: null, image);
         ReleaseCaller(_request, opensEditor: settings.Current.AfterCapture == AfterCaptureAction.OpenEditor);
-        _ = DeliverAndRecordAsync(image, info, settings.Current.AfterCapture);
+        _ = DeliverAndRecordAsync(image, info);
     }
 
     // ---------------------------------------------------------------- Repetir región
@@ -258,7 +256,7 @@ internal sealed class CaptureController(
         }
         var image = snapshot.Extract(region);
         var info = InfoFor(snapshot, region, CaptureKind.Region, window: null, image);
-        _ = DeliverAndRecordAsync(image, info, settings.Current.AfterCapture);
+        _ = DeliverAndRecordAsync(image, info);
     }
 
     /// <summary>Metadatos: de una región, los de la ventana que hay bajo su centro; de un monitor completo, ninguna.</summary>
@@ -277,12 +275,11 @@ internal sealed class CaptureController(
         {
             var image = await AddShadowAsync(await WindowCapturer.CaptureWindowAsync(window.Handle));
             var info = new CaptureInfo(DateTime.Now, CaptureKind.Window, WindowEnumerator.GetProcessName(window.ProcessId), window.Title, image.SourceDpi);
-            await DeliverAndRecordAsync(image, info, settings.Current.AfterCapture);
+            await DeliverAndRecordAsync(image, info);
         }
         catch (Exception ex)
         {
-            Log.Error("No se pudo capturar la ventana de la lista", ex);
-            tray.ShowBalloon(Strings.CaptureFailedTitle, ex.Message, warning: true);
+            ReportFailure("No se pudo capturar la ventana de la lista", ex);
         }
     }
 
@@ -292,17 +289,16 @@ internal sealed class CaptureController(
 
     // ---------------------------------------------------------------- Entrega
 
-    private async Task DeliverAndRecordAsync(PixelBuffer image, CaptureInfo info, AfterCaptureAction action)
+    private async Task DeliverAndRecordAsync(PixelBuffer image, CaptureInfo info)
     {
         try
         {
             AddToHistory(image, info); // antes de entregarla: si algo falla, no se pierde
-            await DeliverAsync(image, info, action);
+            await DeliverAsync(image, info, settings.Current.AfterCapture);
         }
         catch (Exception ex)
         {
-            Log.Error("Fallo al entregar la captura", ex);
-            tray.ShowBalloon(Strings.CaptureFailedTitle, ex.Message, warning: true);
+            ReportFailure("Fallo al entregar la captura", ex);
         }
     }
 
@@ -400,14 +396,14 @@ internal sealed class CaptureController(
         if (!notify || !settings.Current.ShowNotifications) return;
         ActionToast.Show(Strings.NotifySaved, path, image,
         [
-            new(Strings.NotifyOpen, () => Shell32.ShellExecuteW(0, "open", path, null, null, SW.SHOWNORMAL)),
+            new(Strings.NotifyOpen, () => ShellDialogs.Open(path)),
             new(Strings.NotifyEdit, () => _ = OpenEditorAsync(image, info), Primary: true),
             new(Strings.NotifyFolder, () => ShowInFolder(path)),
         ], onBodyClick: () => ShowInFolder(path));
     }
 
     private static void ShowInFolder(string path) =>
-        Shell32.ShellExecuteW(0, "open", "explorer.exe", $"/select,\"{path}\"", null, SW.SHOWNORMAL);
+        ShellDialogs.Open("explorer.exe", $"/select,\"{path}\"");
 
     // ---------------------------------------------------------------- Fijar
 
@@ -430,7 +426,7 @@ internal sealed class CaptureController(
         {
             ActionToast.Show(Strings.OcrTitle, Strings.OcrNoLanguage, null,
             [
-                new(Strings.Settings, () => Shell32.ShellExecuteW(0, "open", "ms-settings:regionlanguage", null, null, SW.SHOWNORMAL), Primary: true),
+                new(Strings.Settings, () => ShellDialogs.Open("ms-settings:regionlanguage"), Primary: true),
             ]);
             return;
         }

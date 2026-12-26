@@ -115,6 +115,13 @@ public sealed class PublishedApp : IDisposable
         process.ExitCode.ShouldBe(0);
     }
 
+    /// <summary>Cierra el residente con la orden de salir.</summary>
+    public void Exit(Process resident)
+    {
+        Launch("--exit");
+        resident.WaitForExit(10000).ShouldBeTrue("--exit cierra el proceso residente");
+    }
+
     public void WriteSettings(string json)
     {
         var data = Directory.CreateDirectory(Path.Combine(Folder, "Data"));
@@ -149,6 +156,13 @@ public sealed class PublishedApp : IDisposable
             }
         }
         return null;
+    }
+
+    /// <summary>Espera a que esté ese botón y lo pulsa.</summary>
+    public static void Click(AutomationElement window, string name)
+    {
+        var button = WaitFor($"el botón {name}", () => Named(window, name));
+        ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
     }
 
     /// <summary>Espera a que se abra el overlay de captura y devuelve su ventana.</summary>

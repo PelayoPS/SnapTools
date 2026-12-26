@@ -11,9 +11,6 @@ namespace SnapTools.Services.Export;
 /// </summary>
 public static class ImageDecoder
 {
-    /// <summary>Límite de seguridad: 400 megapíxeles.</summary>
-    public const long MaxPixels = 400_000_000;
-
     public static readonly string[] Extensions =
         [".png", ".jpg", ".jpeg", ".jpe", ".bmp", ".dib", ".gif", ".tif", ".tiff", ".ico", ".webp", ".heic", ".jxr"];
 
@@ -41,7 +38,7 @@ public static class ImageDecoder
         stream.Seek(0);
         var decoder = await BitmapDecoder.CreateAsync(stream);
         long pixels = (long)decoder.OrientedPixelWidth * decoder.OrientedPixelHeight;
-        if (pixels <= 0 || pixels > MaxPixels) throw new InvalidDataException(Strings.ImageTooLarge(decoder.OrientedPixelWidth, decoder.OrientedPixelHeight));
+        if (pixels <= 0 || pixels > PixelBuffer.MaxPixels) throw new InvalidDataException(Strings.ImageTooLarge(decoder.OrientedPixelWidth, decoder.OrientedPixelHeight));
 
         // Alfa "recto" para poder detectar los BMP de 32 bits con el alfa a cero (muchas apps
         // copian así al portapapeles): se tratan como opacos en lugar de como transparentes.

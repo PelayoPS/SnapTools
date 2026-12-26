@@ -14,15 +14,8 @@ namespace SnapTools.Effects.Tests;
 /// <summary>Foco, contador, decodificar imágenes, DIB del portapapeles e historial en disco.</summary>
 public class ImageToolsTests
 {
-    private static EditorDocument Gray(int w = 100, int h = 80)
-    {
-        var image = new PixelBuffer(w, h);
-        for (int y = 0; y < h; y++)
-        {
-            for (int x = 0; x < w; x++) image.SetPixel(x, y, 0xFFC8C8C8);
-        }
-        return new EditorDocument(image, new CaptureInfo(new DateTime(2026, 12, 17), CaptureKind.Region));
-    }
+    private static EditorDocument Gray(int w = 100, int h = 80) =>
+        new(TestImages.Solid(w, h, 0xFFC8C8C8), new CaptureInfo(new DateTime(2026, 12, 17), CaptureKind.Region));
 
     [Fact]
     public void Spotlight_dims_outside_and_keeps_the_focus_area()

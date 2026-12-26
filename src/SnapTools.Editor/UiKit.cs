@@ -55,6 +55,41 @@ public static class UiKit
 
     public static FontIcon Icon(string glyph, double size = 16) => new() { Glyph = glyph, FontSize = size };
 
+    public static readonly Thickness IconPadding = new(8, 7, 8, 7);
+
+    public static Button IconButton(string glyph, string tooltip, Action onClick, bool small = false)
+    {
+        var button = new Button { Content = Icon(glyph, small ? 12 : 16), Padding = small ? new Thickness(7, 5, 7, 5) : IconPadding };
+        button.Tip(tooltip);
+        button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    public static TextBlock Label(string text) => new() { Text = text, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 };
+
+    /// <summary>Línea vertical entre grupos de botones.</summary>
+    public static Border Separator() => new()
+    {
+        Width = 1,
+        Margin = new Thickness(4, 6, 4, 6),
+        Background = new SolidColorBrush(Windows.UI.Color.FromArgb(60, 128, 128, 128)),
+    };
+
+    /// <summary>Tamaño de una fila o columna que ocupa el espacio libre.</summary>
+    public static GridLength Star => new(1, GridUnitType.Star);
+
+    public static Grid Rows(this Grid grid, params GridLength[] heights)
+    {
+        foreach (var height in heights) grid.RowDefinitions.Add(new RowDefinition { Height = height });
+        return grid;
+    }
+
+    public static Grid Columns(this Grid grid, params GridLength[] widths)
+    {
+        foreach (var width in widths) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        return grid;
+    }
+
     public static StackPanel Horizontal(double spacing, params UIElement[] items)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = spacing };

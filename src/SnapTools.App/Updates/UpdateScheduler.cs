@@ -13,7 +13,7 @@ internal sealed class UpdateScheduler(SettingsService settings, Action<Action> p
     private readonly CancellationTokenSource _stop = new();
 
     /// <summary>Versión nueva que ya se conoce, o null.</summary>
-    public string? Available => UpdateCheck.IsNewer(settings.Current.AvailableUpdate) ? settings.Current.AvailableUpdate : null;
+    public string? Available => UpdateCheck.Available(settings.Current);
 
     /// <summary>
     /// La primera consulta espera unos minutos: da tiempo a desactivarla en la bienvenida y no compite con el
@@ -48,11 +48,7 @@ internal sealed class UpdateScheduler(SettingsService settings, Action<Action> p
     {
         if (_stop.IsCancellationRequested) return;
         bool isNews = version.Length > 0 && version != settings.Current.AvailableUpdate;
-        settings.Update(s =>
-        {
-            s.LastUpdateCheck = DateTime.UtcNow;
-            s.AvailableUpdate = version.Length > 0 ? version : null;
-        });
+        settings.Update(s => UpdateCheck.Record(s, version));
         if (!isNews) return;
         Log.Info($"Versión nueva disponible: {version}");
         var view = new ActionToast.Action(Strings.UpdateView, () => UpdateCheck.OpenReleasePage(version), Primary: !UpdateInstall.IsAvailable);

@@ -16,6 +16,5 @@ public static class PrintScreenKey
         return key?.GetValue("PrintScreenKeyForSnippingEnabled") is int v && v == 1;
     }
 
-    public static void OpenWindowsSetting() =>
-        Shell32.ShellExecuteW(0, "open", "ms-settings:easeofaccess-keyboard", null, null, SW.SHOWNORMAL);
+    public static void OpenWindowsSetting() => ShellDialogs.Open("ms-settings:easeofaccess-keyboard");
 }

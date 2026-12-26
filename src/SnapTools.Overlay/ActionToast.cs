@@ -22,7 +22,7 @@ public sealed unsafe class ActionToast : NativeWindow
     private readonly System.Action? _onBody;
     private readonly ButtonStrip _buttons;
     private readonly double _scale;
-    private readonly nint _titleFont, _textFont, _buttonFont;
+    private readonly nint _titleFont, _textFont;
     private bool _hovering;
     private RECT _closeRect;
     private bool _closeHover;
@@ -46,13 +46,12 @@ public sealed unsafe class ActionToast : NativeWindow
         _title = title;
         _text = text;
         _onBody = onBodyClick;
-        _buttons = new ButtonStrip(actions.Select(a => new ButtonStrip.Item(a.Label, a.OnClick, a.Primary)));
+        _buttons = new ButtonStrip(actions);
 
         var monitor = Monitors.FromPoint(Monitors.GetAll(), Monitors.CursorPosition());
         _scale = monitor.Scale;
         _titleFont = GdiKit.Font(_scale, 14, bold: true);
         _textFont = GdiKit.Font(_scale, 12);
-        _buttonFont = GdiKit.Font(_scale, 12);
 
         if (thumbnail is not null)
         {
@@ -79,26 +78,22 @@ public sealed unsafe class ActionToast : NativeWindow
 
     protected override nint WndProc(uint msg, nint wParam, nint lParam, ref bool handled)
     {
+        handled = true;
         switch (msg)
         {
             case WM.MOUSEACTIVATE:
-                handled = true;
                 return MA.NOACTIVATE;
             case WM.PAINT:
-                handled = true;
                 GdiKit.DoubleBuffered(Handle, Paint);
                 return 0;
             case WM.PRINTCLIENT:
-                handled = true;
                 User32.GetClientRect(Handle, out var client);
                 Paint(wParam, client);
                 return 0;
             case WM.ERASEBKGND:
-                handled = true;
                 return 1;
             case WM.MOUSEMOVE:
             {
-                handled = true;
                 if (!_hovering)
                 {
                     _hovering = true;
@@ -115,7 +110,6 @@ public sealed unsafe class ActionToast : NativeWindow
                 return 0;
             }
             case WM.MOUSELEAVE:
-                handled = true;
                 _hovering = false;
                 _closeHover = false;
                 _buttons.SetHover(-1);
@@ -124,7 +118,6 @@ public sealed unsafe class ActionToast : NativeWindow
                 return 0;
             case WM.LBUTTONUP:
             {
-                handled = true;
                 int x = LoWord(lParam), y = HiWord(lParam);
                 if (_closeRect.Contains(x, y))
                 {
@@ -138,10 +131,10 @@ public sealed unsafe class ActionToast : NativeWindow
                 return 0;
             }
             case WM.TIMER when wParam == TimerClose:
-                handled = true;
                 Dispose();
                 return 0;
         }
+        handled = false;
         return 0;
     }
 
@@ -170,18 +163,18 @@ public sealed unsafe class ActionToast : NativeWindow
         GdiKit.Text(hdc, "✕", _closeRect, _textFont, _closeHover ? colors.HoverText : colors.TextDim, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
 
         var titleRect = new RECT(left, pad - Px(2), rc.Right - Px(40), pad + Px(22));
-        GdiKit.Text(hdc, _title, titleRect, _titleFont, colors.Text, GDI.DT_LEFT | GDI.DT_SINGLELINE | DT_END_ELLIPSIS);
+        GdiKit.Text(hdc, _title, titleRect, _titleFont, colors.Text, GDI.DT_LEFT | GDI.DT_SINGLELINE | GDI.DT_END_ELLIPSIS);
         var textRect = new RECT(left, pad + Px(24), rc.Right - pad, pad + Px(64));
         GdiKit.Text(hdc, _text, textRect, _textFont, colors.TextDim, GDI.DT_LEFT | DT_WORDBREAK | DT_PATH_ELLIPSIS | DT_EDITCONTROL);
 
         if (_buttons.Items.Count == 0) return;
         var area = new RECT(pad, rc.Bottom - pad - Px(30), rc.Right - pad, rc.Bottom - pad);
-        int used = _buttons.Layout(hdc, area, _buttonFont, Px(14), Px(8));
+        int used = _buttons.Layout(hdc, area, _textFont, Px(14), Px(8));
         _buttons.Offset(area.Width - used); // alineados a la derecha
-        _buttons.Paint(hdc, _buttonFont, Px(4));
+        _buttons.Paint(hdc, _textFont, Px(4));
     }
 
-    private const uint DT_WORDBREAK = 0x10, DT_PATH_ELLIPSIS = 0x4000, DT_END_ELLIPSIS = 0x8000, DT_EDITCONTROL = 0x2000;
+    private const uint DT_WORDBREAK = 0x10, DT_PATH_ELLIPSIS = 0x4000, DT_EDITCONTROL = 0x2000;
 
     protected override void OnDestroyed()
     {
@@ -189,6 +182,5 @@ public sealed unsafe class ActionToast : NativeWindow
         _thumb?.Dispose();
         Gdi32.DeleteObject(_titleFont);
         Gdi32.DeleteObject(_textFont);
-        Gdi32.DeleteObject(_buttonFont);
     }
 }
