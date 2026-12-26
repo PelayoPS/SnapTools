@@ -54,11 +54,14 @@ internal static class CloseCommand
                 }
                 else if (asked.Add(window))
                 {
+                    CloseRefusal.Clear(window);
                     User32.PostMessageW(window, WM.CLOSE, 0, 0);
                     clock.Restart();
                 }
             }
-            if (clock.Elapsed > s_windowTimeout) return false;
+            // Si el usuario ha cancelado en una, no hay más que esperar, salvo que otra siga preguntando.
+            bool refused = windows.Any(w => asked.Contains(w) && CloseRefusal.IsSet(w)) && windows.All(User32.IsWindowEnabled);
+            if (refused || clock.Elapsed > s_windowTimeout) return false;
             Thread.Sleep(100);
         }
     }

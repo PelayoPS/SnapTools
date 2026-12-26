@@ -22,6 +22,9 @@ public interface IEditorHost
     /// <summary>Se va a cerrar el editor con cambios sin guardar: pregunta qué hacer con ellos.</summary>
     UnsavedChoice AskUnsaved(nint owner);
 
+    /// <summary>La ventana se queda abierta porque no se han guardado ni descartado los cambios.</summary>
+    void CloseRefused(nint window);
+
     bool CopyImage(PixelBuffer image);
 
     /// <summary>Guarda en la carpeta de capturas y devuelve la ruta.</summary>

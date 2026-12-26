@@ -46,6 +46,8 @@ internal sealed class EditorHost : IEditorHost, IDisposable
             _ => UnsavedChoice.Cancel,
         };
 
+    public void CloseRefused(nint window) => CloseRefusal.Set(window);
+
     public bool CopyImage(PixelBuffer image) => _clipboard.SetImage(image);
 
     public Task<string> QuickSaveAsync(PixelBuffer image, CaptureInfo info) => QuickSave.SaveAsync(image, info, Settings);

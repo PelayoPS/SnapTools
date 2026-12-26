@@ -383,7 +383,11 @@ public sealed partial class EditorWindow : Window
                     UnsavedChoice.Discard => true,
                     _ => false,
                 };
-                if (!close) return;
+                if (!close)
+                {
+                    _host.CloseRefused(Hwnd);
+                    return;
+                }
             }
         }
         catch (Exception ex)

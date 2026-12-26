@@ -170,6 +170,7 @@ internal sealed class SpikeEditorHost : IEditorHost
     public AppSettings Settings { get; } = new();
     public void SaveSettings(Action<AppSettings> change) { }
     public UnsavedChoice AskUnsaved(nint owner) => UnsavedChoice.Discard;
+    public void CloseRefused(nint window) { }
     public void NewCapture(nint owner) { }
     public bool CopyImage(PixelBuffer image) => true;
     public Task<string> QuickSaveAsync(PixelBuffer image, CaptureInfo info) => Task.FromResult("");

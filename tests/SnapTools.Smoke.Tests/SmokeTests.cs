@@ -121,7 +121,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
 
         var close = app.Launch("--close-all");
         Native.CancelDialog(WaitForDialog());
-        close.WaitForExit(20000).ShouldBeTrue();
+        close.WaitForExit(4000).ShouldBeTrue("al cancelar lo dice enseguida, sin agotar la espera");
         close.ExitCode.ShouldBe(1, "el usuario ha cancelado");
         settings.HasExited.ShouldBeTrue();
         editor.HasExited.ShouldBeFalse();
