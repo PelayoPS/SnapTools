@@ -22,8 +22,8 @@ Ligera, rápida, privada y siempre a mano en la bandeja del sistema. Gratuita, d
 - **Captura** una región, una ventana (también tapada o minimizada), un monitor o todos, con temporizador si hace
   falta. Lupa con el color de cada píxel, imán a los bordes de las ventanas y repetición de la última región.
 - **Anota** con flechas, formas, texto, resaltador, contadores numerados y foco. Todo se puede volver a editar.
-- **Censura** con caja sólida, pixelado o desenfoque. En lo que copias o guardas no quedan los píxeles originales; para
-  datos delicados, usa la caja sólida.
+- **Censura** con caja sólida, mosaico o difuminado. Ninguno se calcula a partir de lo que tapa: en lo que copias o guardas
+  no queda ningún rastro.
 - **Guarda** en PNG, JPEG, WebP o BMP, copia, arrastra a otra aplicación o fija la imagen en pantalla.
 - **Copia el texto** de una captura (OCR) sin enviar nada a ningún sitio.
 - **Historial** con búsqueda y recuperación del trabajo tras un cierre inesperado.

@@ -21,8 +21,8 @@ Light, fast, private and always at hand in the notification area. Free, open sou
 - **Capture** a region, a window (even if covered or minimized), one monitor or all of them, with a timer if you need
   it. Magnifier with the color of each pixel, snapping to window edges, and repeat last region.
 - **Annotate** with arrows, shapes, text, highlighter, numbered steps and spotlight. Everything stays editable.
-- **Redact** by covering with a solid box, pixelating or blurring. The original pixels are not in what you copy or save;
-  for sensitive data, use the solid box.
+- **Redact** with a solid box, a mosaic or a soft blur. None of them is computed from what it hides: no trace of it is left
+  in what you copy or save.
 - **Save** as PNG, JPEG, WebP or BMP, copy, drag to another app or pin the image to the screen.
 - **Copy the text** in a capture (OCR) without sending anything anywhere.
 - **History** with search, and recovery of your work after an unexpected exit.

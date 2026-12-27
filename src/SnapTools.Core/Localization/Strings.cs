@@ -162,9 +162,6 @@ public static partial class Strings
     public static string RedactPixelate => T("Pixelate", "Pixelar");
     public static string RedactBlur => T("Blur", "Desenfocar");
     public static string RedactSolid => T("Solid box", "Caja sólida");
-    /// <summary>Al elegir pixelado o desenfoque, que conservan la forma de lo que tapan.</summary>
-    public static string RedactWeak => T("Can be guessed: for passwords or numbers, use the solid box",
-        "Se puede adivinar: para contraseñas o números, usa la caja sólida");
     public static string BlockSize => T("Block", "Bloque");
     public static string Strength => T("Strength", "Intensidad");
     public static string RedactHint => T("Drag over the area to hide · The original pixels are replaced on export",

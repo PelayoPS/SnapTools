@@ -227,7 +227,7 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
             }, "outlinecolor"), rebuild: true));
     }
 
-    /// <summary>Censura: tipo, tamaño de bloque o intensidad, y color de la caja.</summary>
+    /// <summary>Censura: tipo, color y tamaño de bloque o intensidad.</summary>
     private void BuildRedactProperties(Context ctx)
     {
         var s = ctx.Style;
@@ -236,14 +236,10 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
             ChangeStyle(ctx, st => st.Redaction = (RedactionKind)i, "redaction");
             View.DispatcherQueue.TryEnqueue(Rebuild);
         }));
-        if (s.Redaction == RedactionKind.Solid)
-        {
-            AddColor(ctx);
-            return;
-        }
+        AddColor(ctx);
+        if (s.Redaction == RedactionKind.Solid) return;
         AddNumber(s.Redaction == RedactionKind.Pixelate ? Strings.BlockSize : Strings.Strength, s.RedactionStrength,
             RedactionObject.MinStrength, RedactionObject.MaxStrength, v => ChangeStyle(ctx, st => st.RedactionStrength = (float)v, "strength"));
-        Add(Label(Strings.RedactWeak));
     }
 
     /// <summary>Contador: color, tamaño y, si hay uno seleccionado, su número.</summary>

@@ -69,9 +69,8 @@ instalador añade la que hace falta para que salga en *Aplicaciones instaladas*.
 
 ## Lo que conviene saber antes de compartir
 
-- **Para tapar datos delicados, usa la caja sólida**, que es la opción de fábrica: no deja ningún rastro de lo que hay
-  debajo. Con el pixelado y el desenfoque los píxeles originales tampoco están en las imágenes que copias, guardas o
-  arrastras, pero queda su forma aproximada, y a veces basta para adivinar un número o una palabra.
+- **La censura no se puede deshacer** en las imágenes que copias, guardas o arrastras. La caja, el pixelado y el
+  desenfoque se pintan sin usar los píxeles que tapan, así que no queda nada de lo que adivinar el contenido.
 - **El historial y los proyectos `.snapt` conservan la imagen original, sin censurar ni recortar**, para que puedas
   seguir editándola. Al guardar un proyecto recortado o con zonas censuradas, SnapTools avisa y ofrece guardarlo sin lo
   que has quitado. No compartas un `.snapt` si no elegiste esa opción.
