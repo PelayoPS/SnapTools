@@ -8,12 +8,12 @@
 A native Windows app to capture, annotate, redact and save screenshots.
 Light, fast, private and always at hand in the notification area. Free, open source, and available in English and Spanish.
 
-![SnapTools editor with an arrow, a rectangle, two numbered steps and a redacted area](docs/img/editor.en.png)
+![SnapTools editor with an arrow, a text, a rectangle, a highlight and two redacted fields](docs/img/editor.en.png)
 
 > **Status:** test version (alpha). It has not been tested on other computers yet and it is not signed.
 > What is new in each version is in the [changelog](CHANGELOG.md) (in Spanish).
 
-[Features](#features) · [Requirements](#requirements) · [Install](#install) · [Update](#update) · [Getting started](#getting-started) ·
+[Features](#features) · [Requirements](#requirements) · [Install](#install) · [Update](#update) · [User guide](#user-guide) ·
 [Privacy](#privacy) · [Help](#help-and-bug-reports) · [Development](#development) · [Legal notice](#legal-notice)
 
 ## Features
@@ -94,31 +94,201 @@ installer and open it yourself.
    open the new version from then on.
 5. Open the new `SnapTools.exe`. Once you see that everything is there, delete the old folder.
 
-## Getting started
+## User guide
 
-When you open it, a small window lets you choose what to capture and how many seconds to wait:
+[Start](#1-start-a-capture) · [Choose what to capture](#2-choose-what-to-capture) · [Once selected](#3-decide-what-to-do-with-it) ·
+[Editor](#4-annotate-in-the-editor) · [Redact](#5-redact-data) · [Save](#6-save-copy-and-share) ·
+[Copy text](#7-copy-the-text-in-an-image) · [Pin](#8-pin-an-image-to-the-screen) · [History](#9-get-back-earlier-captures) ·
+[Settings](#10-make-it-yours)
 
-![Main window, with the new capture, type, wait and text buttons](docs/img/principal.en.png)
+The pictures use made-up data. The red numbers match the list below each one.
 
-When a capture starts, the bar at the top chooses the mode:
+### 1. Start a capture
 
-![Start of a capture, with the mode bar, the hints and the magnifier](docs/img/modos.en.png)
-
-Once something is selected, another bar copies, saves, edits, extracts the text or pins the image:
-
-![A selected window, with the magnifier, the size and the action bar](docs/img/overlay.en.png)
-
-The most useful shortcuts, which you can change in the settings:
+The quickest way is a shortcut, which works from any program:
 
 | Shortcut | What it does |
 |---|---|
 | `Print Screen` or `Ctrl+Shift+S` | Capture a region |
 | `Alt+Print Screen` | Capture a window |
 | `Ctrl+Print Screen` | Capture the monitor the mouse is on |
+| `Shift+Print Screen` | Repeat the last region |
+| `Ctrl+Shift+T` | Capture with a timer |
 | `Ctrl+Shift+O` | Copy the text in a region |
 | `Ctrl+Shift+H` | Open the history |
 
-The rest are in the [shortcut guide](docs/shortcuts.en.md).
+If `Print Screen` opens Snipping Tool, press *Use the Print Screen key…* in the settings: it takes you to the Windows
+option you need to turn off.
+
+You can also use the window that appears when you open SnapTools:
+
+![Main window with five numbers: capture types, wait, extract text, New and more options](docs/img/principal.en.png)
+
+1. **What to capture:** a region, a window or the full screen. With several monitors, *All monitors* appears too.
+2. **Wait:** seconds before it starts. Useful to open a menu that would close if you clicked anywhere else.
+3. **Extract text:** mark an area of the screen and copy what it says.
+4. **New:** starts the capture (`Ctrl+N`). The window minimizes so that it is not in the picture.
+5. **More options:** open an image, edit the one on the clipboard, the history, the captures folder and the settings.
+
+When you close the window, SnapTools stays next to the clock so that the shortcuts keep working. **Clicking its icon**
+captures a region; **right-clicking** opens the full menu, which can also capture a minimized window from *Capture window
+from list*.
+
+### 2. Choose what to capture
+
+The screen freezes and this appears:
+
+![Start of a capture, with numbers on the six mode bar buttons, the hints and the magnifier](docs/img/modos.en.png)
+
+| | What it is | Key |
+|---|---|---|
+| 1 | **Region:** drag to mark it, or click a window to select all of it | `1` |
+| 2 | **Window:** click one to capture it, even if another partly covers it | `2` |
+| 3 | **This whole monitor** | `3` |
+| 4 | **All monitors.** Only shown if you have more than one | `4` |
+| 5 | **Timer:** waits a few seconds and comes back to this screen | `5` |
+| 6 | **Cancel** | `Esc` |
+| 7 | **Hints:** what you can do at each moment | |
+| 8 | **Magnifier:** enlarged pixels, position and color. `C` copies the color | `C` |
+
+While you drag, the selection snaps to window edges. Hold `Alt` to avoid it.
+
+### 3. Decide what to do with it
+
+Once the region is marked, you can still adjust it before you finish:
+
+![A selected region, with numbers on the size, the handles and the six action buttons](docs/img/overlay.en.png)
+
+1. **Size** in pixels.
+2. **Handles:** drag them to resize, or drag inside to move the selection. With the keyboard, the arrows move it and
+   `Ctrl`+arrows resize it.
+3. **Copy** to the clipboard (`Ctrl+C`).
+4. **Save** to the captures folder (`Ctrl+S`).
+5. **Edit** (`E`).
+6. **Extract text** (`T`).
+7. **Pin** to the screen (`P`).
+8. **Cancel** (`Esc`).
+
+`Enter` or a double click confirm and open the editor. In *Settings → Capture → After capture* you can make them copy,
+save or do both instead. Right-clicking clears the selection so that you can start again.
+
+When you copy or save without going through the editor, a notification appears. This is the one for saving; the
+one for copying offers *Edit* and *Pin to screen*:
+
+![Capture saved notification, with numbers on the thumbnail and on the Open, Edit and Folder buttons](docs/img/aviso.en.png)
+
+1. Clicking the notification shows the file in its folder.
+2. **Open** the image with your viewer.
+3. **Edit** the capture.
+4. **Folder:** the same as clicking the notification.
+
+### 4. Annotate in the editor
+
+![Editor with eight numbers: New, undo, border and drag, save and copy, tools, properties, image and zoom](docs/img/editor-partes.en.png)
+
+1. **New** capture.
+2. **Undo** and **Redo** (`Ctrl+Z` and `Ctrl+Y`).
+3. **Border and shadow**, **drag** the image to another app and **more options:** open, save as, pin, extract text, rotate,
+   flip, resize and theme.
+4. **Save** (`Ctrl+S`) and **Copy** (`Ctrl+C`) the finished image.
+5. **Tools.** Hover over each one to see its name and key.
+6. **Properties** of the chosen tool: color, width, opacity… They are remembered for next time.
+7. **Image:** draw straight on it.
+8. **Zoom** (`Ctrl`+wheel). Clicking the percentage shows the image at its actual size.
+
+Choose a tool and drag over the image. For text and numbered steps, click where you want them:
+
+![Results of the arrow, rectangle and ellipse, line and pen, text, highlighter and numbered step tools, with their keys](docs/img/herramientas.en.png)
+
+- With `Shift`, lines go in 45° angles and you get perfect squares and circles.
+- **Numbered steps** count up on their own: handy to explain something step by step.
+- **To correct something**, choose *Select* (`V`) and click the object. You can move it, resize it, change its color or
+  delete it with `Del`. Double-click a text to rewrite it.
+- **Crop** (`C`) destroys nothing while you edit: you can make the crop larger again. `Enter` applies it.
+- The **eyedropper** (`I`) takes a color from the image, and the **eraser** (`X`) removes objects you drew, not the capture.
+
+Two more tools help to draw attention. The **spotlight** darkens everything except the area you mark, and **Border and
+shadow** gets the image ready for a document or a presentation:
+
+![On the left, the spotlight lights up only the total of an order; on the right, the image with a border, rounded corners and a shadow](docs/img/foco.en.png)
+
+### 5. Redact data
+
+Choose *Redact* (`B`) and drag over what you want to hide. There are three styles:
+
+![The same data unredacted and with a solid box, pixelated and blurred](docs/img/censura.en.png)
+
+All three are equally safe: the mosaic and the blur are painted from the color you choose, not from what they cover. In the
+image you copy or save, the original pixels are gone.
+
+> **Two things do keep the original:** the [history](#9-get-back-earlier-captures), which stores the unredacted capture on
+> your computer, and editable `.snapt` projects. When you save a project with redactions, SnapTools warns you and can save
+> it with the redaction already applied. Use that option if you are going to share it.
+
+### 6. Save, copy and share
+
+| I want to… | How |
+|---|---|
+| Paste it in a chat or a document | *Copy* (`Ctrl+C`), then `Ctrl+V` in the other program |
+| Save it with no questions | *Save* (`Ctrl+S`): it goes to `Pictures\SnapTools`, or to `Captures` in the portable version |
+| Choose the name, folder or format | *More options → Save as…* (`F12`): PNG, JPEG, WebP or BMP |
+| Drop it in another program | Drag from the page button, next to *More options* |
+| Keep editing it another day | *Save as…* and choose *SnapTools project* (`.snapt`) |
+
+If you close the editor with changes you have not saved or copied, it asks first. If it closes unexpectedly, SnapTools
+offers to recover your work the next time it opens.
+
+### 7. Copy the text in an image
+
+1. Press `Ctrl+Shift+O` and mark the area with the text.
+2. Confirm with `Enter`. The text is now on the clipboard.
+3. Paste it wherever you like with `Ctrl+V`.
+
+It also works with a region you have already marked (`T`) or from the editor, in *More options*. Windows recognizes it on
+your computer, with the languages you have installed. Check the result: small or low-contrast text can be misread.
+
+### 8. Pin an image to the screen
+
+Press `P` with a region marked, or choose *More options → Pin to screen* in the editor. The image stays on top of other
+windows, for example to copy some data or compare two versions.
+
+- **Move:** drag it. **Enlarge or shrink:** mouse wheel. **Transparency:** `Ctrl`+wheel.
+- Right-click to copy it, save it or open it in the editor.
+- **Close:** double-click or `Esc`. To remove them all, choose *Close all pins* in the tray icon.
+
+### 9. Get back earlier captures
+
+`Ctrl+Shift+H` opens the history:
+
+![History with numbers on the search box, a capture and the Delete all button](docs/img/historial.en.png)
+
+1. **Search** by program, window title or date.
+2. **Click** a capture to open it in the editor. Right-click to copy it, show it in its folder or delete it.
+3. **Delete all** clears the whole history, after you confirm. This cannot be undone.
+
+It keeps up to 200 captures or 500 MB and then removes the oldest ones. You can change those limits or turn it off in
+*Settings → History*.
+
+### 10. Make it yours
+
+![Settings with numbers on the index, the language and a shortcut](docs/img/configuracion.en.png)
+
+1. **Sections:** click one to go to it.
+2. **Options:** they apply right away, with no save button.
+3. **Hotkeys:** click one and press the new combination. `Esc` leaves it as it was and `Backspace` clears it.
+
+Some useful changes:
+
+| To… | Change |
+|---|---|
+| Copy right away, without opening the editor | *Capture → After capture* |
+| Capture as soon as you release the mouse | *Capture → Confirm the region when releasing the mouse* |
+| Show the pointer | *Capture → Include the mouse pointer* |
+| Always have a copy in the folder | *Saving → Also save a copy of every capture automatically* |
+| Put the program or the date in the file names | *Saving → File name*, with tokens such as `{app}` and `{date}` |
+| Have it ready when you turn on the computer | *General → Start with Windows* |
+
+All the keys, including the editor and the command line, are in the [shortcut guide](docs/shortcuts.en.md).
 
 ## Privacy
 
