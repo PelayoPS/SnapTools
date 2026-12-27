@@ -89,7 +89,8 @@ internal sealed class EditorHost : IEditorHost, IDisposable
                 if (choice < 0) return null;
                 if (choice == 1) project = RedactionFlattener.Flatten(document);
             }
-            var (baseImage, state, projectInfo) = (project.BaseImage, project.State, project.Info);
+            // Sin el título de la ventana: suele llevar nombres de documentos o de personas, y un proyecto se puede compartir.
+            var (baseImage, state, projectInfo) = (project.BaseImage, project.State, project.Info with { WindowTitle = null });
             await Task.Run(() => ProjectFile.Save(chosen.Path, baseImage, projectInfo, state));
         }
         else
