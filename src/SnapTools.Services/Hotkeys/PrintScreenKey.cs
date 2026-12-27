@@ -13,8 +13,14 @@ public static class PrintScreenKey
     public static bool IsReservedBySnippingTool()
     {
         using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Keyboard");
-        return key?.GetValue("PrintScreenKeyForSnippingEnabled") is int v && v == 1;
+        return IsReserved(key?.GetValue("PrintScreenKeyForSnippingEnabled"), Environment.OSVersion.Version.Build);
     }
+
+    /// <summary>
+    /// Desde Windows 11 22H2 viene activado, y mientras nadie toca el ajuste no hay valor en el registro.
+    /// El atajo se registra sin error igualmente, así que solo se sabe por aquí.
+    /// </summary>
+    internal static bool IsReserved(object? value, int windowsBuild) => value is int enabled ? enabled != 0 : windowsBuild >= 22621;
 
     public static void OpenWindowsSetting() => ShellDialogs.Open("ms-settings:easeofaccess-keyboard");
 }

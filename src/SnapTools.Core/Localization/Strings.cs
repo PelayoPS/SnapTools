@@ -63,9 +63,7 @@ public static partial class Strings
     public static string MainHint(string keys) => T($"Press {keys} to start a capture", $"Pulsa {keys} para empezar una captura");
     public static string MainHintNoShortcut => T("Choose New to start a capture", "Elige Nueva para empezar una captura");
     public static string WhatToCapture => T("What to capture", "Qué capturar");
-    public static string DelayName(int s) => s == 0 ? T("No wait", "Sin espera") : Seconds(s);
     public static string DelayTip(int s) => T("Wait before capturing: ", "Esperar antes de capturar: ") + (s == 0 ? T("no", "no") : Seconds(s));
-    public static string DelaySummary(int s) => T($"starts after {Seconds(s)}", s == 1 ? "empieza al segundo" : $"empieza a los {Seconds(s)}");
     private static string Seconds(int s) => s == 1 ? T("1 second", "1 segundo") : T($"{s} seconds", $"{s} segundos");
     public static string KeepInTray => T("Keep SnapTools in the notification area when its window is closed", "Al cerrar la ventana, seguir en la bandeja");
     public static string TrayNoticeTitle => T("SnapTools is still running", "SnapTools sigue en la bandeja");
@@ -211,6 +209,14 @@ public static partial class Strings
     public static string AddHotkey => T("Add", "Añadir");
     public static string ResetDefaults => T("Restore defaults", "Restaurar valores por defecto");
     public static string HotkeyInUse(string action) => T($"Already used by \"{action}\"", $"Ya lo usa «{action}»");
+    public static string AfterCaptureName(AfterCaptureAction a) => a switch
+    {
+        AfterCaptureAction.CopyToClipboard => AfterCopy,
+        AfterCaptureAction.SaveToFile => AfterSave,
+        AfterCaptureAction.CopyAndSave => AfterCopyAndSave,
+        _ => AfterOpenEditor,
+    };
+
     public static string HotkeyName(HotkeyAction a) => a switch
     {
         HotkeyAction.CaptureRegion => CaptureRegion,

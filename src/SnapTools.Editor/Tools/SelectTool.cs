@@ -189,18 +189,17 @@ internal sealed class SelectTool(EditorCanvas canvas) : EditorTool(canvas, ToolK
     internal static RectF ResizeFrame(RectF f, Handle h, Vector2 d, bool keepAspect)
     {
         float l = f.Left, t = f.Top, r = f.Right, b = f.Bottom;
-        if (h is Handle.TopLeft or Handle.Left or Handle.BottomLeft) l += d.X;
-        if (h is Handle.TopRight or Handle.Right or Handle.BottomRight) r += d.X;
-        if (h is Handle.TopLeft or Handle.Top or Handle.TopRight) t += d.Y;
-        if (h is Handle.BottomLeft or Handle.Bottom or Handle.BottomRight) b += d.Y;
+        var (x, y) = EditorCanvas.SidesOf(h);
+        if (x < 0) l += d.X; else if (x > 0) r += d.X;
+        if (y < 0) t += d.Y; else if (y > 0) b += d.Y;
 
-        bool corner = h is Handle.TopLeft or Handle.TopRight or Handle.BottomLeft or Handle.BottomRight;
+        bool corner = x != 0 && y != 0;
         if (keepAspect && corner && f.Width > 0 && f.Height > 0)
         {
             float scale = MathF.Max(MathF.Abs(r - l) / f.Width, MathF.Abs(b - t) / f.Height);
             float w = f.Width * scale, hgt = f.Height * scale;
-            if (h is Handle.TopLeft or Handle.BottomLeft) l = r - w; else r = l + w;
-            if (h is Handle.TopLeft or Handle.TopRight) t = b - hgt; else b = t + hgt;
+            if (x < 0) l = r - w; else r = l + w;
+            if (y < 0) t = b - hgt; else b = t + hgt;
         }
         var result = RectF.FromEdges(MathF.Min(l, r), MathF.Min(t, b), MathF.Max(l, r), MathF.Max(t, b));
         return result with { Width = MathF.Max(result.Width, 1), Height = MathF.Max(result.Height, 1) };

@@ -80,7 +80,7 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
                 break;
             case Mode.Resize:
                 var resized = SelectTool.ResizeFrame(_startRect, _handle, p - _start, keepAspect: false);
-                var (sideX, sideY) = SidesOf(_handle);
+                var (sideX, sideY) = EditorCanvas.SidesOf(_handle);
                 _rect = Aspect is { } ratio
                     ? CropGeometry.WithAspect(_startRect, resized, sideX, sideY, ratio, image)
                     : resized.Intersect(image);
@@ -155,11 +155,6 @@ internal sealed class CropTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
         _rect = new RectF(x, y, width, height);
         OnRectChanged();
     }
-
-    /// <summary>Lados que mueve un tirador: -1 izquierda o arriba, 1 derecha o abajo, 0 ninguno.</summary>
-    private static (int X, int Y) SidesOf(Handle h) => (
-        h is Handle.TopLeft or Handle.Left or Handle.BottomLeft ? -1 : h is Handle.Top or Handle.Bottom ? 0 : 1,
-        h is Handle.TopLeft or Handle.Top or Handle.TopRight ? -1 : h is Handle.Left or Handle.Right ? 0 : 1);
 
     public override void DrawDocument(CanvasDrawingSession ds)
     {

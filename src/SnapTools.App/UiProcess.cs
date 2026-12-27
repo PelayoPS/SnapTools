@@ -21,7 +21,7 @@ internal static class UiProcess
     public const string Show = "--show", Exit = "--exit", Updated = "--updated", Paste = "--paste", Capture = "--capture";
 
     /// <summary>Qué capturar, detrás de <see cref="Capture"/> o <see cref="MainCapture"/>.</summary>
-    public const string Region = "region", Window = "window", Screen = "screen", AllScreens = "all", Ocr = "ocr";
+    public const string Region = "region", Window = "window", Screen = "screen", AllScreens = "all", Ocr = "ocr", Timer = "timer", Last = "last";
 
     /// <summary>Soltar o recuperar los atajos globales: la orden y lo que va detrás.</summary>
     public const string Hotkeys = "--hotkeys", Pause = "pause", Resume = "resume";

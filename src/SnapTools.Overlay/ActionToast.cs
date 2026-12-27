@@ -58,10 +58,7 @@ public sealed unsafe class ActionToast : NativeWindow
 
         if (thumbnail is not null)
         {
-            int tw = Px(96), th = Px(64);
-            double k = Math.Min(1, Math.Min((double)tw / thumbnail.Width, (double)th / thumbnail.Height));
-            var small = k < 1 ? ImageOps.Resize(thumbnail, Math.Max(1, (int)(thumbnail.Width * k)), Math.Max(1, (int)(thumbnail.Height * k))) : thumbnail;
-            _thumb = DibBitmap.FromPixelBuffer(small);
+            _thumb = DibBitmap.FromPixelBuffer(ImageOps.FitWithin(thumbnail, Px(96), Px(64)));
         }
 
         int width = Px(380), height = Px(actions.Count > 0 ? 124 : 84);

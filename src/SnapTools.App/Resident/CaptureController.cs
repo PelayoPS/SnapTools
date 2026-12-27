@@ -39,8 +39,8 @@ internal sealed class CaptureController(
     private CountdownWindow? _countdown;
     private Request _request = new();
 
-    /// <summary>Se ha fijado o cerrado una imagen: hay memoria que devolver.</summary>
-    public event Action? PinsChanged;
+    /// <summary>Ha terminado una captura, o se ha fijado o cerrado una imagen: hay memoria que devolver.</summary>
+    public event Action? MemoryReleased;
 
     public bool IsBusy => _overlay is not null || _countdown is not null;
 
@@ -169,14 +169,21 @@ internal sealed class CaptureController(
             }
 
             var action = result.Action == OverlayAction.Confirm && ocr ? OverlayAction.Ocr : result.Action;
-            bool opensEditor = action == OverlayAction.Edit
-                || (action == OverlayAction.Confirm && settings.Current.AfterCapture == AfterCaptureAction.OpenEditor);
+            AfterCaptureAction? delivery = action switch
+            {
+                OverlayAction.Edit => AfterCaptureAction.OpenEditor,
+                OverlayAction.Save => AfterCaptureAction.SaveToFile,
+                OverlayAction.Copy => AfterCaptureAction.CopyToClipboard,
+                OverlayAction.Confirm => settings.Current.AfterCapture,
+                _ => null, // cancelar, copiar el texto o fijar
+            };
+            bool opensEditor = delivery == AfterCaptureAction.OpenEditor;
             if (!opensEditor) editor.CancelPending();
             ReleaseCaller(_request, opensEditor);
             if (action == OverlayAction.Cancel) return;
 
-            var image = snapshot.Extract(result.Region);
             bool isWindow = result.Kind == CaptureKind.Window;
+            var image = (isWindow ? UncoveredWindow(snapshot, result.Window) : null) ?? snapshot.Extract(result.Region);
             var info = InfoFor(snapshot, result.Region, result.Kind, result.Window, image);
             snapshot.Dispose();
             snapshot = null!;
@@ -197,13 +204,7 @@ internal sealed class CaptureController(
                 Pin(image, isWindow ? null : result.Region, info);
                 return;
             }
-            await DeliverAsync(image, info, action switch
-            {
-                OverlayAction.Edit => AfterCaptureAction.OpenEditor,
-                OverlayAction.Save => AfterCaptureAction.SaveToFile,
-                OverlayAction.Copy => AfterCaptureAction.CopyToClipboard,
-                _ => settings.Current.AfterCapture,
-            });
+            if (delivery is { } chosen) await DeliverAsync(image, info, chosen);
         }
         catch (Exception ex)
         {
@@ -212,6 +213,7 @@ internal sealed class CaptureController(
         finally
         {
             snapshot?.Dispose();
+            MemoryReleased?.Invoke();
         }
     }
 
@@ -238,21 +240,38 @@ internal sealed class CaptureController(
     /// <summary>Captura al instante la misma región que la última vez, sin overlay.</summary>
     private void RepeatLastRegion()
     {
+        void NoRegion() => tray.ShowBalloon(Strings.RepeatLastRegion, Strings.NoLastRegion);
+
         if (settings.Current.LastRegion is not [var x, var y, var w, var h])
         {
-            tray.ShowBalloon(Strings.RepeatLastRegion, Strings.NoLastRegion);
+            NoRegion();
             return;
         }
-        using var snapshot = ScreenCapturer.CaptureAll(includeWindows: true, includeCursor: settings.Current.IncludeCursor);
+        using var snapshot = ScreenCapturer.CaptureAll(includeCursor: settings.Current.IncludeCursor);
         var region = new PixelRect(x, y, w, h).Intersect(snapshot.VirtualBounds);
         if (region.IsEmpty)
         {
-            tray.ShowBalloon(Strings.RepeatLastRegion, Strings.NoLastRegion);
+            NoRegion();
             return;
         }
         var image = snapshot.Extract(region);
         var info = InfoFor(snapshot, region, CaptureKind.Region, window: null, image);
         _ = DeliverAndRecordAsync(image, info);
+    }
+
+    /// <summary>La ventana entera, si otra la tapaba en la pantalla congelada; null si no hace falta o no se puede.</summary>
+    private static PixelBuffer? UncoveredWindow(ScreenSnapshot snapshot, WindowInfo? window)
+    {
+        if (window is null || !snapshot.IsCovered(window) || User32.IsIconic(window.Handle) || User32.IsHungAppWindow(window.Handle)) return null;
+        try
+        {
+            return WindowCapturer.CaptureWithPrintWindow(window.Handle);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Ventana tapada: se usa lo que se veía en pantalla. {ex.Message}");
+            return null;
+        }
     }
 
     /// <summary>Metadatos: de una región, los de la ventana que hay bajo su centro; de un monitor completo, ninguna.</summary>
@@ -295,6 +314,10 @@ internal sealed class CaptureController(
         catch (Exception ex)
         {
             ReportFailure("Fallo al entregar la captura", ex);
+        }
+        finally
+        {
+            MemoryReleased?.Invoke();
         }
     }
 
@@ -406,8 +429,8 @@ internal sealed class CaptureController(
             Copy: img => Copy(img, info, notify: false),
             Save: img => _ = SavePinnedAsync(img, info),
             Edit: img => _ = OpenEditorAsync(img, info),
-            Closed: () => PinsChanged?.Invoke()));
-        PinsChanged?.Invoke();
+            Closed: () => MemoryReleased?.Invoke()));
+        MemoryReleased?.Invoke();
         Log.Info($"Imagen fijada ({image.Width}×{image.Height}); fijadas: {PinWindow.Count}");
     }
 

@@ -51,14 +51,17 @@ public sealed record DocumentState(ImmutableList<Annotation> Objects, PixelRect?
 
     public DocumentState WithPresentation(Presentation presentation) => this with { Presentation = presentation.Normalize() };
 
-    /// <summary>Objeto superior bajo el punto, o null.</summary>
+    /// <summary>Objeto superior bajo el punto, o null. Un foco solo cuenta si no hay otro: rodea a los que destaca.</summary>
     public Annotation? HitTest(Vector2 p, float tolerance)
     {
+        Annotation? spotlight = null;
         for (int i = Objects.Count - 1; i >= 0; i--)
         {
-            if (Objects[i].HitTest(p, tolerance)) return Objects[i];
+            if (!Objects[i].HitTest(p, tolerance)) continue;
+            if (Objects[i] is not SpotlightObject) return Objects[i];
+            spotlight ??= Objects[i];
         }
-        return null;
+        return spotlight;
     }
 
     /// <summary>Objetos cuyo marco toca el rectángulo (selección por arrastre).</summary>

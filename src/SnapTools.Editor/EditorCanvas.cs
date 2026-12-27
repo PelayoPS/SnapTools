@@ -113,9 +113,9 @@ internal sealed partial class EditorCanvas : Grid
             {
                 // Rotar o redimensionar cambia la imagen base (también al deshacer): se vuelve a encajar.
                 _ = BaseBitmap;
-                View.Fit(ContentRect);
-                OnViewChanged();
+                ZoomFit();
             }
+            else RefitIfNeeded(); // un recorte o un borde, también al deshacerlos
             UpdateName();
             Invalidate();
             DocumentChanged?.Invoke();
@@ -177,7 +177,7 @@ internal sealed partial class EditorCanvas : Grid
         _tool = _tools[kind];
         if (kind is not (ToolKind.Select or ToolKind.Eyedropper)) ClearSelection();
         _tool.Activate();
-        if (View.FitMode) View.Fit(ContentRect);
+        RefitIfNeeded();
         Invalidate();
         ToolChanged?.Invoke();
     }
@@ -211,7 +211,7 @@ internal sealed partial class EditorCanvas : Grid
     public PixelBuffer RenderOutput()
     {
         FinishPendingEdit();
-        var image = DocumentRenderer.Render(Document, Device, BaseBitmap);
+        var image = DocumentRenderer.Render(Document, Device, BaseBitmap, _compositor);
         OutputRendered?.Invoke();
         return image;
     }
@@ -260,7 +260,7 @@ internal sealed partial class EditorCanvas : Grid
 
     public void SelectAll()
     {
-        if (_tool.Kind != ToolKind.Select) SetTool(ToolKind.Select);
+        SetTool(ToolKind.Select);
         SelectMany(Document.State.Objects.Select(o => o.Id), add: false);
     }
 
@@ -295,6 +295,20 @@ internal sealed partial class EditorCanvas : Grid
             (Handle.BottomLeft, new(f.Left, f.Bottom)), (Handle.Left, new(f.Left, cy)),
         ];
     }
+
+    /// <summary>Lados que mueve un tirador del marco: -1 izquierda o arriba, 1 derecha o abajo, 0 ninguno.</summary>
+    public static (int X, int Y) SidesOf(Handle h) => h switch
+    {
+        Handle.TopLeft => (-1, -1),
+        Handle.Top => (0, -1),
+        Handle.TopRight => (1, -1),
+        Handle.Right => (1, 0),
+        Handle.BottomRight => (1, 1),
+        Handle.Bottom => (0, 1),
+        Handle.BottomLeft => (-1, 1),
+        Handle.Left => (-1, 0),
+        _ => (0, 0),
+    };
 
     public static Handle HandleAt(IEnumerable<(Handle Kind, Vector2 Point)> handles, Vector2 p, float tolerance)
     {
@@ -343,6 +357,12 @@ internal sealed partial class EditorCanvas : Grid
     {
         View.Fit(ContentRect);
         OnViewChanged();
+    }
+
+    /// <summary>Vuelve a encajar la imagen si ha cambiado lo que se ve de ella y está ajustada a la ventana.</summary>
+    private void RefitIfNeeded()
+    {
+        if (View.FitMode) ZoomFit();
     }
 
     public void ZoomActual()
@@ -562,7 +582,7 @@ internal sealed partial class EditorCanvas : Grid
             // Marco sutil alrededor de la imagen para distinguirla del fondo de la ventana.
             float px = View.ToDocumentLength(1);
             ds.DrawRectangle(new Rect(visible.X - px, visible.Y - px, visible.Width + 2 * px, visible.Height + 2 * px),
-                Color.FromArgb(60, 128, 128, 128), px);
+                UiKit.Tint(60), px);
         }
 
         var interpolation = View.Zoom switch

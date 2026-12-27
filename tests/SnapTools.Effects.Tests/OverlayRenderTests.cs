@@ -13,6 +13,20 @@ namespace SnapTools.Effects.Tests;
 [Collection(HiddenDesktop.Collection)]
 public sealed class OverlayRenderTests
 {
+    [Fact]
+    public void A_window_is_covered_only_by_another_app_above_it()
+    {
+        WindowInfo Window(nint handle, uint process, int x) => new(handle, "Ventana", "clase", process, new PixelRect(x, 0, 100, 100), IsMinimized: false);
+        WindowInfo own = Window(1, 7, 50), menu = Window(2, 7, 60), above = Window(3, 8, 120), far = Window(4, 9, 500), below = Window(5, 9, 50);
+        bool Covered(params WindowInfo[] windows)
+        {
+            using var snapshot = new ScreenSnapshot([], windows);
+            return snapshot.IsCovered(own);
+        }
+        Covered(above, own).ShouldBeTrue();
+        Covered(menu, far, own, below).ShouldBeFalse();
+    }
+
     private const uint Background = 0x202020; // fondo de las etiquetas
 
     [Theory]

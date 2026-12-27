@@ -129,7 +129,10 @@ public sealed unsafe class PinWindow : NativeWindow
             case WM.NCLBUTTONDBLCLK:
                 Dispose();
                 return 0;
-            case WM.CONTEXTMENU:
+            case WM.NCRBUTTONDOWN:
+                return 0; // Windows lo trataría como un clic en la barra de título, que aquí no tiene menú
+            case WM.NCRBUTTONUP:
+            case WM.CONTEXTMENU: // con el teclado
                 ShowMenu(LoWord(lParam), HiWord(lParam));
                 return 0;
             case WM.MOUSEWHEEL:
@@ -329,46 +332,25 @@ public sealed unsafe class PinWindow : NativeWindow
     {
         if (x == -1 && y == -1)
         {
-            User32.GetWindowRect(Handle, out var wr);
-            x = wr.Left + 8;
-            y = wr.Top + 8;
+            var window = WindowRect;
+            x = window.X + 8;
+            y = window.Y + 8;
         }
-        var menu = User32.CreatePopupMenu();
-        var opacityMenu = User32.CreatePopupMenu();
-        try
-        {
-            User32.AppendMenuW(menu, MF.STRING, 1, Strings.PinCopy + "\tCtrl+C");
-            User32.AppendMenuW(menu, MF.STRING, 2, Strings.PinSave + "\tCtrl+S");
-            User32.AppendMenuW(menu, MF.STRING, 3, Strings.PinEdit);
-            User32.AppendMenuW(menu, MF.SEPARATOR, 0, null);
-            foreach (int percent in new[] { 100, 80, 60, 40 })
-            {
-                uint flags = MF.STRING | (Math.Abs(_opacity * 100 / 255 - percent) <= 2 ? MF.CHECKED : 0);
-                User32.AppendMenuW(opacityMenu, flags, (nuint)(100 + percent), $"{percent} %");
-            }
-            User32.AppendMenuW(menu, MF.POPUP, (nuint)opacityMenu, Strings.PinOpacity((int)Math.Round(_opacity * 100 / 255.0)));
-            User32.AppendMenuW(menu, MF.STRING, 4, Strings.PinZoomReset);
-            User32.AppendMenuW(menu, MF.SEPARATOR, 0, null);
-            User32.AppendMenuW(menu, MF.STRING, 5, Strings.PinClose);
-            if (s_all.Count > 1) User32.AppendMenuW(menu, MF.STRING, 6, Strings.PinCloseAll);
+        PopupMenuItem Opacity(int percent) =>
+            new($"{percent} %", () => SetOpacity(percent * 255 / 100), Checked: Math.Abs(_opacity * 100 / 255 - percent) <= 2);
 
-            User32.SetForegroundWindow(Handle);
-            int cmd = User32.TrackPopupMenuEx(menu, TPM.RETURNCMD | TPM.RIGHTBUTTON, x, y, Handle, 0);
-            switch (cmd)
-            {
-                case 1: _actions.Copy(Image()); break;
-                case 2: _actions.Save(Image()); break;
-                case 3: _actions.Edit(Image()); break;
-                case 4: SetZoom(1, null); break;
-                case 5: Dispose(); break;
-                case 6: CloseAll(); break;
-                case > 100: SetOpacity((cmd - 100) * 255 / 100); break;
-            }
-        }
-        finally
-        {
-            User32.DestroyMenu(menu); // destruye también el submenú
-        }
+        PopupMenu.Show(Handle,
+        [
+            new(Strings.PinCopy + "\tCtrl+C", () => _actions.Copy(Image())),
+            new(Strings.PinSave + "\tCtrl+S", () => _actions.Save(Image())),
+            new(Strings.PinEdit, () => _actions.Edit(Image())),
+            PopupMenuItem.Separator,
+            new(Strings.PinOpacity((int)Math.Round(_opacity * 100 / 255.0)), Children: [Opacity(100), Opacity(80), Opacity(60), Opacity(40)]),
+            new(Strings.PinZoomReset, () => SetZoom(1, null)),
+            PopupMenuItem.Separator,
+            new(Strings.PinClose, Dispose),
+            .. s_all.Count > 1 ? [new PopupMenuItem(Strings.PinCloseAll, CloseAll)] : Array.Empty<PopupMenuItem>(),
+        ], x, y)?.Invoke();
     }
 
     protected override void OnDestroyed()

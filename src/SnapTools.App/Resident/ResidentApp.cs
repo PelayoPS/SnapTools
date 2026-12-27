@@ -36,7 +36,7 @@ internal sealed class ResidentApp : IDisposable
     private readonly CaptureController _capture;
     private readonly UpdateScheduler _updates;
     private readonly Dictionary<int, HotkeyAction> _hotkeyIds = [];
-    private PerfTimer _idleTrim;
+    private readonly Timer _trim, _resumeHotkeys;
     private List<string> _unclosedEdits = [];
 
     public static int Run(string[] args)
@@ -83,12 +83,16 @@ internal sealed class ResidentApp : IDisposable
         _tray.Activated += () => StartCapture(CaptureCommand.Region, PerfTimer.Start());
         _editor = new EditorLauncher();
         _capture = new CaptureController(_settings, _clipboard, _tray, _editor);
-        _capture.PinsChanged += ScheduleTrim;
+        // Tras una captura o al cerrar una imagen fijada, el proceso queda con memoria de los mapas de bits ya liberados:
+        // pasados unos segundos sin actividad, y con el aviso ya cerrado, devolvemos el working set al sistema.
+        _trim = new Timer(_ => _dispatcher.Post(TrimMemory));
+        _capture.MemoryReleased += () => _trim.Change(TimeSpan.FromSeconds(10), Timeout.InfiniteTimeSpan);
 
         _updates = new UpdateScheduler(_settings, _dispatcher.Post);
 
         _hotkeys = new HotkeyService();
         _hotkeys.HotkeyPressed += OnHotkey;
+        _resumeHotkeys = new Timer(_ => _dispatcher.Post(ResumeHotkeys));
         // Primer arranque: la bienvenida ya explica los atajos, Impr Pant y el historial local.
         bool isFirstRun = !settings.WelcomeShown;
         bool welcome = interactive && isFirstRun;
@@ -140,7 +144,7 @@ internal sealed class ResidentApp : IDisposable
         switch (args[0])
         {
             case UiProcess.Exit:
-                MessageLoop.Quit();
+                Quit();
                 break;
             case UiProcess.Updated: // lo abre el instalador después de «Actualizar»
                 ActionToast.Show(Strings.UpdatedTitle(AppInfo.Version), Strings.UpdatedText, null,
@@ -151,8 +155,7 @@ internal sealed class ResidentApp : IDisposable
                 break;
             case UiProcess.MainCapture when args.Length > 3 && nint.TryParse(args[1], CultureInfo.InvariantCulture, out var main)
                 && ParseCapture(args[2]) is { } chosen && int.TryParse(args[3], CultureInfo.InvariantCulture, out int delay):
-                _capture.Start(chosen, PerfTimer.Start(), main, closeCaller: true, delaySeconds: Math.Clamp(delay, 0, 60));
-                ScheduleTrim();
+                _capture.Start(chosen, PerfTimer.Start(), main, closeCaller: true, delaySeconds: Math.Clamp(delay, 0, AppSettings.MaxDelaySeconds));
                 break;
             case UiProcess.NewCapture when args.Length > 1 && nint.TryParse(args[1], CultureInfo.InvariantCulture, out var editor):
                 StartCapture(CaptureCommand.Region, PerfTimer.Start(), editor);
@@ -205,8 +208,8 @@ internal sealed class ResidentApp : IDisposable
         UiProcess.Window => CaptureCommand.Window,
         UiProcess.Screen => CaptureCommand.Screen,
         UiProcess.AllScreens => CaptureCommand.AllScreens,
-        "timer" => CaptureCommand.Timer,
-        "last" => CaptureCommand.RepeatRegion,
+        UiProcess.Timer => CaptureCommand.Timer,
+        UiProcess.Last => CaptureCommand.RepeatRegion,
         UiProcess.Ocr => CaptureCommand.Ocr,
         _ => null,
     };
@@ -252,23 +255,17 @@ internal sealed class ResidentApp : IDisposable
         }
     }
 
-    private int _hotkeyPause;
-
     /// <summary>Suelta los atajos mientras se graba uno. Si nadie los reanuda (la ventana se cerró), vuelven solos.</summary>
     private void PauseHotkeys()
     {
         _hotkeys.UnregisterAll();
         _hotkeyIds.Clear();
-        int pause = ++_hotkeyPause;
-        _ = Task.Delay(TimeSpan.FromSeconds(30)).ContinueWith(_ => _dispatcher.Post(() =>
-        {
-            if (pause == _hotkeyPause) ResumeHotkeys();
-        }), TaskScheduler.Default);
+        _resumeHotkeys.Change(TimeSpan.FromSeconds(30), Timeout.InfiniteTimeSpan);
     }
 
     private void ResumeHotkeys()
     {
-        _hotkeyPause++;
+        _resumeHotkeys.Change(Timeout.Infinite, Timeout.Infinite);
         RegisterHotkeys(_settings.Current, notify: false);
     }
 
@@ -293,25 +290,13 @@ internal sealed class ResidentApp : IDisposable
     };
 
     /// <param name="caller">Editor minimizado que pide la captura, o 0.</param>
-    private void StartCapture(CaptureCommand command, PerfTimer trigger, nint caller = 0)
-    {
-        _capture.Start(command, trigger, caller);
-        ScheduleTrim();
-    }
+    private void StartCapture(CaptureCommand command, PerfTimer trigger, nint caller = 0) => _capture.Start(command, trigger, caller);
 
-    /// <summary>
-    /// Tras una captura o al cerrar una imagen fijada, el proceso queda con memoria de los mapas de bits ya liberados:
-    /// pasados unos segundos sin actividad, devolvemos el working set al sistema.
-    /// </summary>
-    private void ScheduleTrim()
+    private void TrimMemory()
     {
-        _idleTrim = PerfTimer.Start();
-        _ = Task.Delay(TimeSpan.FromSeconds(10)).ContinueWith(_ => _dispatcher.Post(() =>
-        {
-            if (_capture.IsBusy || _idleTrim.ElapsedMs < 9_500) return;
-            GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-            ProcessMemory.TrimWorkingSet();
-        }), TaskScheduler.Default);
+        if (_capture.IsBusy) return; // al terminar se volverá a pedir
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        ProcessMemory.TrimWorkingSet();
     }
 
     // ---------------------------------------------------------------- Ajustes
@@ -332,22 +317,22 @@ internal sealed class ResidentApp : IDisposable
 
     // ---------------------------------------------------------------- Menú de la bandeja
 
-    private IReadOnlyList<TrayMenuItem> BuildMenu()
+    private IReadOnlyList<PopupMenuItem> BuildMenu()
     {
         var s = _settings.Current;
         bool busy = _capture.IsBusy;
 
-        TrayMenuItem Capture(string text, HotkeyAction action, bool enabled = true) =>
+        PopupMenuItem Capture(string text, HotkeyAction action, bool enabled = true) =>
             new(WithKey(text, action), () => StartCapture(CommandFor(action)!.Value, PerfTimer.Start()), !busy && enabled);
 
-        TrayMenuItem After(string text, AfterCaptureAction action) =>
-            new(text, () => Update(x => x.AfterCapture = action), Checked: s.AfterCapture == action);
+        PopupMenuItem After(AfterCaptureAction action) =>
+            new(Strings.AfterCaptureName(action), () => Update(x => x.AfterCapture = action), Checked: s.AfterCapture == action);
 
         return
         [
             new(Strings.OpenApp, OpenMainWindow),
-            .. _updates.Available is { } update ? [UpdateMenu(update)] : Array.Empty<TrayMenuItem>(),
-            TrayMenuItem.Separator,
+            .. _updates.Available is { } update ? [UpdateMenu(update)] : Array.Empty<PopupMenuItem>(),
+            PopupMenuItem.Separator,
             Capture(Strings.CaptureRegion, HotkeyAction.CaptureRegion),
             Capture(Strings.CaptureWindow, HotkeyAction.CaptureWindow),
             Capture(Strings.CaptureScreen, HotkeyAction.CaptureScreen),
@@ -356,30 +341,24 @@ internal sealed class ResidentApp : IDisposable
             Capture(Strings.RepeatLastRegion, HotkeyAction.RepeatLastRegion, s.LastRegion is not null),
             new(Strings.CaptureWindowList, Children: WindowListMenu(busy)),
             Capture(Strings.ExtractTextFromScreen, HotkeyAction.Ocr),
-            TrayMenuItem.Separator,
+            PopupMenuItem.Separator,
             new(Strings.OpenImage, OpenImageDialog),
             new(Strings.PasteFromClipboard, () => _ = EditFromClipboardAsync()),
             new(WithKey(Strings.History, HotkeyAction.OpenHistory), OpenHistoryWindow),
-            .. PinWindow.Count > 0 ? [new TrayMenuItem(Strings.PinCloseAll, PinWindow.CloseAll)] : Array.Empty<TrayMenuItem>(),
-            .. _unclosedEdits.Count > 0 ? [new TrayMenuItem(Strings.RecoverEdits(_unclosedEdits.Count), RecoverEdits)] : Array.Empty<TrayMenuItem>(),
-            TrayMenuItem.Separator,
-            new(Strings.AfterCapture, Children:
-            [
-                After(Strings.AfterOpenEditor, AfterCaptureAction.OpenEditor),
-                After(Strings.AfterCopy, AfterCaptureAction.CopyToClipboard),
-                After(Strings.AfterSave, AfterCaptureAction.SaveToFile),
-                After(Strings.AfterCopyAndSave, AfterCaptureAction.CopyAndSave),
-            ]),
+            .. PinWindow.Count > 0 ? [new PopupMenuItem(Strings.PinCloseAll, PinWindow.CloseAll)] : Array.Empty<PopupMenuItem>(),
+            .. _unclosedEdits.Count > 0 ? [new PopupMenuItem(Strings.RecoverEdits(_unclosedEdits.Count), RecoverEdits)] : Array.Empty<PopupMenuItem>(),
+            PopupMenuItem.Separator,
+            new(Strings.AfterCapture, Children: [.. Enum.GetValues<AfterCaptureAction>().Select(After)]),
             new(Strings.OpenCaptureFolder, () => ShellDialogs.OpenFolder(QuickSave.Folder(_settings.Current))),
             new(Strings.Settings, OpenSettingsWindow),
             new(Strings.OpenSettingsFile, () => ShellDialogs.Open(Path.Combine(Environment.SystemDirectory, "notepad.exe"), $"\"{AppPaths.SettingsFile}\"")),
             new(Strings.UsePrintScreen, PrintScreenKey.OpenWindowsSetting),
-            TrayMenuItem.Separator,
-            new(Strings.Exit, MessageLoop.Quit),
+            PopupMenuItem.Separator,
+            new(Strings.Exit, Quit),
         ];
     }
 
-    private TrayMenuItem UpdateMenu(string version)
+    private PopupMenuItem UpdateMenu(string version)
     {
         void View() => UpdateCheck.OpenReleasePage(version);
         return UpdateInstall.IsAvailable
@@ -390,8 +369,16 @@ internal sealed class ResidentApp : IDisposable
     /// <summary>Muestra el primer atajo de la acción alineado a la derecha del menú (separador \t).</summary>
     private string WithKey(string text, HotkeyAction action)
     {
-        var keys = _settings.Current.Hotkeys.GetValueOrDefault(action);
-        return keys is { Count: > 0 } && Hotkey.TryParse(keys[0], out var hk) ? $"{text}\t{hk.ToDisplayString()}" : text;
+        var keys = _settings.Current.HotkeysFor(action).Select(h => h.ToDisplayString()).FirstOrDefault();
+        return keys is null ? text : $"{text}\t{keys}";
+    }
+
+    /// <summary>Sale de la app. La ventana principal se cierra también: sin el residente, volvería a arrancarlo al capturar.</summary>
+    private static void Quit()
+    {
+        var main = User32.FindWindowW(UiProcess.WindowClass, Strings.MainTitle);
+        if (main != 0) User32.PostMessageW(main, WM.CLOSE, 0, 0);
+        MessageLoop.Quit();
     }
 
     private static void OpenMainWindow() => UiProcess.Start(UiProcess.Main);
@@ -401,16 +388,16 @@ internal sealed class ResidentApp : IDisposable
     private static void OpenHistoryWindow() => UiProcess.Start(UiProcess.History);
 
     /// <summary>Ventanas de otras apps (también minimizadas o tapadas) para capturarlas directamente.</summary>
-    private List<TrayMenuItem> WindowListMenu(bool busy)
+    private List<PopupMenuItem> WindowListMenu(bool busy)
     {
-        var items = new List<TrayMenuItem>();
+        var items = new List<PopupMenuItem>();
         foreach (var window in WindowEnumerator.CapturableWindows().Take(30))
         {
             var title = window.Title.Length > 60 ? window.Title[..57] + "…" : window.Title;
             if (window.IsMinimized) title += $" ({Strings.Minimized})";
-            items.Add(new TrayMenuItem(title.Replace("&", "&&"), () => _ = _capture.CaptureWindowAsync(window), !busy));
+            items.Add(new PopupMenuItem(title.Replace("&", "&&"), () => _ = _capture.CaptureWindowAsync(window), !busy));
         }
-        if (items.Count == 0) items.Add(new TrayMenuItem("—", null, Enabled: false));
+        if (items.Count == 0) items.Add(new PopupMenuItem("—", null, Enabled: false));
         return items;
     }
 
@@ -514,7 +501,9 @@ internal sealed class ResidentApp : IDisposable
     public void Dispose()
     {
         _updates.Dispose();
-        _capture.Dispose();
+        _capture.Dispose(); // cierra las imágenes fijadas, que aún piden devolver memoria
+        _trim.Dispose();
+        _resumeHotkeys.Dispose();
         _editor.Dispose();
         _hotkeys.Dispose();
         _tray.Dispose();

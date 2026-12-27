@@ -201,6 +201,13 @@ public static unsafe partial class User32
     public static partial uint GetWindowThreadProcessId(nint hwnd, out uint processId);
 
     [LibraryImport(Dll)]
+    public static partial uint GetDpiForWindow(nint hwnd);
+
+    [LibraryImport(Dll)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsHungAppWindow(nint hwnd);
+
+    [LibraryImport(Dll)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool PrintWindow(nint hwnd, nint hdc, uint flags);
 

@@ -12,6 +12,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Las barras, las etiquetas y la lupa de la captura, y los avisos, tienen esquinas redondeadas y usan
   el color de acento de Windows. Los avisos siguen además el tema claro u oscuro.
 - El README incluye una guía de uso completa, en español y en inglés, con capturas anotadas.
+- Censurar es más rápido en imágenes grandes.
+
+### Corregido
+
+- En Windows 11, `Impr Pant` abre la Herramienta Recortes de serie y SnapTools no lo decía. Ahora lo explica al empezar y
+  lleva a la opción de Windows para cambiarlo.
+- Al capturar una ventana tapada por otra ya no sale la que tiene encima.
+- El clic derecho en una imagen fijada abre su menú.
+- *Salir* cierra también la ventana principal.
+- En el editor, el tamaño del título y el porcentaje de zoom se actualizan al recortar y al deshacer, se pueden seleccionar
+  los objetos que quedan dentro de un foco, y cambiar el estilo de censura ya no lleva el teclado al botón *Nueva*.
+- Los enlaces del selector de color se leen con el tema oscuro, y el índice de la configuración marca la sección correcta
+  al cambiar de idioma.
 
 ## [1.0.0-alpha.8] - 2026-12-27
 

@@ -55,8 +55,12 @@ public static partial class WebPCodec
         if (image.Width > MaxDimension || image.Height > MaxDimension) throw new InvalidOperationException(Strings.WebPTooLarge(MaxDimension));
 
         // libwebp espera alfa directo (no premultiplicado).
-        var straight = (byte[])image.Data.Clone();
-        PixelAlpha.Unpremultiply(straight);
+        var straight = image.Data;
+        if (!PixelAlpha.IsOpaque(straight))
+        {
+            straight = (byte[])straight.Clone();
+            PixelAlpha.Unpremultiply(straight);
+        }
         byte* output = null;
         nuint size;
         fixed (byte* p = straight)

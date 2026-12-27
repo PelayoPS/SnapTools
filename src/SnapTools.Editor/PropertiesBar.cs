@@ -203,18 +203,18 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
         AddOpacity(ctx, Strings.Opacity, min: 5, max: 100, width: 110, "opacity");
         if (ctx.Kind != ToolKind.Highlighter)
         {
-            Add(Combo(Strings.DashStyleName, [Strings.DashSolid, Strings.DashDash, Strings.DashDot], (int)s.Dash,
-                i => ChangeStyle(ctx, st => st.Dash = (DashStyle)i, "dash")));
+            Add(Combo(Strings.DashStyleName, [(DashStyle.Solid, Strings.DashSolid), (DashStyle.Dash, Strings.DashDash), (DashStyle.Dot, Strings.DashDot)], s.Dash,
+                v => ChangeStyle(ctx, st => st.Dash = v, "dash")));
         }
         if (ctx.Kind == ToolKind.Arrow)
         {
-            Add(Combo(Strings.ArrowStyleName, [Strings.ArrowFilled, Strings.ArrowOpen, Strings.ArrowDouble], (int)s.Arrow,
-                i => ChangeStyle(ctx, st => st.Arrow = (ArrowStyle)i, "arrow")));
+            Add(Combo(Strings.ArrowStyleName, [(ArrowStyle.Filled, Strings.ArrowFilled), (ArrowStyle.Open, Strings.ArrowOpen), (ArrowStyle.Double, Strings.ArrowDouble)], s.Arrow,
+                v => ChangeStyle(ctx, st => st.Arrow = v, "arrow")));
         }
         if (ctx.Kind is ToolKind.Rectangle or ToolKind.Ellipse)
         {
-            Add(Combo(Strings.FillModeName, [Strings.FillOutline, Strings.FillFill, Strings.FillBoth], (int)s.Fill,
-                    i => ChangeStyle(ctx, st => st.Fill = (FillMode)i, "fill")),
+            Add(Combo(Strings.FillModeName, [(FillMode.Outline, Strings.FillOutline), (FillMode.Fill, Strings.FillFill), (FillMode.Both, Strings.FillBoth)], s.Fill,
+                    v => ChangeStyle(ctx, st => st.Fill = v, "fill")),
                 ColorControl(Strings.FillColor, s.FillColor, c => ChangeStyle(ctx, st => st.FillColor = c, "fillcolor")));
         }
     }
@@ -246,10 +246,14 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
     private void BuildRedactProperties(Context ctx)
     {
         var s = ctx.Style;
-        Add(Combo(Strings.RedactionKindName, [Strings.RedactPixelate, Strings.RedactBlur, Strings.RedactSolid], (int)s.Redaction, i =>
+        Add(Combo(Strings.RedactionKindName, [(RedactionKind.Pixelate, Strings.RedactPixelate), (RedactionKind.Blur, Strings.RedactBlur), (RedactionKind.Solid, Strings.RedactSolid)], s.Redaction, v =>
         {
-            ChangeStyle(ctx, st => st.Redaction = (RedactionKind)i, "redaction");
-            View.DispatcherQueue.TryEnqueue(Rebuild);
+            ChangeStyle(ctx, st => st.Redaction = v, "redaction");
+            View.DispatcherQueue.TryEnqueue(() =>
+            {
+                Rebuild();
+                canvas.FocusCanvas(); // la lista desaparece y el foco saltaría al primer botón, «Nueva»
+            });
         }));
         AddColor(ctx);
         if (s.Redaction == RedactionKind.Solid) return;
@@ -275,8 +279,8 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
     /// <summary>Foco: forma de la zona y cuánto se oscurece el resto.</summary>
     private void BuildSpotlightProperties(Context ctx)
     {
-        Add(Combo(Strings.SpotlightShapeName, [Strings.ShapeRectangle, Strings.ShapeEllipse], (int)ctx.Style.SpotlightShape,
-            i => ChangeStyle(ctx, st => st.SpotlightShape = (ShapeKind)i, "spotshape")));
+        Add(Combo(Strings.SpotlightShapeName, [(ShapeKind.Rectangle, Strings.ShapeRectangle), (ShapeKind.Ellipse, Strings.ShapeEllipse)], ctx.Style.SpotlightShape,
+            v => ChangeStyle(ctx, st => st.SpotlightShape = v, "spotshape")));
         AddOpacity(ctx, Strings.Dim, min: 10, max: 95, width: 120, "dim");
     }
 

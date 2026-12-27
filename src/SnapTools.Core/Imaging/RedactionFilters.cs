@@ -41,10 +41,11 @@ public static class RedactionFilters
             switch (kind)
             {
                 case RedactionKind.Pixelate:
-                    for (int x = 0; x < width; x++) row[x] = x % cell == 0 ? Shade(color, dark, Noise(x / cell, y / cell)) : row[x - 1];
+                    if (y % cell != 0) MemoryMarshal.Cast<byte, uint>(pixels.Slice((y - 1) * stride, width * 4)).CopyTo(row); // misma fila de bloques
+                    else for (int x = 0; x < width; x++) row[x] = x % cell == 0 ? Shade(color, dark, Noise(x / cell, y / cell)) : row[x - 1];
                     break;
                 case RedactionKind.Blur:
-                    for (int x = 0; x < width; x++) row[x] = Shade(color, dark, SmoothNoise((float)x / cell, (float)y / cell));
+                    BlurRow(row, y, cell, color, dark);
                     break;
                 default:
                     row.Fill(color.ToBgra());
@@ -60,14 +61,26 @@ public static class RedactionFilters
         return ArgbColor.FromRgb(Mix(color.R), Mix(color.G), Mix(color.B)).ToBgra();
     }
 
-    /// <summary>Ruido entre los cuatro puntos más cercanos de la cuadrícula, sin esquinas a la vista.</summary>
-    private static float SmoothNoise(float x, float y)
+    /// <summary>Una fila de ruido entre los cuatro puntos más cercanos de la cuadrícula, sin esquinas a la vista.</summary>
+    private static void BlurRow(Span<uint> row, int y, int cell, ArgbColor color, bool dark)
     {
-        int x0 = (int)x, y0 = (int)y;
-        float tx = Ease(x - x0), ty = Ease(y - y0);
-        float top = float.Lerp(Noise(x0, y0), Noise(x0 + 1, y0), tx);
-        float bottom = float.Lerp(Noise(x0, y0 + 1), Noise(x0 + 1, y0 + 1), tx);
-        return float.Lerp(top, bottom, ty);
+        float fy = (float)y / cell;
+        int y0 = (int)fy, left = -1;
+        float ty = Ease(fy - y0);
+        float topLeft = 0, topRight = 0, bottomLeft = 0, bottomRight = 0;
+        for (int x = 0; x < row.Length; x++)
+        {
+            float fx = (float)x / cell;
+            int x0 = (int)fx;
+            if (x0 != left) // los puntos solo cambian al pasar de una celda a otra
+            {
+                left = x0;
+                (topLeft, topRight) = (Noise(x0, y0), Noise(x0 + 1, y0));
+                (bottomLeft, bottomRight) = (Noise(x0, y0 + 1), Noise(x0 + 1, y0 + 1));
+            }
+            float tx = Ease(fx - x0);
+            row[x] = Shade(color, dark, float.Lerp(float.Lerp(topLeft, topRight, tx), float.Lerp(bottomLeft, bottomRight, tx), ty));
+        }
 
         static float Ease(float t) => t * t * (3 - 2 * t);
     }

@@ -197,6 +197,16 @@ public partial class App : Application
 
         var ready = PerfTimer.FromTimestamp(Program.StartTimestamp).ElapsedMs;
         Log.Info($"Proceso de UI listo en {ready:F0} ms; esperando la imagen.");
+        // Crear el dispositivo de la GPU tarda: se adelanta mientras se elige la captura. Si falla, ya lo dirá OpenWindow.
+        var device = Task.Run(() =>
+        {
+            try { return RenderDevice.Shared; }
+            catch (Exception ex)
+            {
+                Log.Warn($"No se pudo preparar la GPU: {ex.Message}");
+                return null;
+            }
+        });
         var received = await ImageChannel.ReceiveAsync(pipe, TimeSpan.FromMinutes(30));
         if (received is not { } r)
         {
@@ -204,6 +214,7 @@ public partial class App : Application
             return;
         }
         OpenWindow(new EditorDocument(r.Image, r.Info));
+        GC.KeepAlive(await device); // Win2D lo suelta si nadie lo usa: ahora ya lo usa el lienzo
     }
 
     private void OpenWindow(EditorDocument document, bool isProject = false, bool isRecovered = false)

@@ -56,9 +56,10 @@ public sealed unsafe class DibBitmap : IDisposable
     public Span<uint> Pixels => new(Bits, Width * Height);
 
     /// <summary>BitBlt deja el canal alfa indefinido: lo forzamos a opaco.</summary>
-    public void MakeOpaque()
+    public void MakeOpaque() => MakeOpaque(Pixels);
+
+    public static void MakeOpaque(Span<uint> px)
     {
-        var px = Pixels;
         int i = 0;
         if (Vector.IsHardwareAccelerated)
         {

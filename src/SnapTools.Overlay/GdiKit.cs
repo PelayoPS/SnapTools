@@ -120,8 +120,10 @@ internal static unsafe class GdiKit
     }
 
     /// <summary>Letra de Windows 11 o, si no está, la de Windows 10.</summary>
-    private static string TextFace { get; } =
-        File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "SegUIVar.ttf")) ? "Segoe UI Variable Text" : "Segoe UI";
+    private static string TextFace { get; } = InstalledFace("SegUIVar.ttf", "Segoe UI Variable Text", "Segoe UI");
+
+    private static string InstalledFace(string file, string face, string fallback) =>
+        File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), file)) ? face : fallback;
 
     public static nint Font(double scale, int sizeDip, bool bold = false, string? face = null) =>
         Gdi32.CreateFontW(-(int)Math.Round(sizeDip * scale), 0, 0, 0, bold ? GDI.FW_SEMIBOLD : GDI.FW_NORMAL,
@@ -142,8 +144,7 @@ internal static unsafe class GdiKit
     }
 
     /// <summary>Fuente de iconos de Windows 11 o, si no está, la de Windows 10: comparten los códigos que se usan aquí.</summary>
-    public static string IconFace { get; } =
-        File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "SegoeIcons.ttf")) ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
+    public static string IconFace { get; } = InstalledFace("SegoeIcons.ttf", "Segoe Fluent Icons", "Segoe MDL2 Assets");
 
     /// <summary>
     /// Esquinas redondeadas y borde fino de una ventana sin marco. Windows 11 los dibuja él, con sombra;

@@ -74,7 +74,7 @@ public static class UiKit
     {
         Width = 1,
         Margin = new Thickness(4, 6, 4, 6),
-        Background = new SolidColorBrush(Color.FromArgb(60, 128, 128, 128)),
+        Background = new SolidColorBrush(Tint(60)),
     };
 
     /// <summary>Tamaño de una fila o columna que ocupa el espacio libre.</summary>
@@ -95,6 +95,13 @@ public static class UiKit
     public static StackPanel Horizontal(double spacing, params UIElement[] items)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = spacing };
+        foreach (var item in items) panel.Children.Add(item);
+        return panel;
+    }
+
+    public static StackPanel Vertical(double spacing, params UIElement[] items)
+    {
+        var panel = new StackPanel { Spacing = spacing };
         foreach (var item in items) panel.Children.Add(item);
         return panel;
     }
@@ -129,6 +136,13 @@ public static class UiKit
             if (combo.SelectedIndex >= 0) onChange(combo.SelectedIndex);
         };
         return combo;
+    }
+
+    /// <summary>Lista en la que cada texto va con su valor: el orden no tiene que coincidir con nada.</summary>
+    public static ComboBox Combo<T>(string name, IReadOnlyList<(T Value, string Text)> items, T selected, Action<T> onChange, double width = double.NaN)
+    {
+        int index = items.ToList().FindIndex(i => EqualityComparer<T>.Default.Equals(i.Value, selected));
+        return Combo(name, items.Select(i => i.Text).ToList(), index, i => onChange(items[i].Value), width);
     }
 
     public static CheckBox Check(string text, bool value, Action<bool> onChange)
@@ -186,7 +200,10 @@ public static class UiKit
         });
     }
 
-    private static Color AccentColor(bool dark) => new Windows.UI.ViewManagement.UISettings()
+    private static readonly Windows.UI.ViewManagement.UISettings s_system = new();
+
+    /// <summary>Acento que se lee sobre el fondo de cada tema: claro en el oscuro y al revés.</summary>
+    public static Color AccentColor(bool dark) => s_system
         .GetColorValue(dark ? Windows.UI.ViewManagement.UIColorType.AccentLight2 : Windows.UI.ViewManagement.UIColorType.AccentDark1);
 
     // ---------------------------------------------------------------- Superficies
@@ -204,33 +221,37 @@ public static class UiKit
         return element;
     }
 
-    private static Color Tint(byte alpha, byte level) => Color.FromArgb(alpha, level, level, level);
+    /// <summary>Gris translúcido; el gris medio se ve en los dos temas.</summary>
+    internal static Color Tint(byte alpha, byte level = 0x80) => Color.FromArgb(alpha, level, level, level);
 
     /// <summary>Panel redondeado y translúcido que agrupa controles sobre el fondo Mica.</summary>
-    public static Border Card(UIElement? child, double padding = 0)
+    public static Border Card(UIElement child, double padding = 0)
     {
-        var card = new Border
-        {
-            Child = child,
-            Padding = new Thickness(padding),
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-        };
-        return card.OnTheme(dark =>
-        {
-            card.Background = HighContrast ? null : new SolidColorBrush(dark ? Tint(0x0E, 0xFF) : Tint(0xB3, 0xFF));
-            card.BorderBrush = new SolidColorBrush(HighContrast ? Tint(0xFF, 0x80) : dark ? Tint(0x14, 0xFF) : Tint(0x14, 0));
-        });
+        var card = Surface(child, 8, dark => dark ? (Tint(0x0E, 0xFF), Tint(0x14, 0xFF)) : (Tint(0xB3, 0xFF), Tint(0x14, 0)));
+        card.Padding = new Thickness(padding);
+        return card;
     }
 
     /// <summary>Superficie hundida: el fondo sobre el que se ve una imagen.</summary>
-    public static Border Well(UIElement? child, double radius = 8)
+    public static Border Well(UIElement child, double radius = 8) =>
+        Surface(child, radius, dark => dark ? (Tint(0x48, 0), Tint(0x10, 0xFF)) : (Tint(0x0C, 0), Tint(0x12, 0)));
+
+    /// <param name="tints">Relleno y borde, según si el tema es oscuro. Con un tema de contraste solo hay borde.</param>
+    private static Border Surface(UIElement child, double radius, Func<bool, (Color Fill, Color Line)> tints)
     {
-        var well = new Border { Child = child, CornerRadius = new CornerRadius(radius), BorderThickness = new Thickness(1) };
-        return well.OnTheme(dark =>
+        SolidColorBrush fill = new(), line = new();
+        var surface = new Border
         {
-            well.Background = HighContrast ? null : new SolidColorBrush(dark ? Tint(0x48, 0) : Tint(0x0C, 0));
-            well.BorderBrush = new SolidColorBrush(HighContrast ? Tint(0xFF, 0x80) : dark ? Tint(0x10, 0xFF) : Tint(0x12, 0));
+            Child = child,
+            CornerRadius = new CornerRadius(radius),
+            BorderThickness = new Thickness(1),
+            Background = HighContrast ? null : fill,
+            BorderBrush = line,
+        };
+        return surface.OnTheme(dark =>
+        {
+            (fill.Color, line.Color) = tints(dark);
+            if (HighContrast) line.Color = Tint(0xFF);
         });
     }
 
@@ -265,8 +286,8 @@ public static class UiKit
         return button.OnTheme(dark =>
         {
             var accent = AccentColor(dark);
-            fill.Color = outlined ? Color.FromArgb(0x26, accent.R, accent.G, accent.B) : Color.FromArgb(0x24, 0x80, 0x80, 0x80);
-            hover.Color = outlined ? Color.FromArgb(0x38, accent.R, accent.G, accent.B) : Color.FromArgb(0x38, 0x80, 0x80, 0x80);
+            fill.Color = outlined ? Color.FromArgb(0x26, accent.R, accent.G, accent.B) : Tint(0x24);
+            hover.Color = outlined ? Color.FromArgb(0x38, accent.R, accent.G, accent.B) : Tint(0x38);
             line.Color = accent;
             text.Color = dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
         });
@@ -297,22 +318,28 @@ public static class UiKit
     }
 
     /// <summary>Fila de una tarjeta: el texto a la izquierda, con su explicación debajo, y el control a la derecha.</summary>
-    public static Grid SettingRow(string label, FrameworkElement? control, string? hint = null)
+    public static Grid SettingRow(string label, FrameworkElement control, string? hint = null)
     {
         var row = new Grid { Padding = new Thickness(16, 10, 16, 10), MinHeight = 52, ColumnSpacing = 24 }.Columns(Star, GridLength.Auto);
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap });
-        if (hint is not null) texts.Children.Add(new TextBlock { Text = hint, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap });
+        if (hint is not null) texts.Children.Add(Hint(hint));
         row.Children.Add(texts);
-        if (control is null) return row;
         control.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(control, 1);
         row.Children.Add(control);
         return row;
     }
 
+    /// <summary>Fila con un interruptor. El lector de pantalla lee el mismo texto que se ve.</summary>
+    public static Grid SwitchRow(string label, bool value, Action<bool> onChange, string? hint = null) =>
+        SettingRow(label, Switch(label, value, onChange), hint);
+
+    /// <summary>Explicación en letra pequeña.</summary>
+    public static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
+
     /// <summary>Línea fina entre las filas de una tarjeta.</summary>
-    public static Border Divider() => new() { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x28, 0x80, 0x80, 0x80)) };
+    public static Border Divider() => new() { Height = 1, Background = new SolidColorBrush(Tint(0x28)) };
 
     /// <summary>"Ctrl+Mayús+S" como tres teclas dibujadas.</summary>
     public static StackPanel KeyCaps(string combination)
@@ -326,8 +353,8 @@ public static class UiKit
                 Padding = new Thickness(8, 3, 8, 4),
                 CornerRadius = new CornerRadius(4),
                 BorderThickness = new Thickness(1, 1, 1, 2),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x80)),
-                Background = HighContrast ? null : new SolidColorBrush(Color.FromArgb(0x18, 0x80, 0x80, 0x80)),
+                BorderBrush = new SolidColorBrush(Tint(0x60)),
+                Background = HighContrast ? null : new SolidColorBrush(Tint(0x18)),
             });
         }
         return panel;
@@ -336,7 +363,7 @@ public static class UiKit
     // ---------------------------------------------------------------- Barra de título
 
     /// <summary>Lo que ocupan minimizar, maximizar y cerrar a la derecha.</summary>
-    public const double CaptionButtonsWidth = 152;
+    private const double CaptionButtonsWidth = 152;
 
     /// <summary>Marca de SnapTools, dibujada: cuatro esquinas de encuadre y un punto.</summary>
     public static Grid Logo(double size)
@@ -378,7 +405,7 @@ public static class UiKit
     /// Barra de título propia, de 48 px. Se arrastra por el título; <paramref name="left"/> y
     /// <paramref name="right"/> son controles normales que quedan a sus lados.
     /// </summary>
-    public static Grid TitleBar(Window window, TextBlock title, UIElement? left = null, UIElement? right = null)
+    public static Grid TitleBar(Window window, TextBlock title, FrameworkElement? left = null, FrameworkElement? right = null)
     {
         var bar = new Grid { Height = 48, Padding = new Thickness(14, 0, CaptionButtonsWidth, 0), ColumnSpacing = 10 }
             .Columns(GridLength.Auto, GridLength.Auto, Star, GridLength.Auto);
@@ -391,7 +418,7 @@ public static class UiKit
         Grid.SetColumn(drag, 2);
         bar.Children.Add(Logo(20));
         bar.Children.Add(drag);
-        if (left is FrameworkElement l)
+        if (left is { } l)
         {
             Grid.SetColumn(l, 1);
             bar.Children.Add(l);
@@ -401,7 +428,7 @@ public static class UiKit
             Grid.SetColumn(drag, 1); // sin el hueco de la columna vacía
             Grid.SetColumnSpan(drag, 2);
         }
-        if (right is FrameworkElement r)
+        if (right is { } r)
         {
             Grid.SetColumn(r, 3);
             bar.Children.Add(r);

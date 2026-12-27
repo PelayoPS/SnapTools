@@ -41,8 +41,8 @@ public sealed class SettingsWindow : Window
     private readonly List<(TextBlock Heading, ToggleButton Button, Border Mark)> _sections = [];
     private bool _jumping; // el índice ya marca la sección pedida: el desplazamiento no la cambia
     private StackPanel _card = new();
-    private readonly TextBlock _templatePreview = Hint("");
-    private readonly StackPanel _hotkeys = new();
+    private TextBlock _templatePreview = new();
+    private StackPanel _hotkeys = new();
 
     public SettingsWindow(SettingsService service)
     {
@@ -79,8 +79,6 @@ public sealed class SettingsWindow : Window
 
     private void Build()
     {
-        // Lo que se reutiliza sale antes de su tarjeta anterior.
-        (_hotkeys.Parent as Panel)?.Children.Remove(_hotkeys);
         _page.Children.Clear();
         _index.Children.Clear();
         _sections.Clear();
@@ -91,16 +89,15 @@ public sealed class SettingsWindow : Window
 
         // ---------------------------------------------------------------- General
         Section(Strings.SectionGeneral, "\uE713");
-        AddCombo(Strings.Language, [Strings.LanguageSystem, "Español", "English"], s.Language switch { "es" => 1, "en" => 2, _ => 0 }, i =>
+        AddCombo(Strings.Language, [("system", Strings.LanguageSystem), ("es", "Español"), ("en", "English")], s.Language, language =>
         {
-            Update(x => x.Language = i switch { 1 => "es", 2 => "en", _ => "system" });
+            Update(x => x.Language = language);
             Strings.SetLanguage(Settings.Language);
             Title = Strings.SettingsTitle;
             DispatcherQueue.TryEnqueue(Build);
         });
-        AddCombo(Strings.Theme, [Strings.ThemeSystem, Strings.ThemeLight, Strings.ThemeDark], s.Theme switch { "light" => 1, "dark" => 2, _ => 0 }, i =>
+        AddCombo(Strings.Theme, [("system", Strings.ThemeSystem), ("light", Strings.ThemeLight), ("dark", Strings.ThemeDark)], s.Theme, theme =>
         {
-            var theme = i switch { 1 => "light", 2 => "dark", _ => "system" };
             Update(x => x.Theme = theme);
             ApplyTheme(this, _root, theme);
         });
@@ -111,13 +108,14 @@ public sealed class SettingsWindow : Window
 
         // ---------------------------------------------------------------- Atajos
         Section(Strings.SectionHotkeys, "\uE765");
+        _hotkeys = new StackPanel();
         AddToCard(_hotkeys);
         BuildHotkeys();
 
         // ---------------------------------------------------------------- Captura
         Section(Strings.SectionCapture, "\uE722");
-        AddCombo(Strings.AfterCapture, [Strings.AfterOpenEditor, Strings.AfterCopy, Strings.AfterSave, Strings.AfterCopyAndSave], (int)s.AfterCapture,
-            i => Update(x => x.AfterCapture = (AfterCaptureAction)i), 240);
+        AddCombo(Strings.AfterCapture, Enum.GetValues<AfterCaptureAction>().Select(a => (a, Strings.AfterCaptureName(a))).ToList(), s.AfterCapture,
+            action => Update(x => x.AfterCapture = action), 240);
         AddNumber(Strings.TimerSecondsOption, s.TimerSeconds, 1, 30, (x, v) => x.TimerSeconds = v);
         AddCheck(Strings.MagnifierOption, s.ShowMagnifier, (x, v) => x.ShowMagnifier = v);
         AddCheck(Strings.ConfirmOnMouseUpOption, s.ConfirmOnMouseUp, (x, v) => x.ConfirmOnMouseUp = v);
@@ -146,16 +144,15 @@ public sealed class SettingsWindow : Window
             UpdatePreview();
         };
         AddRow(Strings.FileNameTemplate, template);
-        (_templatePreview.Parent as Panel)?.Children.Remove(_templatePreview);
-        var tokens = new StackPanel { Spacing = 4, Padding = new Thickness(16, 0, 16, 12) };
-        tokens.Children.Add(Hint(Strings.TemplateTokens));
-        tokens.Children.Add(_templatePreview);
+        _templatePreview = Hint("");
+        var tokens = Vertical(4, Hint(Strings.TemplateTokens), _templatePreview);
+        tokens.Padding = new Thickness(16, 0, 16, 12);
         _card.Children.Add(tokens); // sin línea: explica la fila de encima
         UpdatePreview();
 
-        AddCombo(Strings.Format, [Strings.FormatPng, Strings.FormatJpeg, Strings.FormatWebP, Strings.FormatBmp], (int)s.SaveFormat, i =>
+        AddCombo(Strings.Format, [(ExportFormat.Png, Strings.FormatPng), (ExportFormat.Jpeg, Strings.FormatJpeg), (ExportFormat.WebP, Strings.FormatWebP), (ExportFormat.Bmp, Strings.FormatBmp)], s.SaveFormat, format =>
         {
-            Update(x => x.SaveFormat = (ExportFormat)i);
+            Update(x => x.SaveFormat = format);
             UpdatePreview();
         }, 240);
         AddNumber(Strings.JpegQualityOption, s.JpegQuality, AppSettings.MinQuality, AppSettings.MaxQuality, (x, v) => x.JpegQuality = v);
@@ -181,9 +178,9 @@ public sealed class SettingsWindow : Window
         about.Padding = new Thickness(16, 14, 16, 14);
         AddToCard(about);
         if (UpdateCheck.IsAvailable) AddUpdates();
-        var privacy = new StackPanel { Spacing = 6, Padding = new Thickness(16, 12, 16, 12) };
-        privacy.Children.Add(Hint(Strings.PrivacySummary));
-        privacy.Children.Add(Hint(AppPaths.IsPortable ? Strings.PortableData(AppPaths.DataDirectory) : Strings.UserData(AppPaths.DataDirectory)));
+        var privacy = Vertical(6, Hint(Strings.PrivacySummary),
+            Hint(AppPaths.IsPortable ? Strings.PortableData(AppPaths.DataDirectory) : Strings.UserData(AppPaths.DataDirectory)));
+        privacy.Padding = new Thickness(16, 12, 16, 12);
         AddToCard(privacy);
         AddToCard(Footer(
             TextButton(Strings.OpenDataFolder, () => ShellDialogs.OpenFolder(AppPaths.DataDirectory)),
@@ -232,9 +229,8 @@ public sealed class SettingsWindow : Window
 
         Show(found is null ? "" : Strings.UpdateTitle(found));
         result.VerticalAlignment = VerticalAlignment.Center;
-        var updates = new StackPanel { Spacing = 8, Padding = new Thickness(16, 12, 16, 12) };
-        updates.Children.Add(Horizontal(8, search, install, view));
-        updates.Children.Add(result);
+        var updates = Vertical(8, Horizontal(8, search, install, view), result);
+        updates.Padding = new Thickness(16, 12, 16, 12);
         AddToCard(updates);
     }
 
@@ -362,7 +358,7 @@ public sealed class SettingsWindow : Window
                 Announce(button, Strings.HotkeyNeedsModifier);
                 return;
             }
-            var owner = Settings.Hotkeys.Where(p => p.Key != action && p.Value.Any(v => Hotkey.TryParse(v, out var used) && used == hotkey))
+            var owner = Settings.Hotkeys.Where(p => p.Key != action && Settings.HotkeysFor(p.Key).Contains(hotkey))
                 .Select(p => (HotkeyAction?)p.Key).FirstOrDefault();
             if (owner is { } other)
             {
@@ -429,6 +425,7 @@ public sealed class SettingsWindow : Window
             Mark(_sections[0].Button); // aún sin colocar: no se sabe dónde está cada una
             return;
         }
+        _page.UpdateLayout(); // recién rehecha, los títulos aún no tienen posición y saldría la última
         bool atEnd = _scroller.ScrollableHeight > 0 && _scroller.VerticalOffset >= _scroller.ScrollableHeight - 1;
         var current = atEnd ? _sections[^1] : _sections[0];
         if (!atEnd)
@@ -451,7 +448,13 @@ public sealed class SettingsWindow : Window
         }
     }
 
-    private static TextBlock Hint(string text) => new() { Text = text, Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+    /// <summary>Explicación que se puede copiar: aquí hay rutas y variables.</summary>
+    private static TextBlock Hint(string text)
+    {
+        var hint = Editor.UiKit.Hint(text);
+        hint.IsTextSelectionEnabled = true;
+        return hint;
+    }
 
     /// <summary>Añade algo a la tarjeta de la sección, separado de lo anterior por una línea.</summary>
     private void AddToCard(UIElement item)
@@ -468,14 +471,14 @@ public sealed class SettingsWindow : Window
         return row;
     }
 
-    private void AddRow(string label, FrameworkElement control, string? hint = null) => AddToCard(SettingRow(label, control, hint));
+    private void AddRow(string label, FrameworkElement control) => AddToCard(SettingRow(label, control));
 
-    private void AddCombo(string label, IReadOnlyList<string> items, int selected, Action<int> onChange, double width = 180) =>
+    private void AddCombo<T>(string label, IReadOnlyList<(T Value, string Text)> items, T selected, Action<T> onChange, double width = 180) =>
         AddRow(label, Combo(label, items, selected, onChange, width));
 
     private void AddNumber(string label, int value, int min, int max, Action<AppSettings, int> set) =>
         AddRow(label, Number(label, value, min, max, v => Update(x => set(x, (int)v))).View);
 
     private void AddCheck(string text, bool value, Action<AppSettings, bool> set, string? hint = null) =>
-        AddRow(text, Switch(text, value, v => Update(x => set(x, v))), hint);
+        AddToCard(SwitchRow(text, value, v => Update(x => set(x, v)), hint));
 }

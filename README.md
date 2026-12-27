@@ -243,7 +243,7 @@ ofrece recuperar lo que estabas haciendo.
 ### 7. Copiar el texto de una imagen
 
 1. Pulsa `Ctrl+Mayús+O` y marca la zona con el texto.
-2. Confirma con `Intro`. El texto queda en el portapapeles.
+2. Suelta el ratón. El texto queda en el portapapeles.
 3. Pégalo donde quieras con `Ctrl+V`.
 
 También funciona con una región ya marcada (`T`) o desde el editor, en *Más opciones*. Lo reconoce Windows en tu equipo,

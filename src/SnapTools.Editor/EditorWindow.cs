@@ -87,9 +87,7 @@ public sealed partial class EditorWindow : Window
 
         // --- Barra de título, con las órdenes: Nueva y deshacer a la izquierda, lo que se hace con la imagen a la derecha.
         // La primera, como en la Herramienta Recortes.
-        var newCapture = new Button { Content = Labeled("\uE710", Strings.NewCapture) };
-        newCapture.Subtle().Tip(Strings.NewCaptureTip);
-        newCapture.Click += (_, _) => NewCapture();
+        var newCapture = LabeledButton("\uE710", Strings.NewCapture, Strings.NewCaptureTip, NewCapture).Subtle();
         _undo = CommandButton("\uE7A7", Strings.Undo, Undo).Subtle();
         _redo = CommandButton("\uE7A6", Strings.Redo, Redo).Subtle();
         var left = Horizontal(2, newCapture, Separator(), _undo, _redo);
@@ -111,14 +109,8 @@ public sealed partial class EditorWindow : Window
         right.Children.Add(MoreButton());
         right.Children.Add(Separator());
 
-        var save = new Button { Content = Labeled("\uE74E", Strings.Save) };
-        save.Tip(Strings.SaveTip);
-        save.Click += async (_, _) => await SaveAsync();
-        right.Children.Add(save);
-        var copy = new Button { Content = Labeled("\uE8C8", Strings.Copy) };
-        copy.Accent().Tip(Strings.CopyTip);
-        copy.Click += (_, _) => Copy();
-        right.Children.Add(copy);
+        right.Children.Add(LabeledButton("\uE74E", Strings.Save, Strings.SaveTip, async () => await SaveAsync()));
+        right.Children.Add(LabeledButton("\uE8C8", Strings.Copy, Strings.CopyTip, Copy).Accent());
         _titleText = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center };
         _root.Children.Add(TitleBar(this, _titleText, left, right));
 
@@ -205,13 +197,7 @@ public sealed partial class EditorWindow : Window
         Content = _root;
         ApplyTheme(this, _root, _theme);
 
-        _statusTimer = DispatcherQueue.CreateTimer();
-        _statusTimer.Interval = TimeSpan.FromSeconds(4);
-        _statusTimer.Tick += (t, _) =>
-        {
-            t.Stop();
-            UpdateHint();
-        };
+        _statusTimer = OneShot(4, UpdateHint);
 
         // --- Eventos
         _canvas.SelectionChanged += () =>
@@ -222,24 +208,18 @@ public sealed partial class EditorWindow : Window
         };
         _canvas.DocumentChanged += UpdateCommands;
         // Crear la imagen final gasta mucha memoria: se devuelve cuando ya no se está usando.
-        _trimTimer = DispatcherQueue.CreateTimer();
-        _trimTimer.Interval = TimeSpan.FromSeconds(3);
-        _trimTimer.IsRepeating = false;
-        _trimTimer.Tick += (_, _) =>
+        _trimTimer = OneShot(3, () =>
         {
             if (_saves.IsCompleted) _canvas.TrimMemory(); // si no, al terminar de guardar
-        };
+        });
 
         // Copia de recuperación: 2 s después del último cambio, en segundo plano.
-        _recoveryTimer = DispatcherQueue.CreateTimer();
-        _recoveryTimer.Interval = TimeSpan.FromSeconds(2);
-        _recoveryTimer.IsRepeating = false;
-        _recoveryTimer.Tick += (_, _) =>
+        _recoveryTimer = OneShot(2, () =>
         {
             if (_document.History.Version == _recoveryVersion) return;
             _recoveryVersion = _document.History.Version;
             _host.SaveRecovery(_document);
-        };
+        });
         _canvas.DocumentChanged += () =>
         {
             _recoveryTimer.Stop();
@@ -440,7 +420,7 @@ public sealed partial class EditorWindow : Window
     private Border DragButton()
     {
         var idle = new SolidColorBrush(Microsoft.UI.Colors.Transparent); // como los demás botones de la barra
-        var hover = new SolidColorBrush(Windows.UI.Color.FromArgb(0x30, 0x80, 0x80, 0x80));
+        var hover = new SolidColorBrush(Tint(0x30));
         var button = new Border
         {
             Child = Icon("\uE7C3"),
@@ -637,7 +617,7 @@ public sealed partial class EditorWindow : Window
         UpdateZoomLabel();
         var output = _document.PresentedBounds;
         _sizeText.Text = $"{output.Width} × {output.Height} px";
-        Title = _titleText.Text = $"{Strings.EditorTitle} · {_document.BaseImage.Width} × {_document.BaseImage.Height}";
+        Title = _titleText.Text = $"{Strings.EditorTitle} · {output.Width} × {output.Height}";
         _frameButton.IsChecked = !_document.State.Presentation.IsNone;
     }
 
@@ -832,7 +812,26 @@ public sealed partial class EditorWindow : Window
         return grid;
     }
 
-    private static StackPanel Labeled(string glyph, string text) => Horizontal(8, Icon(glyph), new TextBlock { Text = text });
+    private static Button LabeledButton(string glyph, string text, string tip, Action onClick)
+    {
+        var button = new Button { Content = Horizontal(8, Icon(glyph), new TextBlock { Text = text }) }.Tip(tip);
+        button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    /// <summary>Temporizador que salta una vez por cada <c>Start</c>.</summary>
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer OneShot(double seconds, Action tick)
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(seconds);
+        timer.IsRepeating = false;
+        timer.Tick += (t, _) =>
+        {
+            t.Stop(); // para que IsRunning ya sea falso
+            tick();
+        };
+        return timer;
+    }
 
     /// <summary>Botón que no se queda con el teclado al pulsarlo con el ratón.</summary>
     private Button ReturningFocus(Button button)
