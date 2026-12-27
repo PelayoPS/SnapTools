@@ -4,6 +4,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Cambiado
+
+- La herramienta de censura empieza con la caja sólida, que no deja rastro de lo que tapa. Con el pixelado y el desenfoque
+  queda la forma aproximada, y a veces basta para adivinar un número o una palabra: el editor lo avisa al elegirlos. Si ya
+  habías usado la herramienta, se conserva el modo que tenías.
+- Los proyectos `.snapt` que guardas ya no llevan el título de la ventana capturada.
+
+### Seguridad
+
+- Los proyectos `.snapt` solo pueden usar fuentes instaladas en el equipo. Se recomienda actualizar antes de abrir
+  proyectos de otras personas.
+- Un proyecto `.snapt` manipulado ya no puede ocupar toda la memoria con sus anotaciones.
+
 ## [1.0.0-alpha.7] - 2026-12-27
 
 ### Cambiado

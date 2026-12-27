@@ -69,10 +69,13 @@ installer adds the one needed to appear in *Installed apps*. Uninstalling remove
 
 ## Worth knowing before you share
 
-- **Redaction cannot be undone** in the images you copy, save or drag: the original pixels are not in the file.
+- **To hide sensitive data, use the solid box**, which is the default: it leaves no trace of what is underneath. With
+  pixelation and blur, the original pixels are not in the images you copy, save or drag either, but their rough shape
+  remains, and sometimes that is enough to guess a number or a word.
 - **The history and `.snapt` projects keep the original image, neither redacted nor cropped**, so that you can go on
   editing it. When you save a project that is cropped or has redacted areas, SnapTools warns you and offers to save it
   without what you removed. Do not share a `.snapt` file if you did not choose that option.
+- A `.snapt` file also stores the date of the capture and the name of the application, but not the window title.
 - **The clipboard belongs to Windows.** If you have turned on clipboard history or its sync across devices, the images
   and texts you copy go through there too. You can turn that off in *Windows Settings → System → Clipboard*.
 - Saved images carry no metadata: no author, computer or program.
