@@ -29,26 +29,30 @@ public sealed class WelcomeWindow : Window
         Title = Strings.WelcomeTitle;
         SystemBackdrop = new MicaBackdrop();
 
-        var page = new StackPanel { Spacing = 12, Padding = new Thickness(32, 24, 32, 16) };
-        page.Children.Add(Heading(Strings.WelcomeTitle, 26, AutomationHeadingLevel.Level1));
-        page.Children.Add(new TextBlock { Text = Strings.WelcomeText, TextWrapping = TextWrapping.Wrap });
-        page.Children.Add(Shortcuts(settings));
+        var page = new StackPanel { Spacing = 16, Padding = new Thickness(32, 8, 32, 16) };
+        var header = new Grid { ColumnSpacing = 16 }.Columns(GridLength.Auto, Star);
+        var title = Heading(Strings.WelcomeTitle, 28, AutomationHeadingLevel.Level1);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(title, 1);
+        header.Children.Add(Logo(52));
+        header.Children.Add(title);
+        page.Children.Add(header);
+        page.Children.Add(new TextBlock { Text = Strings.WelcomeText, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
+        page.Children.Add(Card(Shortcuts(settings), 16));
         if (PrintScreenKey.IsReservedBySnippingTool()) page.Children.Add(PrintScreenNotice());
 
-        var options = Heading(Strings.WelcomeOptions, 18, AutomationHeadingLevel.Level2);
-        options.Margin = new Thickness(0, 8, 0, 0);
-        page.Children.Add(options);
-        page.Children.Add(StartupOption.Create());
-        if (UpdateCheck.IsAvailable) page.Children.Add(Check(Strings.CheckForUpdates, settings.CheckForUpdates, v => Save(x => x.CheckForUpdates = v)));
-        page.Children.Add(Check(Strings.HistoryEnabled, settings.HistoryEnabled, v => Save(x => x.HistoryEnabled = v)));
-        page.Children.Add(new TextBlock
+        page.Children.Add(Heading(Strings.WelcomeOptions, 16, AutomationHeadingLevel.Level2));
+        var options = new StackPanel();
+        options.Children.Add(StartupOption.Create());
+        if (UpdateCheck.IsAvailable)
         {
-            Text = $"{Strings.HistoryPrivacy} {Strings.PrivacySummary}",
-            Opacity = 0.7,
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(28, -8, 0, 0),
-        });
+            options.Children.Add(Divider());
+            options.Children.Add(SettingRow(Strings.CheckForUpdates, Switch(Strings.CheckForUpdates, settings.CheckForUpdates, v => Save(x => x.CheckForUpdates = v))));
+        }
+        options.Children.Add(Divider());
+        options.Children.Add(SettingRow(Strings.HistoryEnabled, Switch(Strings.HistoryEnabled, settings.HistoryEnabled, v => Save(x => x.HistoryEnabled = v)),
+            $"{Strings.HistoryPrivacy} {Strings.PrivacySummary}"));
+        page.Children.Add(Card(options));
 
         var start = TextButton(Strings.WelcomeStart, () =>
         {
@@ -60,9 +64,12 @@ public sealed class WelcomeWindow : Window
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
         buttons.Padding = new Thickness(32, 12, 32, 20);
 
-        var root = new Grid().Rows(Star, GridLength.Auto);
-        root.Children.Add(VerticalScroller(page));
-        Grid.SetRow(buttons, 1);
+        var root = new Grid().Rows(GridLength.Auto, Star, GridLength.Auto);
+        root.Children.Add(TitleBar(this, new TextBlock { Text = "SnapTools" }));
+        var scroller = VerticalScroller(page);
+        Grid.SetRow(scroller, 1);
+        root.Children.Add(scroller);
+        Grid.SetRow(buttons, 2);
         root.Children.Add(buttons);
         Content = root;
         ApplyTheme(this, root, settings.Theme);
@@ -72,7 +79,7 @@ public sealed class WelcomeWindow : Window
     /// <summary>Tabla con los atajos que hay configurados de verdad, no los de fábrica.</summary>
     private static Grid Shortcuts(AppSettings settings)
     {
-        var grid = new Grid { ColumnSpacing = 20, RowSpacing = 8, Margin = new Thickness(0, 4, 0, 4) }.Columns(GridLength.Auto, Star);
+        var grid = new Grid { ColumnSpacing = 24, RowSpacing = 10 }.Columns(GridLength.Auto, Star);
         foreach (var action in Shown)
         {
             var keys = settings.HotkeysFor(action).Select(h => h.ToDisplayString()).ToList();
@@ -96,35 +103,11 @@ public sealed class WelcomeWindow : Window
         return grid;
     }
 
-    /// <summary>"Ctrl+Mayús+S" como tres teclas dibujadas.</summary>
-    private static StackPanel KeyCaps(string combination)
-    {
-        var panel = Horizontal(4);
-        foreach (var key in combination.Split('+', StringSplitOptions.RemoveEmptyEntries))
-        {
-            panel.Children.Add(new Border
-            {
-                Child = new TextBlock { Text = key, FontSize = 12 },
-                Padding = new Thickness(8, 3, 8, 4),
-                CornerRadius = new CornerRadius(4),
-                BorderThickness = new Thickness(1, 1, 1, 2),
-                BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0x80, 0x80, 0x80, 0x80)),
-            });
-        }
-        return panel;
-    }
-
     private static Border PrintScreenNotice()
     {
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(new TextBlock { Text = Strings.WelcomePrintScreen, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(TextButton(Strings.WelcomePrintScreenButton, PrintScreenKey.OpenWindowsSetting));
-        return new Border
-        {
-            Child = panel,
-            Padding = new Thickness(14, 12, 14, 12),
-            CornerRadius = new CornerRadius(8),
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x20, 0x80, 0x80, 0x80)),
-        };
+        return Card(panel, 16);
     }
 }

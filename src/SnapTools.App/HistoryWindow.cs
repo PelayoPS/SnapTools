@@ -36,14 +36,15 @@ public sealed partial class HistoryWindow : Window
     private readonly WrapPanel _grid = new()
     {
         ItemWidth = 256,
-        ItemHeight = 228,
-        Spacing = 12,
+        ItemHeight = 236,
+        Spacing = 16,
         TabFocusNavigation = KeyboardNavigationMode.Once,
         XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled,
     };
     private readonly TextBox _search;
     private readonly TextBlock _summary = new() { Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _empty = new() { Text = Strings.HistoryEmpty, Opacity = 0.6, FontSize = 16, Margin = new Thickness(4, 24, 0, 0), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _empty = new() { Text = Strings.HistoryEmpty, Opacity = 0.7, FontSize = 16, TextAlignment = TextAlignment.Center };
+    private readonly StackPanel _emptyPanel = new() { Spacing = 16, Margin = new Thickness(0, 140, 0, 0), Visibility = Visibility.Collapsed };
     private readonly Dictionary<string, Button> _cards = []; // se reutilizan al filtrar: cada una decodifica su miniatura
     private List<HistoryEntry> _entries = [];
     private DateTime _folderTime;
@@ -55,8 +56,9 @@ public sealed partial class HistoryWindow : Window
         Title = Strings.HistoryTitle;
         SystemBackdrop = new MicaBackdrop();
 
-        var root = new Grid { Padding = new Thickness(20, 16, 20, 0), RowSpacing = 12 }.Rows(GridLength.Auto, Star);
-        var top = new Grid { ColumnSpacing = 12 }.Columns(Star, GridLength.Auto, GridLength.Auto);
+        var root = new Grid().Rows(GridLength.Auto, GridLength.Auto, Star);
+        root.Children.Add(TitleBar(this, new TextBlock { Text = Strings.HistoryTitle }));
+        var top = new Grid { ColumnSpacing = 12, Padding = new Thickness(24, 4, 24, 12) }.Columns(Star, GridLength.Auto, GridLength.Auto);
         _search = new TextBox { PlaceholderText = Strings.HistorySearch, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 260 }.Named(Strings.HistorySearch);
         _search.TextChanged += (_, _) =>
         {
@@ -71,14 +73,19 @@ public sealed partial class HistoryWindow : Window
         AutomationProperties.SetHelpText(clear, Strings.HistoryClearConfirm);
         Grid.SetColumn(clear, 2);
         top.Children.Add(clear);
+        Grid.SetRow(top, 1);
         root.Children.Add(top);
 
+        var emptyIcon = Icon("\uE81C", 44);
+        emptyIcon.Opacity = 0.35;
+        _emptyPanel.Children.Add(emptyIcon);
+        _emptyPanel.Children.Add(_empty);
         var content = new StackPanel();
-        content.Children.Add(_empty);
+        content.Children.Add(_emptyPanel);
         content.Children.Add(_grid);
         var scroll = VerticalScroller(content);
-        scroll.Padding = new Thickness(0, 0, 0, 20);
-        Grid.SetRow(scroll, 1);
+        scroll.Padding = new Thickness(24, 4, 24, 24);
+        Grid.SetRow(scroll, 2);
         root.Children.Add(scroll);
         Content = root;
 
@@ -122,7 +129,7 @@ public sealed partial class HistoryWindow : Window
             _grid.Children.Add(card);
         }
         _empty.Text = _entries.Count == 0 ? Strings.HistoryEmpty : Strings.HistoryNoMatches;
-        _empty.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _emptyPanel.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         long bytes = _entries.Sum(e => e.Bytes);
         _summary.Text = _entries.Count == 0 ? ""
             : visible.Count < _entries.Count ? Strings.HistoryFiltered(visible.Count, _entries.Count)
@@ -138,7 +145,7 @@ public sealed partial class HistoryWindow : Window
 
     private Button Card(HistoryEntry entry)
     {
-        var image = new Image { Stretch = Stretch.Uniform, Height = 160 };
+        var image = new Image { Stretch = Stretch.Uniform, Margin = new Thickness(6) };
         // Solo tienen imagen las que se ven o están cerca: con un historial largo, todas gastarían mucha memoria.
         image.EffectiveViewportChanged += (_, e) =>
         {
@@ -155,8 +162,12 @@ public sealed partial class HistoryWindow : Window
             FontSize = 12,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(image);
+        var preview = Well(image, radius: 4);
+        preview.Height = 164;
+        preview.Margin = new Thickness(0, 0, 0, 6);
+        details.Margin = caption.Margin = new Thickness(4, 0, 4, 0);
+        var panel = new StackPanel { Spacing = 2 };
+        panel.Children.Add(preview);
         panel.Children.Add(caption);
         panel.Children.Add(details);
 

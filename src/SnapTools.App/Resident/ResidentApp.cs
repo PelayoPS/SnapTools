@@ -71,6 +71,7 @@ internal sealed class ResidentApp : IDisposable
         _settings = new SettingsService(AppPaths.SettingsFile, _dispatcher.Post);
         var settings = _settings.Load();
         Strings.SetLanguage(settings.Language);
+        ActionToast.Theme = settings.Theme;
         _settings.WatchForExternalChanges();
         _settings.Changed += OnSettingsChanged;
 
@@ -318,6 +319,7 @@ internal sealed class ResidentApp : IDisposable
     private void OnSettingsChanged(AppSettings settings)
     {
         Strings.SetLanguage(settings.Language);
+        ActionToast.Theme = settings.Theme;
         var signature = HotkeySignature(settings);
         if (signature == _hotkeySignature) return;
         RegisterHotkeys(settings, notify: true);

@@ -142,6 +142,7 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
         View.Children.Clear();
         _cropWidth = _cropHeight = null;
         _shown = null;
+        Add(ToolName());
         if (canvas.CurrentTool == ToolKind.Crop)
         {
             BuildCropProperties();
@@ -159,6 +160,20 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
             default: BuildStrokeProperties(ctx); break;
         }
         AddDeleteButton();
+    }
+
+    /// <summary>Qué herramienta, o qué objeto elegido, tiene estas propiedades. El atajo ya sale en su botón.</summary>
+    private TextBlock ToolName()
+    {
+        var tool = canvas.CurrentTool;
+        var text = tool == ToolKind.Select && canvas.SelectedObjects() is [var only] ? Strings.ObjectName(StyleFactory.ToolFor(only)) : Strings.ToolName(tool);
+        return new TextBlock
+        {
+            Text = text,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(4, 0, 8, 0),
+        };
     }
 
     private void Add(params UIElement[] items)
@@ -369,7 +384,7 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
     private static ToggleButton Toggle(string glyph, string tooltip, bool value, Action<bool> onChange)
     {
         var toggle = new ToggleButton { Content = Icon(glyph), IsChecked = value, Padding = new Thickness(8, 6, 8, 6) };
-        toggle.Tip(tooltip);
+        toggle.Subtle().Tip(tooltip);
         toggle.Click += (_, _) => onChange(toggle.IsChecked == true);
         return toggle;
     }

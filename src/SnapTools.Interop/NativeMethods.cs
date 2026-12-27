@@ -363,8 +363,11 @@ public static unsafe partial class Gdi32
     public static partial bool GdiFlush();
 
     [LibraryImport(Dll)]
+    public static partial uint GetPixel(nint hdc, int x, int y);
+
+    [LibraryImport(Dll)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool RoundRect(nint hdc, int left, int top, int right, int bottom, int width, int height);
+    public static partial bool SetPixelV(nint hdc, int x, int y, uint color);
 
     [LibraryImport(Dll)]
     public static partial nint CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);

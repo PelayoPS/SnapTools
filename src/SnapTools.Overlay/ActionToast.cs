@@ -37,11 +37,14 @@ public sealed unsafe class ActionToast : NativeWindow
 
     public static void CloseCurrent() => s_current?.Dispose();
 
+    /// <summary>Tema de la configuración: "system", "light" o "dark".</summary>
+    public static string Theme { get; set; } = "system";
+
+    private readonly Palette _colors = Palette.ForToast(Theme);
     private readonly uint _lifetime;
 
     private ActionToast(string title, string text, PixelBuffer? thumbnail, IReadOnlyList<Action> actions, System.Action? onBodyClick, uint lifetimeMs)
     {
-        GdiKit.RefreshColors();
         _lifetime = lifetimeMs;
         _title = title;
         _text = text;
@@ -66,7 +69,7 @@ public sealed unsafe class ActionToast : NativeWindow
         int margin = Px(12);
         CreateHandle("SnapTools.Toast", WS_EX.TOPMOST | WS_EX.TOOLWINDOW | WS_EX.NOACTIVATE, WS.POPUP,
             wa.Right - width - margin, wa.Bottom - height - margin, width, height);
-        User32.SetWindowRgn(Handle, Gdi32.CreateRoundRectRgn(0, 0, width + 1, height + 1, Px(16), Px(16)), true);
+        GdiKit.RoundWindow(Handle, width, height, Px(8), _colors.Border);
         User32.SetWindowDisplayAffinity(Handle, WDA.EXCLUDEFROMCAPTURE);
         SetAccessibleName(title);
         User32.SetWindowPos(Handle, HWND_.TOPMOST, 0, 0, 0, 0, SWP.NOMOVE | SWP.NOSIZE | SWP.NOACTIVATE | SWP.SHOWWINDOW);
@@ -140,9 +143,8 @@ public sealed unsafe class ActionToast : NativeWindow
 
     private void Paint(nint hdc, RECT rc)
     {
-        var colors = GdiKit.Colors;
+        var colors = _colors;
         GdiKit.Fill(hdc, rc, colors.Background);
-        GdiKit.FillRound(hdc, new RECT(0, 0, rc.Right, rc.Bottom), Px(8), colors.Background, colors.Border);
 
         int pad = Px(14);
         int left = pad;
@@ -150,11 +152,12 @@ public sealed unsafe class ActionToast : NativeWindow
         {
             int boxW = Px(96), boxH = Px(64);
             int tx = pad + (boxW - _thumb.Width) / 2, ty = pad + (boxH - _thumb.Height) / 2;
+            var corners = new RoundCorners(hdc, new RECT(tx - 1, ty - 1, tx + _thumb.Width + 1, ty + _thumb.Height + 1), Px(4));
             using (var src = new MemoryDC(_thumb.HBitmap, hdc))
             {
                 Gdi32.BitBlt(hdc, tx, ty, _thumb.Width, _thumb.Height, src.Hdc, 0, 0, GDI.SRCCOPY);
             }
-            GdiKit.Frame(hdc, new RECT(tx - 1, ty - 1, tx + _thumb.Width + 1, ty + _thumb.Height + 1), colors.Border);
+            corners.Finish(colors.Border);
             left += boxW + Px(12);
         }
 
@@ -171,7 +174,7 @@ public sealed unsafe class ActionToast : NativeWindow
         var area = new RECT(pad, rc.Bottom - pad - Px(30), rc.Right - pad, rc.Bottom - pad);
         int used = _buttons.Layout(hdc, area, _textFont, Px(14), Px(8));
         _buttons.Offset(area.Width - used); // alineados a la derecha
-        _buttons.Paint(hdc, _textFont, Px(4));
+        _buttons.Paint(hdc, _textFont, Px(4), colors);
     }
 
     private const uint DT_WORDBREAK = 0x10, DT_PATH_ELLIPSIS = 0x4000, DT_EDITCONTROL = 0x2000;

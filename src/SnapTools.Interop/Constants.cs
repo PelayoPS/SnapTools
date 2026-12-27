@@ -184,6 +184,8 @@ public static class DWMWA
     public const uint TRANSITIONS_FORCEDISABLED = 3;
     public const uint EXTENDED_FRAME_BOUNDS = 9;
     public const uint CLOAKED = 14;
+    public const uint WINDOW_CORNER_PREFERENCE = 33;
+    public const uint BORDER_COLOR = 34;
 }
 
 public static class GWL

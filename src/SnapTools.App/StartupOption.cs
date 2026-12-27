@@ -2,29 +2,39 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Localization;
-using SnapTools.Editor;
 using SnapTools.Interop;
 using SnapTools.Services.Startup;
+using static SnapTools.Editor.UiKit;
 
 namespace SnapTools.App;
 
 /// <summary>
-/// Casilla "Iniciar con Windows". El estado lo da Windows, así que se consulta cada vez; si
+/// Fila con el interruptor "Iniciar con Windows". El estado lo da Windows, así que se consulta cada vez; si
 /// no deja cambiarlo (directiva, o desactivado en el Administrador de tareas), se explica por qué.
 /// </summary>
 internal static class StartupOption
 {
     public static StackPanel Create()
     {
-        var check = new CheckBox { Content = Strings.StartWithWindows, IsEnabled = false };
-        var hint = new TextBlock { Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(28, 0, 0, 0), Visibility = Visibility.Collapsed };
-        var open = UiKit.TextButton(Strings.OpenStartupApps, () => ShellDialogs.Open("ms-settings:startupapps"));
-        open.Margin = new Thickness(28, 0, 0, 0);
+        var hint = new TextBlock { Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 12), Visibility = Visibility.Collapsed };
+        var open = TextButton(Strings.OpenStartupApps, () => ShellDialogs.Open("ms-settings:startupapps"));
+        open.Margin = new Thickness(16, 0, 16, 12);
         open.Visibility = Visibility.Collapsed;
+        bool showing = false; // al enseñar el estado, el interruptor también avisa de que ha cambiado
+        ToggleSwitch check = null!;
+        check = Switch(Strings.StartWithWindows, false, enabled =>
+        {
+            if (showing) return;
+            Log.Info($"Inicio con Windows: {(enabled ? "activar" : "desactivar")}");
+            _ = RunAsync(s => s.SetEnabledAsync(enabled));
+        });
+        check.IsEnabled = false;
 
         void Show(StartupState state)
         {
-            check.IsChecked = state is StartupState.Enabled or StartupState.EnabledByPolicy;
+            showing = true;
+            check.IsOn = state is StartupState.Enabled or StartupState.EnabledByPolicy;
+            showing = false;
             check.IsEnabled = state is not (StartupState.EnabledByPolicy or StartupState.DisabledByPolicy);
             var text = state switch
             {
@@ -52,16 +62,10 @@ internal static class StartupOption
             }
         }
 
-        check.Click += (_, _) =>
-        {
-            bool enabled = check.IsChecked == true;
-            Log.Info($"Inicio con Windows: {(enabled ? "activar" : "desactivar")}");
-            _ = RunAsync(s => s.SetEnabledAsync(enabled));
-        };
         _ = RunAsync(s => s.GetStateAsync());
 
-        var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(check);
+        var panel = new StackPanel();
+        panel.Children.Add(SettingRow(Strings.StartWithWindows, check));
         panel.Children.Add(hint);
         panel.Children.Add(open);
         return panel;

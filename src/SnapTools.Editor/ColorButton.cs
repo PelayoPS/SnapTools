@@ -39,12 +39,13 @@ internal sealed partial class ColorButton : Button
         {
             Width = 22,
             Height = 22,
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = new CornerRadius(11),
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(90, 128, 128, 128)),
         };
         Content = _swatch;
-        Padding = new Thickness(6, 4, 6, 4);
+        Padding = new Thickness(5, 4, 5, 4);
+        this.Subtle();
         ToolTipService.SetToolTip(this, tooltip);
         Color = color;
         Click += (_, _) => ShowFlyout();
@@ -132,7 +133,7 @@ internal sealed partial class ColorButton : Button
                 Width = 26,
                 Height = 26,
                 Padding = new Thickness(0),
-                CornerRadius = new CornerRadius(4),
+                CornerRadius = new CornerRadius(13),
                 Background = new SolidColorBrush(AnnotationRenderer.ToColor(color)),
                 BorderThickness = new Thickness(color == _color ? 2 : 1),
                 BorderBrush = new SolidColorBrush(color == _color ? EditorCanvas.Accent : Windows.UI.Color.FromArgb(90, 128, 128, 128)),

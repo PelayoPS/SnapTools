@@ -42,17 +42,17 @@ public sealed class OverlayRenderTests
         stage.MoveTo(stage.ButtonOf(ModeCommand.Cancel));
         using (var picture = Draw(bounds))
         {
-            Ink(picture, overlay.HintRect()).ShouldBe(Reference(overlay.HintText(), scale), "ayuda del botón");
+            Ink(picture, Inside(overlay.HintRect(), scale)).ShouldBe(Reference(overlay.HintText(), scale), "ayuda del botón");
         }
 
         stage.MoveTo(away);
         overlay.OnKeyDown(VK.TAB); // selecciona la ventana
         using (var picture = Draw(bounds))
         {
-            Ink(picture, overlay.LabelRect()).ShouldBe(Reference("500 × 260", scale), "tamaño de la selección");
+            Ink(picture, Inside(overlay.LabelRect(), scale)).ShouldBe(Reference("500 × 260", scale), "tamaño de la selección");
             var magnifier = overlay.MagnifierRect();
             int zoom = magnifier.Width, line = (magnifier.Height - zoom) / 3;
-            PixelRect Line(int i) => new(magnifier.X, magnifier.Y + zoom + i * line, magnifier.Width, line);
+            PixelRect Line(int i) => Inside(new(magnifier.X, magnifier.Y + zoom + i * line, magnifier.Width, line), scale);
             Ink(picture, Line(0)).ShouldBe(Reference("100, 150", scale), "coordenadas");
             Ink(picture, Line(2)).ShouldBe(Reference("255, 255, 255", scale), "color RGB");
             var quick = overlay.QuickBar();
@@ -62,6 +62,13 @@ public sealed class OverlayRenderTests
             }
         }
     });
+
+    /// <summary>La zona sin el borde ni las esquinas redondeadas, que quedan dentro del margen del texto.</summary>
+    private static PixelRect Inside(PixelRect area, double scale)
+    {
+        int side = (int)(6 * scale);
+        return PixelRect.FromEdges(area.Left + side, area.Top + 1, area.Right - side, area.Bottom - 1);
+    }
 
     private static DibBitmap Draw(PixelRect bounds)
     {
@@ -78,7 +85,7 @@ public sealed class OverlayRenderTests
         using var picture = DibBitmap.Create(600, 100);
         using var dc = new MemoryDC(picture.HBitmap);
         var all = new RECT(0, 0, picture.Width, picture.Height);
-        var font = icon ? GdiKit.Font(scale, 16, face: "Segoe MDL2 Assets") : GdiKit.Font(scale, 13, bold: true);
+        var font = icon ? GdiKit.Font(scale, 16, face: GdiKit.IconFace) : GdiKit.Font(scale, 13, bold: true);
         GdiKit.Fill(dc.Hdc, all, Palette.Dark.Label);
         GdiKit.Text(dc.Hdc, text, all, font, Palette.Dark.Text, GDI.DT_SINGLELINE | GDI.DT_VCENTER | GDI.DT_CENTER);
         Gdi32.DeleteObject(font);
