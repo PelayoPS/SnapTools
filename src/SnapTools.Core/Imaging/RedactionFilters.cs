@@ -8,13 +8,13 @@ namespace SnapTools.Core.Imaging;
 /// la zona exacta: son deterministas, se prueban sin GPU y garantizan que la salida no conserva los
 /// píxeles originales.
 /// <list type="bullet">
+/// <item>Caja sólida: color uniforme. La única que no deja ningún rastro de lo que tapa, y la de fábrica.</item>
 /// <item>Pixelado: cada bloque pasa a ser la media de sus píxeles más un pequeño desplazamiento
-/// (±6 niveles) derivado de una semilla aleatoria de la sesión. Es invisible, pero impide comparar
-/// las medias exactas con texto renderizado (ataques tipo "Depix").</item>
-/// <item>Desenfoque: media por bloques pequeños (destruye el detalle fino, que es lo que
-/// permitiría "deshacer" un desenfoque) + desenfoque gaussiano aproximado + reescalado suave.</item>
-/// <item>Caja sólida: color uniforme.</item>
+/// (±6 niveles) derivado de una semilla aleatoria de la sesión.</item>
+/// <item>Desenfoque: media por bloques pequeños + desenfoque gaussiano aproximado + reescalado suave.</item>
 /// </list>
+/// El pixelado y el desenfoque conservan la forma aproximada: quien conozca la letra y su tamaño puede probar textos
+/// hasta dar con el que encaja. El desplazamiento lo dificulta, pero no lo impide. No sirven para contraseñas ni números.
 /// </summary>
 public static class RedactionFilters
 {
@@ -103,7 +103,7 @@ public static class RedactionFilters
     }
 
     /// <summary>
-    /// Desenfoque irreversible: se reduce la zona promediando bloques de <c>factor</c> píxeles, se
+    /// Desenfoque: se reduce la zona promediando bloques de <c>factor</c> píxeles, se
     /// desenfoca la versión reducida (tres pasadas de caja ≈ gaussiano) y se amplía con
     /// interpolación bilineal.
     /// </summary>

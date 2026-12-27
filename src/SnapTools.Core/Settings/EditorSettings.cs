@@ -39,14 +39,14 @@ public sealed record ToolStyleSettings
     public ArrowStyle Arrow { get; set; } = ArrowStyle.Filled;
     public FillMode Fill { get; set; } = FillMode.Outline;
     public string FillColor { get; set; } = "#E81123";
-    public string FontFamily { get; set; } = "Segoe UI";
+    public string FontFamily { get; set; } = TextStyle.DefaultFontFamily;
     public float FontSize { get; set; } = 24;
     public bool Bold { get; set; }
     public bool TextBackground { get; set; }
     public string TextBackgroundColor { get; set; } = "#FFFFFF";
     public bool TextOutline { get; set; }
     public string TextOutlineColor { get; set; } = "#FFFFFF";
-    public RedactionKind Redaction { get; set; } = RedactionKind.Pixelate;
+    public RedactionKind Redaction { get; set; } = RedactionKind.Solid;
     public float RedactionStrength { get; set; } = 12;
     public ShapeKind SpotlightShape { get; set; } = ShapeKind.Rectangle;
 
@@ -60,7 +60,7 @@ public sealed record ToolStyleSettings
         if (!ArgbColor.TryParse(FillColor, out _)) FillColor = Color;
         if (!ArgbColor.TryParse(TextBackgroundColor, out _)) TextBackgroundColor = "#FFFFFF";
         if (!ArgbColor.TryParse(TextOutlineColor, out _)) TextOutlineColor = "#FFFFFF";
-        if (string.IsNullOrWhiteSpace(FontFamily)) FontFamily = "Segoe UI";
+        FontFamily = TextStyle.SafeFontFamily(FontFamily);
         return this;
     }
 

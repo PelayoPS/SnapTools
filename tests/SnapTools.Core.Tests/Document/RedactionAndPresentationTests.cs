@@ -153,7 +153,7 @@ public class RedactionAndPresentationTests
         s.SaveFormat.ShouldBe(ExportFormat.Png);
         s.Editor.Presentation.ShouldNotBeNull();
         var style = ToolStyleSettings.DefaultFor(ToolKind.Redact);
-        style.Redaction.ShouldBe(RedactionKind.Pixelate);
+        style.Redaction.ShouldBe(RedactionKind.Solid); // la única que no deja rastro
         style.Color.ShouldBe("#000000");
         new ToolStyleSettings { RedactionStrength = 0 }.Normalize().RedactionStrength.ShouldBe(RedactionObject.MinStrength);
         new PresentationSettings { BorderColor = "nope", BorderWidth = 0 }.Normalize().BorderColor.ShouldBe("#202020");
