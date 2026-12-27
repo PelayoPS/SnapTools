@@ -4,10 +4,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [1.0.0-alpha.7] - 2026-12-27
+
 ### Cambiado
 
 - SnapTools busca versiones nuevas al abrirse, como mucho una vez al día. Antes lo hacía una vez por semana. Se sigue
   pudiendo desactivar, y no descarga ni instala nada si no se lo pides.
+- Redimensionar imágenes, crear miniaturas, añadir la sombra a las ventanas y pegar como PNG es más rápido.
+
+### Corregido
+
+- Los colores semitransparentes ya no se oscurecen un nivel al copiarlos, guardarlos en el historial o tomarlos con el
+  cuentagotas.
+- Copiar una imagen enorme con poca memoria libre avisa del fallo en vez de cerrar la app.
 
 ## [1.0.0-alpha.6] - 2026-12-26
 
