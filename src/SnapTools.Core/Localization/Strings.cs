@@ -98,7 +98,7 @@ public static partial class Strings
     public static string ToolEraser => T("Eraser (X)", "Borrador (X)");
     public static string ToolCrop => T("Crop (C)", "Recortar (C)");
     public static string ToolEyedropper => T("Eyedropper (I)", "Cuentagotas (I)");
-    public static string ToolRedact => T("Redact: pixelate, blur or box (B)", "Censurar: pixelar, desenfocar o tapar (B)");
+    public static string ToolRedact => T("Redact: box, pixelate or blur (B)", "Censurar: tapar, pixelar o desenfocar (B)");
 
     // Editor: acciones
     public static string Undo => T("Undo (Ctrl+Z)", "Deshacer (Ctrl+Z)");
@@ -162,6 +162,9 @@ public static partial class Strings
     public static string RedactPixelate => T("Pixelate", "Pixelar");
     public static string RedactBlur => T("Blur", "Desenfocar");
     public static string RedactSolid => T("Solid box", "Caja sólida");
+    /// <summary>Al elegir pixelado o desenfoque, que conservan la forma de lo que tapan.</summary>
+    public static string RedactWeak => T("Can be guessed: for passwords or numbers, use the solid box",
+        "Se puede adivinar: para contraseñas o números, usa la caja sólida");
     public static string BlockSize => T("Block", "Bloque");
     public static string Strength => T("Strength", "Intensidad");
     public static string RedactHint => T("Drag over the area to hide · The original pixels are replaced on export",

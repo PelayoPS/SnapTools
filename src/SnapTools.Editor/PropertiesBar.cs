@@ -243,6 +243,7 @@ internal sealed class PropertiesBar(EditorCanvas canvas, EditorDocument document
         }
         AddNumber(s.Redaction == RedactionKind.Pixelate ? Strings.BlockSize : Strings.Strength, s.RedactionStrength,
             RedactionObject.MinStrength, RedactionObject.MaxStrength, v => ChangeStyle(ctx, st => st.RedactionStrength = (float)v, "strength"));
+        Add(Label(Strings.RedactWeak));
     }
 
     /// <summary>Contador: color, tamaño y, si hay uno seleccionado, su número.</summary>
