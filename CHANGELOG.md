@@ -16,6 +16,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Los proyectos `.snapt` solo pueden usar fuentes instaladas en el equipo. Se recomienda actualizar antes de abrir
   proyectos de otras personas.
 - Un proyecto `.snapt` manipulado ya no puede ocupar toda la memoria con sus anotaciones.
+- Una ventana titulada con un nombre reservado por Windows, como `NUL`, ya no hace que se pierda la captura guardada.
+- Las bibliotecas de Windows se cargan solo de la carpeta del sistema.
 
 ## [1.0.0-alpha.7] - 2026-12-27
 
