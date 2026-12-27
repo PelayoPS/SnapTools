@@ -34,10 +34,8 @@ public sealed unsafe class ClipboardService : NativeWindow
         {
             User32.EmptyClipboard(); // nos convierte en propietarios
             _pending = null;
-            var dib = CreateDibV5(image);
-            if (User32.SetClipboardData(CF.DIBV5, dib) == 0)
+            if (!Publish(CF.DIBV5, CreateDibV5(image)))
             {
-                Kernel32.GlobalFree(dib);
                 Log.Warn("El portapapeles no ha aceptado la imagen.");
                 return false;
             }
@@ -58,9 +56,7 @@ public sealed unsafe class ClipboardService : NativeWindow
         {
             User32.EmptyClipboard();
             _pending = null;
-            var mem = CopyToGlobal<char>(text + '\0');
-            if (User32.SetClipboardData(CF.UNICODETEXT, mem) != 0) return true;
-            Kernel32.GlobalFree(mem);
+            if (Publish(CF.UNICODETEXT, CopyToGlobal<char>(text + '\0'))) return true;
             Log.Warn("El portapapeles no ha aceptado el texto.");
             return false;
         }
@@ -190,25 +186,38 @@ public sealed unsafe class ClipboardService : NativeWindow
         if (_pending is null) return;
         var timer = PerfTimer.Start();
         var png = PngWriter.Encode(_pending);
-        var mem = CopyToGlobal<byte>(png);
-        if (User32.SetClipboardData(_pngFormat, mem) == 0) Kernel32.GlobalFree(mem);
+        if (!Publish(_pngFormat, CopyToGlobal<byte>(png))) Log.Warn("El portapapeles no ha aceptado el PNG.");
         Log.Debug($"PNG del portapapeles generado bajo demanda en {timer.ElapsedMs:F0} ms ({png.Length / 1024} KB)");
     }
 
+    /// <summary>Entrega la memoria al portapapeles; si no la acepta, la libera.</summary>
+    /// <param name="mem">0 si no se pudo reservar: Windows lo entendería como un formato diferido, así que no se entrega.</param>
+    private static bool Publish(uint format, nint mem)
+    {
+        if (mem == 0) return false;
+        if (User32.SetClipboardData(format, mem) != 0) return true;
+        Kernel32.GlobalFree(mem);
+        return false;
+    }
+
+    /// <returns>0 si no hay memoria.</returns>
     private static nint CopyToGlobal<T>(ReadOnlySpan<T> data) where T : unmanaged
     {
-        var mem = Kernel32.GlobalAlloc(GMEM.MOVEABLE, (nuint)(data.Length * sizeof(T)));
+        var mem = Kernel32.GlobalAlloc(GMEM.MOVEABLE, (nuint)data.Length * (nuint)sizeof(T));
+        if (mem == 0) return 0;
         data.CopyTo(new Span<T>((void*)Kernel32.GlobalLock(mem), data.Length));
         Kernel32.GlobalUnlock(mem);
         return mem;
     }
 
     /// <summary>DIB v5 de 32 bpp, de abajo arriba, alfa sin premultiplicar.</summary>
+    /// <returns>0 si no hay memoria.</returns>
     private static nint CreateDibV5(PixelBuffer image)
     {
         int headerSize = sizeof(BITMAPV5HEADER);
-        int dataSize = image.Width * image.Height * 4;
-        var mem = Kernel32.GlobalAlloc(GMEM.MOVEABLE, (nuint)(headerSize + dataSize));
+        int dataSize = image.Data.Length;
+        var mem = Kernel32.GlobalAlloc(GMEM.MOVEABLE, (nuint)headerSize + (nuint)dataSize);
+        if (mem == 0) return 0;
         var ptr = (byte*)Kernel32.GlobalLock(mem);
 
         var header = (BITMAPV5HEADER*)ptr;
@@ -229,25 +238,12 @@ public sealed unsafe class ClipboardService : NativeWindow
             bV5Intent = LCS_GM_IMAGES,
         };
 
-        var dst = ptr + headerSize;
-        int stride = image.Stride;
-        fixed (byte* src = image.Data)
+        var pixels = new Span<byte>(ptr + headerSize, dataSize);
+        for (int y = 0; y < image.Height; y++)
         {
-            for (int y = 0; y < image.Height; y++)
-            {
-                var s = src + (image.Height - 1 - y) * stride;
-                var d = dst + y * stride;
-                Buffer.MemoryCopy(s, d, stride, stride);
-                for (int i = 0; i < stride; i += 4)
-                {
-                    byte a = d[i + 3];
-                    if (a is 0 or 255) continue;
-                    d[i] = (byte)Math.Min(255, d[i] * 255 / a);
-                    d[i + 1] = (byte)Math.Min(255, d[i + 1] * 255 / a);
-                    d[i + 2] = (byte)Math.Min(255, d[i + 2] * 255 / a);
-                }
-            }
+            image.Data.AsSpan((image.Height - 1 - y) * image.Stride, image.Stride).CopyTo(pixels[(y * image.Stride)..]);
         }
+        if (!PixelAlpha.IsOpaque(pixels)) PixelAlpha.Unpremultiply(pixels);
         Kernel32.GlobalUnlock(mem);
         return mem;
     }

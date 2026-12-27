@@ -52,6 +52,6 @@ public sealed class EditorDocument
     {
         var c = ArgbColor.FromBgra(bgra);
         if (c.A is 0 or 255) return c.WithAlpha(255);
-        return new ArgbColor(255, (byte)(c.R * 255 / c.A), (byte)(c.G * 255 / c.A), (byte)(c.B * 255 / c.A));
+        return new ArgbColor(255, PixelAlpha.Unpremultiply(c.R, c.A), PixelAlpha.Unpremultiply(c.G, c.A), PixelAlpha.Unpremultiply(c.B, c.A));
     }
 }

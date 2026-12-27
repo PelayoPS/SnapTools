@@ -1,3 +1,7 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+
 namespace SnapTools.Core.Imaging;
 
 /// <summary>Operación de orientación de la imagen.</summary>
@@ -14,8 +18,8 @@ public static class ImageOps
         int w = image.Width, h = image.Height;
         bool swap = op is OrientationOp.RotateRight or OrientationOp.RotateLeft;
         var result = new PixelBuffer(swap ? h : w, swap ? w : h) { SourceDpi = image.SourceDpi };
-        var src = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(image.Data);
-        var dst = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(result.Data.AsSpan());
+        var src = MemoryMarshal.Cast<byte, uint>(image.Data);
+        var dst = MemoryMarshal.Cast<byte, uint>(result.Data.AsSpan());
         int rw = result.Width;
         // Dónde va el primer píxel y cuánto se avanza en el destino por cada columna y cada fila del origen.
         var (first, stepX, stepY) = op switch
@@ -62,7 +66,8 @@ public static class ImageOps
 
     /// <summary>
     /// Redimensiona con calidad: al reducir, media por área (sin aliasing); al ampliar, bicúbica
-    /// Catmull-Rom. Separable (primero horizontal, después vertical).
+    /// Catmull-Rom. Separable: cada fila del origen se redimensiona en horizontal una sola vez y solo se
+    /// conservan las que hacen falta para la fila de destino, así que la memoria no depende del alto.
     /// </summary>
     public static PixelBuffer Resize(PixelBuffer image, int width, int height)
     {
@@ -70,63 +75,61 @@ public static class ImageOps
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
         if (width == image.Width && height == image.Height) return image.Clone();
 
-        // Paso horizontal: image.Height filas × width columnas, en float por canal.
-        var temp = new float[image.Height * width * 4];
-        var wx = Weights(image.Width, width);
-        for (int y = 0; y < image.Height; y++)
-        {
-            int srcRow = y * image.Width * 4, dstRow = y * width * 4;
-            for (int x = 0; x < width; x++)
-            {
-                var (start, weights) = wx[x];
-                float b = 0, g = 0, r = 0, a = 0;
-                for (int k = 0; k < weights.Length; k++)
-                {
-                    int i = srcRow + (start + k) * 4;
-                    float wgt = weights[k];
-                    b += image.Data[i] * wgt;
-                    g += image.Data[i + 1] * wgt;
-                    r += image.Data[i + 2] * wgt;
-                    a += image.Data[i + 3] * wgt;
-                }
-                int o = dstRow + x * 4;
-                temp[o] = b;
-                temp[o + 1] = g;
-                temp[o + 2] = r;
-                temp[o + 3] = a;
-            }
-        }
-
         var result = new PixelBuffer(width, height) { SourceDpi = image.SourceDpi };
-        var wy = Weights(image.Height, height);
+        var source = MemoryMarshal.Cast<byte, uint>(image.Data);
+        var target = MemoryMarshal.Cast<byte, uint>(result.Data.AsSpan());
+        var columns = Weights(image.Width, width);
+        var rows = Weights(image.Height, height);
+        int window = rows.Max(r => r.Weights.Length);
+        var resized = new Vector4[window * width]; // la fila n del origen está en el hueco n % window
+        var sum = new Vector4[width];
+        int next = 0; // primera fila del origen sin redimensionar
         for (int y = 0; y < height; y++)
         {
-            var (start, weights) = wy[y];
-            for (int x = 0; x < width; x++)
+            var (start, weights) = rows[y];
+            for (next = Math.Max(next, start); next < start + weights.Length; next++)
             {
-                float b = 0, g = 0, r = 0, a = 0;
-                for (int k = 0; k < weights.Length; k++)
-                {
-                    int i = ((start + k) * width + x) * 4;
-                    float wgt = weights[k];
-                    b += temp[i] * wgt;
-                    g += temp[i + 1] * wgt;
-                    r += temp[i + 2] * wgt;
-                    a += temp[i + 3] * wgt;
-                }
-                byte ab = Clamp(a);
-                int o = (y * width + x) * 4;
-                // Premultiplicado: ningún canal puede superar al alfa.
-                result.Data[o] = Math.Min(Clamp(b), ab);
-                result.Data[o + 1] = Math.Min(Clamp(g), ab);
-                result.Data[o + 2] = Math.Min(Clamp(r), ab);
-                result.Data[o + 3] = ab;
+                ResizeRow(source.Slice(next * image.Width, image.Width), columns, resized.AsSpan(next % window * width, width));
             }
+
+            Array.Clear(sum);
+            for (int k = 0; k < weights.Length; k++)
+            {
+                var row = resized.AsSpan((start + k) % window * width, width);
+                for (int x = 0; x < row.Length; x++) sum[x] += row[x] * weights[k];
+            }
+            var line = target.Slice(y * width, width);
+            for (int x = 0; x < line.Length; x++) line[x] = ToPixel(sum[x]);
         }
         return result;
     }
 
-    private static byte Clamp(float v) => (byte)Math.Clamp((int)MathF.Round(v), 0, 255);
+    private static void ResizeRow(ReadOnlySpan<uint> source, (int Start, float[] Weights)[] columns, Span<Vector4> target)
+    {
+        for (int x = 0; x < target.Length; x++)
+        {
+            var (start, weights) = columns[x];
+            var pixels = source.Slice(start, weights.Length);
+            var sum = Vector4.Zero;
+            for (int k = 0; k < pixels.Length; k++) sum += ToVector(pixels[k]) * weights[k];
+            target[x] = sum;
+        }
+    }
+
+    /// <summary>Los cuatro canales de un píxel, en el orden en que están en memoria: B, G, R, A.</summary>
+    private static Vector4 ToVector(uint bgra)
+    {
+        var channels = Vector128.WidenLower(Vector128.WidenLower(Vector128.CreateScalar(bgra).AsByte()));
+        return Vector128.ConvertToSingle(channels.AsInt32()).AsVector4();
+    }
+
+    private static uint ToPixel(Vector4 v)
+    {
+        // Premultiplicado: ningún canal puede superar al alfa.
+        float alpha = Math.Clamp(MathF.Round(v.W), 0, 255);
+        v = Vector4.Clamp(Vector4.Round(v), Vector4.Zero, new Vector4(alpha));
+        return (uint)v.X | (uint)v.Y << 8 | (uint)v.Z << 16 | (uint)v.W << 24;
+    }
 
     /// <summary>Pesos normalizados de cada píxel de destino sobre una ventana del origen.</summary>
     private static (int Start, float[] Weights)[] Weights(int srcSize, int dstSize)
@@ -181,36 +184,48 @@ public static class ImageOps
     {
         int pad = blur * 2;
         int w = image.Width + 2 * pad, h = image.Height + 2 * pad + Math.Abs(offsetY);
-        var alpha = new float[w * h];
-        int top = pad + Math.Max(0, offsetY);
-        for (int y = 0; y < image.Height; y++)
-        {
-            Array.Fill(alpha, opacity * 255, (top + y) * w + pad, image.Width);
-        }
-        int r = Math.Max(1, blur / 3);
-        var tmp = new float[alpha.Length];
-        for (int pass = 0; pass < 3; pass++)
-        {
-            BoxBlur(alpha, tmp, w, h, r, horizontal: true);
-            BoxBlur(tmp, alpha, w, h, r, horizontal: false);
-        }
+        // La silueta es un rectángulo: desenfocarla es multiplicar los perfiles de sus dos lados.
+        int radius = Math.Max(1, blur / 3);
+        var across = BlurredEdgeProfile(w, pad, image.Width, radius);
+        var down = BlurredEdgeProfile(h, pad + Math.Max(0, offsetY), image.Height, radius);
 
         var result = new PixelBuffer(w, h) { SourceDpi = image.SourceDpi };
-        for (int i = 0; i < alpha.Length; i++) result.Data[i * 4 + 3] = (byte)Math.Clamp((int)alpha[i], 0, 255); // sombra negra premultiplicada
+        for (int y = 0; y < h; y++)
+        {
+            var row = result.Data.AsSpan(y * result.Stride, result.Stride);
+            float strength = opacity * 255 * down[y];
+            for (int x = 0; x < w; x++) row[x * 4 + 3] = (byte)Math.Clamp((int)(strength * across[x]), 0, 255); // sombra negra premultiplicada
+        }
+
         int imgTop = pad + Math.Max(0, -offsetY);
         for (int y = 0; y < image.Height; y++)
         {
-            int dst = ((imgTop + y) * w + pad) * 4, src = y * image.Width * 4;
-            for (int x = 0; x < image.Width; x++, dst += 4, src += 4)
+            var src = image.Data.AsSpan(y * image.Stride, image.Stride);
+            var dst = result.Data.AsSpan(((imgTop + y) * w + pad) * 4, image.Stride);
+            for (int i = 0; i < src.Length; i += 4)
             {
-                int a = image.Data[src + 3], inv = 255 - a;
-                result.Data[dst] = (byte)(image.Data[src] + result.Data[dst] * inv / 255);
-                result.Data[dst + 1] = (byte)(image.Data[src + 1] + result.Data[dst + 1] * inv / 255);
-                result.Data[dst + 2] = (byte)(image.Data[src + 2] + result.Data[dst + 2] * inv / 255);
-                result.Data[dst + 3] = (byte)(a + result.Data[dst + 3] * inv / 255);
+                // La sombra es negra: solo aporta alfa.
+                int a = src[i + 3];
+                dst[i] = src[i];
+                dst[i + 1] = src[i + 1];
+                dst[i + 2] = src[i + 2];
+                dst[i + 3] = (byte)(a + dst[i + 3] * (255 - a) / 255);
             }
         }
         return result;
+    }
+
+    /// <summary>Un tramo de unos rodeado de ceros, con los bordes desenfocados.</summary>
+    private static float[] BlurredEdgeProfile(int length, int start, int size, int radius)
+    {
+        float[] profile = new float[length], temp = new float[length];
+        Array.Fill(profile, 1f, start, size);
+        for (int pass = 0; pass < 3; pass++)
+        {
+            BoxBlur(profile, temp, length, 1, radius, horizontal: true);
+            (profile, temp) = (temp, profile);
+        }
+        return profile;
     }
 
     /// <summary>Una pasada de desenfoque de caja en una dirección, con cada canal por separado.</summary>

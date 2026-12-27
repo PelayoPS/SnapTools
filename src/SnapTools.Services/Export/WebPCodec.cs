@@ -53,7 +53,8 @@ public static partial class WebPCodec
         if (image.Width > MaxDimension || image.Height > MaxDimension) throw new InvalidOperationException(Strings.WebPTooLarge(MaxDimension));
 
         // libwebp espera alfa directo (no premultiplicado).
-        var straight = Unpremultiply(image);
+        var straight = (byte[])image.Data.Clone();
+        PixelAlpha.Unpremultiply(straight);
         byte* output = null;
         nuint size;
         fixed (byte* p = straight)
@@ -86,38 +87,12 @@ public static partial class WebPCodec
         try
         {
             var buffer = new PixelBuffer(w, h, new ReadOnlySpan<byte>(pixels, w * h * 4).ToArray());
-            Premultiply(buffer.Data);
+            PixelAlpha.Premultiply(buffer.Data);
             return buffer;
         }
         finally
         {
             WebPFree(pixels);
-        }
-    }
-
-    internal static byte[] Unpremultiply(PixelBuffer image)
-    {
-        var data = (byte[])image.Data.Clone();
-        for (int i = 0; i < data.Length; i += 4)
-        {
-            int a = data[i + 3];
-            if (a is 0 or 255) continue;
-            data[i] = (byte)Math.Min(255, (data[i] * 255 + a / 2) / a);
-            data[i + 1] = (byte)Math.Min(255, (data[i + 1] * 255 + a / 2) / a);
-            data[i + 2] = (byte)Math.Min(255, (data[i + 2] * 255 + a / 2) / a);
-        }
-        return data;
-    }
-
-    internal static void Premultiply(byte[] data)
-    {
-        for (int i = 0; i < data.Length; i += 4)
-        {
-            int a = data[i + 3];
-            if (a == 255) continue;
-            data[i] = (byte)((data[i] * a + 127) / 255);
-            data[i + 1] = (byte)((data[i + 1] * a + 127) / 255);
-            data[i + 2] = (byte)((data[i + 2] * a + 127) / 255);
         }
     }
 }

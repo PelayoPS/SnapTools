@@ -43,7 +43,7 @@ public class PngWriterTests
         var (_, _, colorType, pixels) = Decode(PngWriter.Encode(img));
 
         colorType.ShouldBe((byte)6);
-        pixels[0].ShouldBe((byte)(0x40 * 255 / 0x80)); // R sin premultiplicar
+        pixels[0].ShouldBe((byte)0x80); // 0x40 × 255 / 0x80 = 127,5
         pixels[3].ShouldBe((byte)0x80);
         pixels[7].ShouldBe((byte)0);
     }

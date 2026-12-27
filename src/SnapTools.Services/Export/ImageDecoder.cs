@@ -66,7 +66,7 @@ public static class ImageDecoder
         }
         if (!allZero)
         {
-            WebPCodec.Premultiply(bgra);
+            PixelAlpha.Premultiply(bgra);
             return;
         }
         for (int i = 3; i < bgra.Length; i += 4) bgra[i] = 255;

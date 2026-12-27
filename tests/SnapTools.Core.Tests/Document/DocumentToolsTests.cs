@@ -70,6 +70,30 @@ public class DocumentToolsTests
     }
 
     [Fact]
+    public void Shrinking_averages_exactly_the_pixels_each_one_covers()
+    {
+        var random = new Random(7);
+        var image = new PixelBuffer(60, 90);
+        random.NextBytes(image.Data);
+        for (int i = 3; i < image.Data.Length; i += 4) image.Data[i] = 255;
+
+        var small = ImageOps.Resize(image, 20, 30); // cada píxel cubre 3 × 3
+
+        for (int y = 0; y < 30; y++)
+        {
+            for (int x = 0; x < 20; x++)
+            {
+                for (int channel = 0; channel < 4; channel++)
+                {
+                    double sum = 0;
+                    for (int j = 0; j < 9; j++) sum += image.Data[((y * 3 + j / 3) * 60 + x * 3 + j % 3) * 4 + channel];
+                    ((double)small.Data[(y * 20 + x) * 4 + channel]).ShouldBe(sum / 9, tolerance: 0.51);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void Rotating_the_document_moves_annotations_and_crop_and_can_be_undone()
     {
         var doc = Doc(40, 20);

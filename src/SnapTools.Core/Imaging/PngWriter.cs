@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Numerics;
+using System.Runtime.Intrinsics;
 
 namespace SnapTools.Core.Imaging;
 
@@ -22,7 +24,7 @@ public static class PngWriter
 
     public static void Encode(PixelBuffer image, Stream output, CompressionLevel level = CompressionLevel.Fastest)
     {
-        bool opaque = IsOpaque(image);
+        bool opaque = PixelAlpha.IsOpaque(image.Data);
         int channels = opaque ? 3 : 4;
 
         output.Write(s_signature);
@@ -44,12 +46,20 @@ public static class PngWriter
                 int rowLen = image.Width * channels;
                 var prev = new byte[rowLen];
                 var cur = new byte[rowLen];
+                var straight = new byte[opaque ? 0 : image.Stride];
                 var filtered = new byte[rowLen + 1];
                 filtered[0] = 2; // filtro "Up": muy eficaz en capturas de pantalla
                 for (int y = 0; y < image.Height; y++)
                 {
-                    ConvertRow(image, y, cur, opaque);
-                    for (int i = 0; i < rowLen; i++) filtered[i + 1] = (byte)(cur[i] - prev[i]);
+                    ReadOnlySpan<byte> row = image.Data.AsSpan(y * image.Stride, image.Stride);
+                    if (!opaque)
+                    {
+                        row.CopyTo(straight);
+                        PixelAlpha.Unpremultiply(straight);
+                        row = straight;
+                    }
+                    SwapRedAndBlue(row, cur, channels);
+                    Subtract(cur, prev, filtered.AsSpan(1));
                     z.Write(filtered);
                     (prev, cur) = (cur, prev);
                 }
@@ -60,37 +70,35 @@ public static class PngWriter
         WriteChunk(output, "IEND"u8, []);
     }
 
-    private static bool IsOpaque(PixelBuffer image)
+    /// <summary>BGRA → RGB (3 canales) o RGBA (4).</summary>
+    private static void SwapRedAndBlue(ReadOnlySpan<byte> bgra, Span<byte> dst, int channels)
     {
-        var data = image.Data;
-        for (int i = 3; i < data.Length; i += 4)
+        // De cuatro en cuatro píxeles. Con tres canales sobran cuatro bytes al final, que pisa el grupo siguiente.
+        var order = channels == 3
+            ? Vector128.Create((byte)2, 1, 0, 6, 5, 4, 10, 9, 8, 14, 13, 12, 0xFF, 0xFF, 0xFF, 0xFF)
+            : Vector128.Create((byte)2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15);
+        int i = 0, o = 0;
+        for (; i + 16 <= bgra.Length && o + 16 <= dst.Length; i += 16, o += 4 * channels)
         {
-            if (data[i] != 255) return false;
+            Vector128.Shuffle(Vector128.Create(bgra.Slice(i, 16)), order).CopyTo(dst[o..]);
         }
-        return true;
+        for (; i < bgra.Length; i += 4, o += channels)
+        {
+            dst[o] = bgra[i + 2];
+            dst[o + 1] = bgra[i + 1];
+            dst[o + 2] = bgra[i];
+            if (channels == 4) dst[o + 3] = bgra[i + 3];
+        }
     }
 
-    /// <summary>BGRA premultiplicado → RGB o RGBA sin premultiplicar.</summary>
-    private static void ConvertRow(PixelBuffer image, int y, byte[] dst, bool opaque)
+    private static void Subtract(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b, Span<byte> result)
     {
-        var src = image.Data.AsSpan(y * image.Stride, image.Stride);
-        int o = 0;
-        for (int i = 0; i < src.Length; i += 4)
+        int i = 0;
+        for (; i <= a.Length - Vector<byte>.Count; i += Vector<byte>.Count)
         {
-            byte b = src[i], g = src[i + 1], r = src[i + 2], a = src[i + 3];
-            if (opaque)
-            {
-                dst[o++] = r; dst[o++] = g; dst[o++] = b;
-                continue;
-            }
-            if (a != 0 && a != 255)
-            {
-                r = (byte)Math.Min(255, r * 255 / a);
-                g = (byte)Math.Min(255, g * 255 / a);
-                b = (byte)Math.Min(255, b * 255 / a);
-            }
-            dst[o++] = r; dst[o++] = g; dst[o++] = b; dst[o++] = a;
+            (new Vector<byte>(a[i..]) - new Vector<byte>(b[i..])).CopyTo(result[i..]);
         }
+        for (; i < a.Length; i++) result[i] = (byte)(a[i] - b[i]);
     }
 
     private static void WriteChunk(Stream output, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using SnapTools.Core.Document;
 
 namespace SnapTools.Core.Imaging;
@@ -53,10 +54,10 @@ public static class RedactionFilters
     public static void Fill(Span<byte> pixels, int width, int height, int stride, ArgbColor color)
     {
         // Opaca siempre: una caja semitransparente dejaría ver lo de debajo.
-        uint value = Premultiplied(color.WithAlpha(255));
+        uint value = color.WithAlpha(255).ToBgra();
         for (int y = 0; y < height; y++)
         {
-            var row = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(pixels.Slice(y * stride, width * 4));
+            var row = MemoryMarshal.Cast<byte, uint>(pixels.Slice(y * stride, width * 4));
             row.Fill(value);
         }
     }
@@ -190,11 +191,5 @@ public static class RedactionFilters
         h = (h ^ (h >> 13)) * 0x27D4EB2Fu;
         h ^= h >> 16;
         return (int)(h % (2 * PixelateJitter + 1)) - PixelateJitter;
-    }
-
-    private static uint Premultiplied(ArgbColor c)
-    {
-        uint b = (uint)(c.B * c.A + 127) / 255, g = (uint)(c.G * c.A + 127) / 255, r = (uint)(c.R * c.A + 127) / 255;
-        return b | (g << 8) | (r << 16) | ((uint)c.A << 24);
     }
 }

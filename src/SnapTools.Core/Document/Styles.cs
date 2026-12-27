@@ -17,6 +17,9 @@ public readonly record struct ArgbColor(byte A, byte R, byte G, byte B)
     public static ArgbColor FromBgra(uint bgra) =>
         new((byte)(bgra >> 24), (byte)(bgra >> 16), (byte)(bgra >> 8), (byte)bgra);
 
+    /// <summary>Inverso de <see cref="FromBgra"/>. No premultiplica.</summary>
+    public uint ToBgra() => (uint)A << 24 | (uint)R << 16 | (uint)G << 8 | B;
+
     public ArgbColor WithAlpha(byte a) => this with { A = a };
 
     /// <summary>"#RRGGBB" si es opaco, "#AARRGGBB" si no.</summary>

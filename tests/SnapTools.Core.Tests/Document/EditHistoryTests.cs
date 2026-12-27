@@ -106,7 +106,7 @@ public class EditHistoryTests
         doc.OutputBounds.ShouldBe(new Core.Geometry.PixelRect(1, 1, 2, 2));
 
         doc.SampleColor(1, 1).ShouldBe(ArgbColor.FromRgb(0x33, 0x66, 0x99));
-        doc.SampleColor(2, 2).ShouldBe(ArgbColor.FromRgb(0x7F, 0x3F, 0x1F));
+        doc.SampleColor(2, 2).ShouldBe(ArgbColor.FromRgb(0x80, 0x40, 0x20));
         doc.SampleColor(10, 0).ShouldBeNull();
     }
 }
