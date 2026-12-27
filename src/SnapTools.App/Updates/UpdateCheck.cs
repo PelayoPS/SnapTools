@@ -39,8 +39,13 @@ internal static class UpdateCheck
     public static string? Available(AppSettings settings) => IsNewer(settings.AvailableUpdate) ? settings.AvailableUpdate : null;
 
     /// <summary>Anota lo que ha devuelto <see cref="FindAsync"/>.</summary>
-    public static void Record(AppSettings settings, string version)
+    public static void Record(AppSettings settings, string? version)
     {
+        if (version is null)
+        {
+            settings.LastUpdateFailure = DateTime.UtcNow;
+            return;
+        }
         settings.LastUpdateCheck = DateTime.UtcNow;
         settings.AvailableUpdate = version.Length > 0 ? version : null;
     }

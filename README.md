@@ -75,10 +75,10 @@ carpeta, con su historial, hasta que la borres.
 
 ## Actualizar
 
-SnapTools mira una vez por semana si hay una versión nueva en GitHub y te avisa, pero **no descarga ni instala nada si no
-se lo pides**. En la configuración puedes mirarlo en el momento, con *Buscar ahora*, o desactivar *Buscar versiones
-nuevas una vez por semana*. Con una versión de prueba te avisa también de las demás de prueba; con una definitiva, solo de
-las definitivas.
+SnapTools mira al abrirse, y como mucho una vez al día, si hay una versión nueva en GitHub y te avisa, pero **no
+descarga ni instala nada si no se lo pides**. En la configuración puedes mirarlo en el momento, con *Buscar ahora*, o
+desactivar *Buscar versiones nuevas una vez al día*. Con una versión de prueba te avisa también de las demás de prueba;
+con una definitiva, solo de las definitivas.
 
 **Instalada:** pulsa *Actualizar* en el aviso, en el icono de la bandeja o en la configuración. SnapTools descarga el
 instalador, comprueba que lleva la firma del proyecto, se cierra, se actualiza y se vuelve a abrir. Si tienes algo sin
@@ -123,7 +123,7 @@ El resto está en la [guía de atajos](docs/shortcuts.md).
 ## Privacidad
 
 SnapTools no recoge datos: no hay cuentas, telemetría ni anuncios, y tus capturas no salen de tu equipo si tú no las
-compartes. Solo se conecta a internet para buscar versiones nuevas en GitHub, una vez por semana, y se puede desactivar. También para descargarlas si pulsas *Actualizar*. Al hacerlo, GitHub
+compartes. Solo se conecta a internet para buscar versiones nuevas en GitHub, como mucho una vez al día, y se puede desactivar. También para descargarlas si pulsas *Actualizar*. Al hacerlo, GitHub
 recibe tu dirección IP, como al visitar cualquier página.
 
 El **historial** guarda en tu equipo las últimas capturas tal como se hicieron, sin censurar. Se puede limitar,
@@ -264,7 +264,7 @@ flowchart TD
 
     Resident ==>|"imagen<br/>(ImageChannel)"| Editor
     Resident -->|abre| Windows
-    Resident -->|"cada semana o al<br/>pulsar Actualizar"| Update
+    Resident -->|"cada día o al<br/>pulsar Actualizar"| Update
     Update --> GitHub
     Editor -.->|"órdenes<br/>(SingleInstance)"| Resident
     Windows -.->|"órdenes<br/>(SingleInstance)"| Resident

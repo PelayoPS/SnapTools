@@ -295,11 +295,36 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         feed.Requests.ShouldBe(["SnapTools"], "una consulta, sin más identificación que el nombre de la app");
         app.Exit(resident);
 
-        // Ya se ha consultado esta semana.
+        // Ya se ha consultado hoy.
         resident = app.LaunchResident();
         Thread.Sleep(2500);
         feed.Requests.Count.ShouldBe(1);
         Native.FindWindowW("SnapTools.Toast", null).ShouldBe(0);
+        app.Exit(resident);
+
+        // Al día siguiente se vuelve a consultar, pero de esa versión ya se avisó.
+        app.WriteSettings($$"""{ "language": "en", "welcomeShown": true, "lastUpdateCheck": "{{DateTime.UtcNow.AddDays(-1):O}}", "availableUpdate": "99.0.0-alpha.1" }""");
+        resident = app.LaunchResident();
+        PublishedApp.WaitUntil("la consulta", () => feed.Requests.Count == 2);
+        Thread.Sleep(1500);
+        Native.FindWindowW("SnapTools.Toast", null).ShouldBe(0);
+        app.Exit(resident);
+        app.ShouldHaveNoErrors();
+    });
+
+    /// <summary>Si la consulta falla, abrir SnapTools otra vez no la repite: se espera una hora.</summary>
+    [Fact]
+    public void Failed_update_check_is_not_repeated_on_every_start() => app.Run(() =>
+    {
+        using var feed = new ReleaseServer("""{ "message": "Not Found" }""");
+        app.WriteSettings("""{ "language": "en", "welcomeShown": true }""");
+        var resident = app.LaunchResident();
+        PublishedApp.WaitUntil("el fallo anotado", () => app.ReadSettings().Contains("\"lastUpdateFailure\": \"", StringComparison.Ordinal));
+        app.Exit(resident);
+
+        resident = app.LaunchResident();
+        Thread.Sleep(2500);
+        feed.Requests.Count.ShouldBe(1);
         app.Exit(resident);
         app.ShouldHaveNoErrors();
     });

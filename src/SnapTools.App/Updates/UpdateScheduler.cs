@@ -1,27 +1,26 @@
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.Localization;
+using SnapTools.Core.Updates;
 using SnapTools.Overlay;
 using SnapTools.Services.Settings;
 
 namespace SnapTools.App.Updates;
 
-/// <summary>Busca versiones nuevas una vez por semana, si no se ha desactivado, avisa una vez de cada una y las instala si se le pide.</summary>
+/// <summary>Busca versiones nuevas al arrancar y una vez al día como mucho, si no se ha desactivado, avisa una vez de cada una y las instala si se le pide.</summary>
 internal sealed class UpdateScheduler(SettingsService settings, Action<Action> post) : IDisposable
 {
-    private static readonly TimeSpan s_period = TimeSpan.FromDays(7);
+    /// <summary>Cada cuánto se mira si toca buscar. Solo compara fechas: cuándo toca lo decide <see cref="UpdateSchedule"/>.</summary>
+    private static readonly TimeSpan s_pollInterval = TimeSpan.FromMinutes(15);
 
     private readonly CancellationTokenSource _stop = new();
 
     /// <summary>Versión nueva que ya se conoce, o null.</summary>
     public string? Available => UpdateCheck.Available(settings.Current);
 
-    /// <summary>
-    /// La primera consulta espera unos minutos: da tiempo a desactivarla en la bienvenida y no compite con el
-    /// arranque de Windows. Después se mira cada pocas horas si ya toca; sin conexión se reintenta entonces.
-    /// </summary>
-    public void Start()
+    /// <summary>Mira si toca buscar cuando pase <paramref name="delay"/>, para no retrasar el arranque, y luego cada cierto tiempo.</summary>
+    public void Start(TimeSpan delay)
     {
-        if (UpdateCheck.IsAvailable) _ = RunAsync(UpdateCheck.IsTest ? TimeSpan.FromSeconds(1) : TimeSpan.FromMinutes(5));
+        if (UpdateCheck.IsAvailable) _ = RunAsync(UpdateCheck.IsTest ? TimeSpan.FromSeconds(1) : delay);
     }
 
     private async Task RunAsync(TimeSpan delay)
@@ -31,9 +30,10 @@ internal sealed class UpdateScheduler(SettingsService settings, Action<Action> p
             while (true)
             {
                 await Task.Delay(delay, _stop.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromHours(6);
-                if (!IsDue(settings.Current.CheckForUpdates, settings.Current.LastUpdateCheck, DateTime.UtcNow)) continue;
-                if (await UpdateCheck.FindAsync().ConfigureAwait(false) is { } version) post(() => OnChecked(version));
+                delay = s_pollInterval;
+                if (!UpdateSchedule.IsDue(settings.Current, DateTime.UtcNow)) continue;
+                var version = await UpdateCheck.FindAsync().ConfigureAwait(false);
+                post(() => OnChecked(version));
             }
         }
         catch (OperationCanceledException)
@@ -41,15 +41,12 @@ internal sealed class UpdateScheduler(SettingsService settings, Action<Action> p
         }
     }
 
-    private static bool IsDue(bool enabled, DateTime? last, DateTime now) =>
-        enabled && (last is not { } time || now - time >= s_period || time > now); // una fecha futura es un reloj mal puesto
-
-    private void OnChecked(string version)
+    private void OnChecked(string? version)
     {
         if (_stop.IsCancellationRequested) return;
-        bool isNews = version.Length > 0 && version != settings.Current.AvailableUpdate;
+        var known = settings.Current.AvailableUpdate;
         settings.TryUpdate(s => UpdateCheck.Record(s, version), "Actualizaciones");
-        if (!isNews) return;
+        if (string.IsNullOrEmpty(version) || version == known) return;
         Log.Info($"Versión nueva disponible: {version}");
         var view = new ActionToast.Action(Strings.UpdateView, () => UpdateCheck.OpenReleasePage(version), Primary: !UpdateInstall.IsAvailable);
         if (UpdateInstall.IsAvailable) ActionToast.Show(Strings.UpdateTitle(version), Strings.UpdateRestarts, null, [new(Strings.UpdateInstall, () => Install(version), Primary: true), view], lifetimeMs: 15_000);

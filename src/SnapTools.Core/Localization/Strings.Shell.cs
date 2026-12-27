@@ -70,7 +70,7 @@ public static partial class Strings
         "SnapTools no recoge ningún dato. Solo se conecta a Internet para buscar versiones nuevas en GitHub, si se lo permites, y descargarlas si se lo pides.");
 
     // Versiones nuevas
-    public static string CheckForUpdates => T("Look for new versions once a week", "Buscar versiones nuevas una vez por semana");
+    public static string CheckForUpdates => T("Look for new versions once a day", "Buscar versiones nuevas una vez al día");
     public static string UpdateSearch => T("Look for updates now", "Buscar ahora");
     public static string UpdateSearching => T("Looking…", "Buscando…");
     public static string UpdateNone => T("You have the latest version.", "Tienes la última versión.");

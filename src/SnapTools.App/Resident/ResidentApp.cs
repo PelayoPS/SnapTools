@@ -6,6 +6,7 @@ using SnapTools.Core.Imaging;
 using SnapTools.Core.Input;
 using SnapTools.Core.Localization;
 using SnapTools.Core.Settings;
+using SnapTools.Core.Updates;
 using SnapTools.Interop;
 using SnapTools.Overlay;
 using SnapTools.Services.Clipboard;
@@ -50,7 +51,8 @@ internal sealed class ResidentApp : IDisposable
 
         Log.Initialize(AppPaths.LogDirectory);
         Log.Info($"SnapTools {AppInfo.Version} residente iniciado (portable: {AppPaths.IsPortable})");
-        using var app = new ResidentApp(instance, interactive: args.Length == 0 && !StartupService.LaunchedAtSignIn);
+        bool atSignIn = StartupService.IsSignInLaunch(args);
+        using var app = new ResidentApp(instance, interactive: args.Length == 0 && !atSignIn, atSignIn);
         app.HandleCommand(args, startup: true);
         MessageLoop.Run();
         Log.Info("SnapTools residente cerrado.");
@@ -58,7 +60,8 @@ internal sealed class ResidentApp : IDisposable
     }
 
     /// <param name="interactive">Lo ha abierto el usuario (no Windows al iniciar sesión ni una orden concreta).</param>
-    private ResidentApp(SingleInstance instance, bool interactive)
+    /// <param name="atSignIn">Lo ha abierto Windows al iniciar sesión.</param>
+    private ResidentApp(SingleInstance instance, bool interactive, bool atSignIn)
     {
         _instance = instance;
         _dispatcher = new UiDispatcher();
@@ -86,7 +89,8 @@ internal sealed class ResidentApp : IDisposable
         _hotkeys = new HotkeyService();
         _hotkeys.HotkeyPressed += OnHotkey;
         // Primer arranque: la bienvenida ya explica los atajos, Impr Pant y el historial local.
-        bool welcome = interactive && !settings.WelcomeShown;
+        bool isFirstRun = !settings.WelcomeShown;
+        bool welcome = interactive && isFirstRun;
         RegisterHotkeys(settings, notify: !welcome);
         if (welcome)
         {
@@ -107,7 +111,7 @@ internal sealed class ResidentApp : IDisposable
             Housekeeping();
             _dispatcher.Post(OfferRecovery);
         }, TaskScheduler.Default);
-        _updates.Start();
+        _updates.Start(UpdateSchedule.StartupDelay(isFirstRun, atSignIn));
     }
 
     /// <summary>Limpieza de temporales y entrada de inicio con Windows; se ejecuta en segundo plano.</summary>

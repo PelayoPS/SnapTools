@@ -2,7 +2,7 @@
 
 [Español](privacy.md) · **English**
 
-Last updated: December 25, 2026.
+Last updated: December 27, 2026.
 
 **SnapTools does not collect any data.** There are no accounts, telemetry or ads. What it captures stays on your computer
 unless you share it.
@@ -11,8 +11,8 @@ unless you share it.
 
 Only for new versions:
 
-- **Looking for them.** Once a week, and when you press *Look for updates now*, it asks GitHub for the public list of
-  SnapTools versions.
+- **Looking for them.** When it opens and while it stays open, at most once a day, it asks GitHub for the public list of
+  SnapTools versions. If it cannot, it tries again after an hour. It also asks when you press *Look for updates now*.
 - **Downloading one**, only when you press *Update* in the installed version. It gets the installer and its signature from
   GitHub, and does not open it if the signature is not the project's.
 
@@ -22,7 +22,8 @@ In both cases:
   the name of the program, "SnapTools". GitHub is a company based in the United States. What it does with that data is
   in the [GitHub privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 - **It does not download or install anything on its own.** If there is a new version, it tells you and you decide.
-- **You can turn the check off** in the welcome window or in *Settings → About*. The first check waits five minutes.
+- **You can turn the check off** in the welcome window or in *Settings → About*. The first time you
+  open SnapTools, it waits five minutes before checking, so you can turn it off first.
 - **The maintainer of SnapTools receives nothing** from those connections. GitHub only shows how many times each file has been
   downloaded, not by whom.
 - If you build it yourself, it does not look for versions unless you set a repository.

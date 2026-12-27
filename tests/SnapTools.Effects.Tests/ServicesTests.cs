@@ -302,4 +302,12 @@ public sealed class ServicesTests : IDisposable
         await Should.ThrowAsync<Exception>(() => ImageEncoder.SaveNewAsync(new PixelBuffer(20000, 1), _folder, "larga", Core.Settings.ExportFormat.WebP));
         Directory.EnumerateFiles(_folder).ShouldBeEmpty();
     }
+
+    /// <summary>De esto depende no abrir la ventana y esperar más para buscar versiones nuevas.</summary>
+    [Theory]
+    [InlineData(true, "--autostart")]
+    [InlineData(false)]
+    [InlineData(false, "--exit")]
+    public void Knows_when_windows_opened_it_at_sign_in(bool expected, params string[] args) =>
+        StartupService.IsSignInLaunch(args).ShouldBe(expected);
 }

@@ -74,9 +74,10 @@ settings; the portable one stays in its folder, with its history, until you dele
 
 ## Update
 
-SnapTools checks GitHub for a new version once a week and tells you, but it **does not download or install anything
-unless you ask it to**. In the settings you can check at any time with *Look for updates now*, or turn off *Look for new
-versions once a week*. A test version also tells you about other test versions; a final one, only about final versions.
+SnapTools checks GitHub for a new version when it opens, at most once a day, and tells you, but it **does not download
+or install anything unless you ask it to**. In the settings you can check at any time with *Look for updates now*, or
+turn off *Look for new versions once a day*. A test version also tells you about other test versions; a final one, only
+about final versions.
 
 **Installed:** press *Update* in the notification, in the tray icon or in the settings. SnapTools downloads the
 installer, checks that it carries the project's signature, closes, updates and opens again. If you have unsaved work in
@@ -121,7 +122,7 @@ The rest are in the [shortcut guide](docs/shortcuts.en.md).
 ## Privacy
 
 SnapTools collects no data: there are no accounts, telemetry or ads, and your captures stay on your computer unless you
-share them. It only goes online to look for new versions on GitHub, once a week, and you can turn that off. It also does to download them if you press *Update*. When it does, GitHub
+share them. It only goes online to look for new versions on GitHub, at most once a day, and you can turn that off. It also does to download them if you press *Update*. When it does, GitHub
 receives your IP address, as when you visit any page.
 
 The **history** keeps your latest captures on your computer exactly as they were taken, before any redaction. You can
@@ -262,7 +263,7 @@ flowchart TD
 
     Resident ==>|"image<br/>(ImageChannel)"| Editor
     Resident -->|opens| Windows
-    Resident -->|"every week or on<br/>pressing Update"| Update
+    Resident -->|"every day or on<br/>pressing Update"| Update
     Update --> GitHub
     Editor -.->|"commands<br/>(SingleInstance)"| Resident
     Windows -.->|"commands<br/>(SingleInstance)"| Resident

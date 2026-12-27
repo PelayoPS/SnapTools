@@ -157,7 +157,7 @@ public sealed class SettingsWindow : Window
             TextButton(Strings.ShowWelcome, () => UiProcess.Start(UiProcess.Welcome))));
     }
 
-    /// <summary>Búsqueda semanal de versiones nuevas y botón para buscar ahora.</summary>
+    /// <summary>Búsqueda diaria de versiones nuevas y botón para buscar ahora.</summary>
     private void AddUpdates()
     {
         AddCheck(Strings.CheckForUpdates, Settings.CheckForUpdates, (x, v) => x.CheckForUpdates = v);
@@ -182,7 +182,7 @@ public sealed class SettingsWindow : Window
             result.Text = Strings.UpdateSearching;
             var version = await UpdateCheck.FindAsync();
             search.IsEnabled = true;
-            if (version is not null) Update(x => UpdateCheck.Record(x, version));
+            if (version is not null) Update(x => UpdateCheck.Record(x, version)); // un fallo aquí no retrasa la búsqueda automática
             found = version is { Length: > 0 } ? version : null;
             Show(version switch { null => Strings.UpdateFailed, "" => Strings.UpdateNone, _ => Strings.UpdateTitle(version) });
             Announce(search, result.Text);

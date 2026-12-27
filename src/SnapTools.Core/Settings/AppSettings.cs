@@ -99,13 +99,16 @@ public sealed class AppSettings
     /// <summary>Ya se ha avisado de que SnapTools sigue en la bandeja.</summary>
     public bool TrayNoticeShown { get; set; }
 
-    /// <summary>Buscar una vez por semana si hay una versión nueva en GitHub.</summary>
+    /// <summary>Buscar una vez al día si hay una versión nueva en GitHub.</summary>
     public bool CheckForUpdates { get; set; } = true;
 
     /// <summary>Última consulta que tuvo respuesta (UTC) y la versión nueva que encontró, si la había.</summary>
     public DateTime? LastUpdateCheck { get; set; }
 
     public string? AvailableUpdate { get; set; }
+
+    /// <summary>Última consulta automática que falló (UTC).</summary>
+    public DateTime? LastUpdateFailure { get; set; }
 
     /// <summary>Barra de modos arriba, mientras se elige qué capturar.</summary>
     public bool ShowModeBar { get; set; } = true;

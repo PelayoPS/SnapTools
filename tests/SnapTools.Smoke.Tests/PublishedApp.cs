@@ -23,6 +23,8 @@ public sealed class PublishedApp : IDisposable
 
     public string LogFile => Path.Combine(Folder, "Data", "logs", "snaptools.log");
 
+    private string SettingsFile => Path.Combine(Folder, "Data", "settings.json");
+
     /// <summary>Ejecuta la prueba en un hilo del escritorio aparte y cierra al final todo lo que haya abierto.</summary>
     public void Run(Action test)
     {
@@ -124,14 +126,29 @@ public sealed class PublishedApp : IDisposable
 
     public void WriteSettings(string json)
     {
-        var data = Directory.CreateDirectory(Path.Combine(Folder, "Data"));
-        File.WriteAllText(Path.Combine(data.FullName, "settings.json"), json);
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
+        File.WriteAllText(SettingsFile, json);
     }
 
-    public string ReadLog()
+    /// <summary>La configuración guardada, o "" si la app la está sustituyendo en ese momento.</summary>
+    public string ReadSettings()
     {
-        if (!File.Exists(LogFile)) return "(sin registro)";
-        using var reader = new StreamReader(new FileStream(LogFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        try
+        {
+            return ReadShared(SettingsFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "";
+        }
+    }
+
+    public string ReadLog() => File.Exists(LogFile) ? ReadShared(LogFile) : "(sin registro)";
+
+    /// <summary>Lee un archivo sin impedir que la app lo escriba o lo sustituya.</summary>
+    private static string ReadShared(string path)
+    {
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
         return reader.ReadToEnd();
     }
 

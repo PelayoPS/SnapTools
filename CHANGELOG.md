@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [versionado semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Cambiado
+
+- SnapTools busca versiones nuevas al abrirse, como mucho una vez al día. Antes lo hacía una vez por semana. Se sigue
+  pudiendo desactivar, y no descarga ni instala nada si no se lo pides.
+
 ## [1.0.0-alpha.6] - 2026-12-26
 
 ### Corregido

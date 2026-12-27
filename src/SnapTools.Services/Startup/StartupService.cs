@@ -33,11 +33,14 @@ public static class StartupService
     /// <summary>Argumento con el que Windows arranca la app: sin avisos si ya hay otra en marcha.</summary>
     public const string AutostartArgument = "--autostart";
 
+    /// <summary>Si la app, abierta con esos argumentos, la ha arrancado Windows al iniciar sesión.</summary>
+    public static bool IsSignInLaunch(string[] args) => args is [AutostartArgument] || (args.Length == 0 && PackageLaunchedAtSignIn);
+
     /// <summary>
     /// Windows ha arrancado el paquete MSIX al iniciar sesión. Su tarea de inicio no admite argumentos: es la
     /// única forma de saber que no lo ha abierto el usuario.
     /// </summary>
-    public static bool LaunchedAtSignIn
+    private static bool PackageLaunchedAtSignIn
     {
         get
         {
