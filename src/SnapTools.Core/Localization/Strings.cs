@@ -100,6 +100,19 @@ public static partial class Strings
     public static string ToolEyedropper => T("Eyedropper (I)", "Cuentagotas (I)");
     public static string ToolRedact => T("Redact: box, pixelate or blur (B)", "Censurar: tapar, pixelar o desenfocar (B)");
 
+    /// <summary>Nombre corto de la herramienta, sin tecla ni explicación.</summary>
+    public static string ToolName(ToolKind kind) => kind switch
+    {
+        ToolKind.Select => T("Select", "Seleccionar"),
+        ToolKind.Pen => T("Pen", "Lápiz"),
+        ToolKind.Highlighter => T("Highlighter", "Resaltador"),
+        ToolKind.Redact => T("Redact", "Censurar"),
+        ToolKind.Eraser => T("Eraser", "Borrador"),
+        ToolKind.Crop => T("Crop", "Recortar"),
+        ToolKind.Eyedropper => T("Eyedropper", "Cuentagotas"),
+        _ => ObjectName(kind),
+    };
+
     // Editor: acciones
     public static string Undo => T("Undo (Ctrl+Z)", "Deshacer (Ctrl+Z)");
     public static string Redo => T("Redo (Ctrl+Y)", "Rehacer (Ctrl+Y)");

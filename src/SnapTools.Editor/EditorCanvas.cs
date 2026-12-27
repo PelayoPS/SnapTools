@@ -37,7 +37,7 @@ internal readonly record struct Modifiers(bool Shift, bool Ctrl, bool Alt)
 /// </summary>
 internal sealed partial class EditorCanvas : Grid
 {
-    public static readonly Color Accent = Color.FromArgb(255, 0x00, 0x78, 0xD4);
+    public static readonly Color Accent = new Windows.UI.ViewManagement.UISettings().GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
 
     /// <summary>Marcos de selección. No depende del dispositivo: uno para todos los fotogramas.</summary>
     public static readonly CanvasStrokeStyle Dashed = new() { DashStyle = CanvasDashStyle.Dash };

@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using SnapTools.Capture;
@@ -24,7 +25,7 @@ namespace SnapTools.App;
 /// </summary>
 public sealed class MainWindow : Window
 {
-    public const double DefaultWidth = 540, DefaultHeight = 240;
+    public const double DefaultWidth = 560, DefaultHeight = 272;
 
     private static readonly (CaptureKind Kind, string Glyph)[] s_kinds =
     [
@@ -36,11 +37,13 @@ public sealed class MainWindow : Window
 
     private static readonly int[] s_delays = [0, 3, 5, 10];
 
+    private const double MinTileHeight = 92, MaxTileHeight = 240, MaxPageWidth = 800;
+
     private readonly SettingsService _service;
     private readonly bool _severalMonitors = Monitors.GetAll().Count > 1;
-    private readonly TextBlock _hint = new() { FontSize = 16, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
-    private readonly TextBlock _summary = new() { Opacity = 0.7, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
-    private Button _kindButton = null!, _delayButton = null!;
+    private readonly TextBlock _hint = new() { FontSize = 12, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Dictionary<CaptureKind, ToggleButton> _kinds = [];
+    private readonly Dictionary<int, ToggleButton> _delays = [];
     private string _language;
     private bool _capturing, _exiting;
 
@@ -75,36 +78,111 @@ public sealed class MainWindow : Window
 
     private void Build()
     {
-        var start = new Button { Content = Horizontal(8, Icon("\uE710"), new TextBlock { Text = Strings.NewCapture }) };
-        start.Tip(Strings.NewCaptureTip);
+        var start = new Button
+        {
+            Content = Horizontal(8, Icon("\uE710"), new TextBlock { Text = Strings.NewCapture, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }),
+            Height = 40,
+            MinWidth = 132,
+        }.Accent().Tip(Strings.NewCaptureTip);
         start.Click += (_, _) => Capture();
 
-        _kindButton = Choice(_severalMonitors ? s_kinds : s_kinds[..3], k => k.Glyph, k => Strings.CaptureKindName(k.Kind),
-            k => k.Kind == Kind, k => Update(s => s.MainCaptureKind = k.Kind));
-        _delayButton = Choice(s_delays, _ => null, Strings.DelayName,
-            d => d == _service.Current.MainDelaySeconds, d => Update(s => s.MainDelaySeconds = d));
+        // Qué capturar: una tarjeta por tipo.
+        _kinds.Clear();
+        var icons = new List<FontIcon>();
+        var kinds = new Grid { ColumnSpacing = 8, RowSpacing = 8 }.Named(Strings.WhatToCapture);
+        foreach (var (kind, glyph) in _severalMonitors ? s_kinds : s_kinds[..3])
+        {
+            var name = Strings.CaptureKindName(kind);
+            var content = new StackPanel { Spacing = 10 };
+            var icon = Icon(glyph, 24);
+            content.Children.Add(icon);
+            content.Children.Add(new TextBlock { Text = name, FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
+            var tile = Option(content, $"{Strings.WhatToCapture}: {name}", () => Update(s => s.MainCaptureKind = kind));
+            tile.SoftChecked();
+            tile.HorizontalAlignment = HorizontalAlignment.Stretch;
+            tile.Height = MinTileHeight;
+            tile.CornerRadius = new CornerRadius(8);
+            Grid.SetColumn(tile, kinds.ColumnDefinitions.Count);
+            kinds.Columns(Star);
+            kinds.Children.Add(tile);
+            _kinds[kind] = tile;
+            icons.Add(icon);
+        }
 
-        var text = new Button { Content = Icon("\uE8D2") };
+        // Segundos de espera.
+        _delays.Clear();
+        var delays = Horizontal(2);
+        var clock = Icon("\uE916");
+        clock.Opacity = 0.75;
+        clock.Margin = new Thickness(8, 0, 6, 0);
+        delays.Children.Add(clock);
+        foreach (int delay in s_delays)
+        {
+            var option = Option(new TextBlock { Text = delay == 0 ? "0" : $"{delay} s" }, Strings.DelayTip(delay), () => Update(s => s.MainDelaySeconds = delay)).Subtle().SoftChecked(outlined: false);
+            option.MinWidth = 40;
+            option.Height = 30;
+            option.Padding = new Thickness(8, 0, 8, 0);
+            delays.Children.Add(option);
+            _delays[delay] = option;
+        }
+        var delayCard = Card(delays, 4);
+        delayCard.HorizontalAlignment = HorizontalAlignment.Left;
+
+        var text = new Button { Content = Icon("\uE8D2"), Height = 40, Width = 44, Padding = new Thickness(0) };
         text.Tip(Strings.ExtractTextFromScreen);
         text.Click += (_, _) => Capture(UiProcess.Ocr);
 
-        var toolbar = new Grid { Padding = new Thickness(12, 8, 12, 8) }.Columns(Star, GridLength.Auto);
-        toolbar.Children.Add(HorizontalScroller(Horizontal(8, start, _kindButton, _delayButton, text)));
-        var more = MoreButton();
-        foreach (var button in new[] { start, _kindButton, _delayButton, text, more }) button.Height = 34; // con texto o sin él
-        Grid.SetColumn(more, 1);
-        toolbar.Children.Add(more);
+        var actions = new Grid { ColumnSpacing = 8 }.Columns(Star, GridLength.Auto, GridLength.Auto);
+        Grid.SetColumn(text, 1);
+        Grid.SetColumn(start, 2);
+        actions.Children.Add(delayCard);
+        actions.Children.Add(text);
+        actions.Children.Add(start);
 
-        // Al cambiar de idioma se rehace todo: los textos salen antes de su panel anterior.
+        // Al cambiar de idioma se rehace todo: el texto sale antes de su panel anterior.
         (_hint.Parent as Panel)?.Children.Clear();
-        var message = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(24, 0, 24, 16) };
-        message.Children.Add(_hint);
-        message.Children.Add(_summary);
-        Grid.SetRow(message, 1);
+        var page = new StackPanel { Spacing = 16, Padding = new Thickness(20, 8, 20, 16), VerticalAlignment = VerticalAlignment.Center };
+        page.Children.Add(kinds);
+        page.Children.Add(actions);
+        page.Children.Add(_hint);
+        var scroller = VerticalScroller(page);
+        Grid.SetRow(scroller, 1);
+
+        // Acoplada o agrandada, las tarjetas crecen hasta un tope. Si la ventana es alta, van una debajo de otra para llenarla.
+        bool stacked = false;
+        void Fit()
+        {
+            if (scroller.ActualHeight <= 0 || page.ActualHeight <= 0) return;
+            page.Width = Math.Min(scroller.ActualWidth, MaxPageWidth); // con MaxWidth, el ScrollViewer la descentra
+            double free = scroller.ActualHeight - (page.ActualHeight - kinds.ActualHeight);
+            int count = _kinds.Count;
+            double each = (free - (count - 1) * kinds.RowSpacing) / count;
+            bool stack = each >= MinTileHeight && scroller.ActualHeight > scroller.ActualWidth * 0.8;
+            if (stack != stacked)
+            {
+                stacked = stack;
+                kinds.ColumnDefinitions.Clear();
+                kinds.RowDefinitions.Clear();
+                int i = 0;
+                foreach (var tile in _kinds.Values)
+                {
+                    if (stack) kinds.Rows(GridLength.Auto);
+                    else kinds.Columns(Star);
+                    Grid.SetRow(tile, stack ? i : 0);
+                    Grid.SetColumn(tile, stack ? 0 : i);
+                    i++;
+                }
+            }
+            double height = Math.Clamp(Math.Floor(stack ? each : free), MinTileHeight, MaxTileHeight);
+            foreach (var tile in _kinds.Values) tile.Height = height;
+            foreach (var icon in icons) icon.FontSize = Math.Clamp(Math.Round(height / 5), 24, 40);
+        }
+        scroller.SizeChanged += (_, _) => Fit();
+        page.SizeChanged += (_, _) => Fit(); // el texto de abajo puede ocupar más líneas
 
         var root = new Grid().Rows(GridLength.Auto, Star);
-        root.Children.Add(toolbar);
-        root.Children.Add(message);
+        root.Children.Add(TitleBar(this, new TextBlock { Text = Strings.MainTitle }, right: MoreButton()));
+        root.Children.Add(scroller);
 
         var shortcut = new KeyboardAccelerator { Key = VirtualKey.N, Modifiers = VirtualKeyModifiers.Control };
         shortcut.Invoked += (_, e) =>
@@ -120,25 +198,16 @@ public sealed class MainWindow : Window
         Refresh();
     }
 
-    /// <summary>Botón con una lista de la que se elige uno. La marca es un icono normal: con AOT, los elementos de radio de WinUI cierran la app.</summary>
-    private static Button Choice<T>(IReadOnlyList<T> options, Func<T, string?> glyph, Func<T, string> name, Func<T, bool> isCurrent, Action<T> choose)
+    /// <summary>Botón que se queda marcado: el elegido entre varios. Con AOT, los elementos de radio de WinUI cierran la app.</summary>
+    private ToggleButton Option(UIElement content, string name, Action choose)
     {
-        var menu = new MenuFlyout();
-        foreach (var option in options)
+        var button = new ToggleButton { Content = content }.Tip(name);
+        button.Click += (_, _) =>
         {
-            var item = new MenuFlyoutItem { Text = name(option) };
-            item.Click += (_, _) => choose(option);
-            menu.Items.Add(item);
-        }
-        menu.Opening += (_, _) =>
-        {
-            for (int i = 0; i < options.Count; i++)
-            {
-                var icon = isCurrent(options[i]) ? "\uE73E" : glyph(options[i]);
-                ((MenuFlyoutItem)menu.Items[i]).Icon = icon is null ? null : new FontIcon { Glyph = icon };
-            }
+            choose();
+            Refresh(); // pulsar el que ya estaba elegido no lo desmarca
         };
-        return new Button { Flyout = menu };
+        return button;
     }
 
     private Button MoreButton()
@@ -161,7 +230,7 @@ public sealed class MainWindow : Window
             Close();
         }));
         var more = new Button { Content = Icon("\uE712"), Flyout = menu };
-        return more.Tip(Strings.More);
+        return more.Subtle().Tip(Strings.More);
     }
 
     private void Capture() => Capture(Kind switch
@@ -200,24 +269,11 @@ public sealed class MainWindow : Window
     private void Refresh()
     {
         var settings = _service.Current;
-        int delay = settings.MainDelaySeconds;
-        var kindName = Strings.CaptureKindName(Kind);
-        var glyph = s_kinds.First(k => k.Kind == Kind).Glyph;
-
-        _kindButton.Content = Horizontal(8, Icon(glyph), Icon("\uE70D", 10));
-        Describe(_kindButton, $"{Strings.WhatToCapture}: {kindName}");
-        var clock = Horizontal(8, Icon("\uE916"));
-        if (delay > 0) clock.Children.Add(new TextBlock { Text = $"{delay} s" });
-        clock.Children.Add(Icon("\uE70D", 10));
-        _delayButton.Content = clock;
-        Describe(_delayButton, Strings.DelayTip(delay));
-
+        foreach (var (kind, button) in _kinds) button.IsChecked = kind == Kind;
+        foreach (var (delay, button) in _delays) button.IsChecked = delay == settings.MainDelaySeconds;
         _hint.Text = Shortcut(settings) is { } keys ? Strings.MainHint(keys) : Strings.MainHintNoShortcut;
-        _summary.Text = delay == 0 ? kindName : $"{kindName} · {Strings.DelaySummary(delay)}";
         ApplyTheme(this, (FrameworkElement)Content, settings.Theme);
     }
-
-    private static void Describe(Button button, string text) => button.Named(text).Tip(text);
 
     /// <summary>Atajo para capturar una región. Impr Pant sola, la última: Windows 11 suele reservarla para Recortes.</summary>
     private static string? Shortcut(AppSettings settings) =>

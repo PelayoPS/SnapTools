@@ -22,8 +22,8 @@ using static SnapTools.Editor.UiKit;
 namespace SnapTools.Editor;
 
 /// <summary>
-/// Ventana del editor: barra de herramientas, barra de propiedades contextual, lienzo y
-/// barra de estado sobre fondo Mica. La interfaz se construye en código: sin XAML ni
+/// Ventana del editor: órdenes en la barra de título, herramientas a la izquierda, barra de
+/// propiedades contextual, lienzo y barra de estado sobre fondo Mica. La interfaz se construye en código: sin XAML ni
 /// bindings por reflexión, compatible con Native AOT.
 /// </summary>
 public sealed partial class EditorWindow : Window
@@ -57,7 +57,7 @@ public sealed partial class EditorWindow : Window
     private readonly PropertiesBar _properties;
     private readonly Dictionary<ToolKind, ToggleButton> _toolButtons = [];
     private readonly Button _undo, _redo, _zoomLabel;
-    private readonly TextBlock _status, _cursorText, _sizeText;
+    private readonly TextBlock _status, _cursorText, _sizeText, _titleText;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _statusTimer;
     private readonly StackPanel _savedActions;
     private readonly ToggleButton _frameButton;
@@ -83,53 +83,22 @@ public sealed partial class EditorWindow : Window
         _canvas = new EditorCanvas(document, kind => editor.StyleFor(kind));
         _properties = new PropertiesBar(_canvas, document, editor, DeleteSelection, ShowStatus);
 
-        _root = new Grid().Rows(GridLength.Auto, GridLength.Auto, Star, GridLength.Auto);
+        _root = new Grid().Rows(GridLength.Auto, Star, GridLength.Auto);
 
-        // --- Barra de herramientas
-        // Las herramientas ocupan el espacio libre y se desplazan si no caben: Nueva y Guardar/Copiar/Más siempre visibles.
-        var toolbar = new Grid { Padding = new Thickness(8, 6, 8, 2), ColumnSpacing = 8 }.Columns(GridLength.Auto, Star, GridLength.Auto);
-
+        // --- Barra de título, con las órdenes: Nueva y deshacer a la izquierda, lo que se hace con la imagen a la derecha.
         // La primera, como en la Herramienta Recortes.
-        var newCapture = new Button { Content = Labeled("\uE710", Strings.NewCapture), VerticalAlignment = VerticalAlignment.Top };
-        newCapture.Tip(Strings.NewCaptureTip);
+        var newCapture = new Button { Content = Labeled("\uE710", Strings.NewCapture) };
+        newCapture.Subtle().Tip(Strings.NewCaptureTip);
         newCapture.Click += (_, _) => NewCapture();
-        toolbar.Children.Add(newCapture);
+        _undo = CommandButton("\uE7A7", Strings.Undo, Undo).Subtle();
+        _redo = CommandButton("\uE7A6", Strings.Redo, Redo).Subtle();
+        var left = Horizontal(2, newCapture, Separator(), _undo, _redo);
+        left.VerticalAlignment = VerticalAlignment.Center;
 
-        // Con el teclado, las herramientas son una sola parada de Tab y se recorren con las flechas.
-        var tools = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 2,
-            TabFocusNavigation = KeyboardNavigationMode.Once,
-            XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled,
-        };
-        foreach (var (kind, glyph, tip, _) in ToolDefs)
-        {
-            var button = new ToggleButton { Content = kind == ToolKind.Counter ? CounterIcon() : Icon(glyph), Padding = IconPadding };
-            button.Tip(tip());
-            button.Click += (_, _) =>
-            {
-                SelectTool(kind);
-                button.IsChecked = true; // pulsar la herramienta activa no la desmarca
-                ReturnFocus(button);
-            };
-            _toolButtons[kind] = button;
-            tools.Children.Add(button);
-            if (kind is ToolKind.Select or ToolKind.Ellipse or ToolKind.Text) tools.Children.Add(Separator());
-        }
-
-        _undo = CommandButton("\uE7A7", Strings.Undo, Undo);
-        _redo = CommandButton("\uE7A6", Strings.Redo, Redo);
-        tools.Children.Add(Separator());
-        tools.Children.Add(_undo);
-        tools.Children.Add(_redo);
-        var toolsHost = HorizontalScroller(tools);
-        Grid.SetColumn(toolsHost, 1);
-        toolbar.Children.Add(toolsHost);
-
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top };
+        var right = Horizontal(4);
+        right.VerticalAlignment = VerticalAlignment.Center;
         _frameButton = new ToggleButton { Content = Icon("\uE81E"), Padding = IconPadding };
-        _frameButton.Tip(Strings.Frame);
+        _frameButton.Subtle().Tip(Strings.Frame);
         var frameFlyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         _frameButton.Click += (_, _) =>
         {
@@ -139,6 +108,7 @@ public sealed partial class EditorWindow : Window
         };
         right.Children.Add(_frameButton);
         right.Children.Add(DragButton());
+        right.Children.Add(MoreButton());
         right.Children.Add(Separator());
 
         var save = new Button { Content = Labeled("\uE74E", Strings.Save) };
@@ -149,43 +119,74 @@ public sealed partial class EditorWindow : Window
         copy.Accent().Tip(Strings.CopyTip);
         copy.Click += (_, _) => Copy();
         right.Children.Add(copy);
-        right.Children.Add(MoreButton());
-        Grid.SetColumn(right, 2);
-        toolbar.Children.Add(right);
-        _root.Children.Add(toolbar);
+        _titleText = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center };
+        _root.Children.Add(TitleBar(this, _titleText, left, right));
 
-        // --- Barra de propiedades
-        var propertiesHost = HorizontalScroller(_properties.View);
-        propertiesHost.Padding = new Thickness(12, 4, 12, 6);
-        propertiesHost.MinHeight = 44;
-        Grid.SetRow(propertiesHost, 1);
-        _root.Children.Add(propertiesHost);
-
-        // --- Lienzo
-        var canvasBorder = new Border
+        // --- Herramientas, en vertical a la izquierda; se desplazan si la ventana es muy baja.
+        // Con el teclado son una sola parada de Tab y se recorren con las flechas.
+        var tools = new StackPanel
         {
-            Child = _canvas,
-            BorderThickness = new Thickness(0, 1, 0, 1),
-            BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(40, 128, 128, 128)),
+            Spacing = 2,
+            TabFocusNavigation = KeyboardNavigationMode.Once,
+            XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled,
         };
-        Grid.SetRow(canvasBorder, 2);
-        _root.Children.Add(canvasBorder);
+        foreach (var (kind, glyph, tip, _) in ToolDefs)
+        {
+            var button = new ToggleButton
+            {
+                Content = kind == ToolKind.Counter ? CounterIcon() : Icon(glyph),
+                Width = 36,
+                Height = 34,
+                Padding = new Thickness(0),
+            };
+            button.Subtle().Tip(tip());
+            button.Click += (_, _) =>
+            {
+                SelectTool(kind);
+                button.IsChecked = true; // pulsar la herramienta activa no la desmarca
+                ReturnFocus(button);
+            };
+            _toolButtons[kind] = button;
+            tools.Children.Add(button);
+            if (kind is ToolKind.Select or ToolKind.Ellipse or ToolKind.Text or ToolKind.Spotlight) tools.Children.Add(ToolSeparator());
+        }
+        var toolsScroller = VerticalScroller(tools);
+        toolsScroller.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden; // no cabe al lado de los botones
+        var toolsCard = Card(toolsScroller, 4);
+        toolsCard.VerticalAlignment = VerticalAlignment.Top;
+
+        // --- Propiedades de la herramienta y, debajo, el lienzo
+        var propertiesHost = HorizontalScroller(_properties.View);
+        propertiesHost.Padding = new Thickness(4, 0, 4, 8);
+        propertiesHost.MinHeight = 44;
+        var canvasWell = Well(_canvas);
+        Grid.SetRow(canvasWell, 1);
+        var workspace = new Grid().Rows(GridLength.Auto, Star);
+        workspace.Children.Add(propertiesHost);
+        workspace.Children.Add(canvasWell);
+        Grid.SetColumn(workspace, 1);
+
+        var body = new Grid { Padding = new Thickness(8, 0, 8, 0), ColumnSpacing = 8 }.Columns(GridLength.Auto, Star);
+        body.Children.Add(toolsCard);
+        body.Children.Add(workspace);
+        Grid.SetRow(body, 1);
+        _root.Children.Add(body);
 
         // --- Barra de estado
-        var statusBar = new Grid { Padding = new Thickness(12, 3, 8, 3), ColumnSpacing = 16 }
+        var statusBar = new Grid { Padding = new Thickness(14, 4, 8, 4), ColumnSpacing = 16 }
             .Columns(Star, GridLength.Auto, GridLength.Auto, GridLength.Auto, GridLength.Auto);
         _status = new TextBlock { FontSize = 12, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         _cursorText = new TextBlock { FontSize = 12, Opacity = 0.7, MinWidth = 90, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         _sizeText = new TextBlock { FontSize = 12, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
-        _zoomLabel = SmallButton("", () => _canvas.ZoomActual());
+        _zoomLabel = SmallButton("", () => _canvas.ZoomActual()).Subtle();
         _zoomLabel.MinWidth = 56;
         _zoomLabel.Tip(Strings.ZoomActual);
         // El zoom va aquí y no arriba: así todas las herramientas caben con el ancho mínimo de la ventana.
         var zoom = Horizontal(2,
-            CommandButton("\uE71F", Strings.ZoomOut, () => _canvas.ZoomStep(-1), small: true),
+            CommandButton("\uE71F", Strings.ZoomOut, () => _canvas.ZoomStep(-1), small: true).Subtle(),
             _zoomLabel,
-            CommandButton("\uE8A3", Strings.ZoomIn, () => _canvas.ZoomStep(+1), small: true),
-            CommandButton("\uE9A6", Strings.ZoomFit, () => _canvas.ZoomFit(), small: true));
+            CommandButton("\uE8A3", Strings.ZoomIn, () => _canvas.ZoomStep(+1), small: true).Subtle(),
+            CommandButton("\uE9A6", Strings.ZoomFit, () => _canvas.ZoomFit(), small: true).Subtle());
         _savedActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Visibility = Visibility.Collapsed };
         _savedActions.Children.Add(SmallButton(Strings.ShowInFolder, () => { if (_lastSavedPath is { } p) _host.ShowInFolder(p); }));
         _savedActions.Children.Add(SmallButton(Strings.OpenWith, () => { if (_lastSavedPath is { } p) _host.OpenWith(Hwnd, p); }));
@@ -198,7 +199,7 @@ public sealed partial class EditorWindow : Window
         statusBar.Children.Add(_cursorText);
         statusBar.Children.Add(_sizeText);
         statusBar.Children.Add(zoom);
-        Grid.SetRow(statusBar, 3);
+        Grid.SetRow(statusBar, 2);
         _root.Children.Add(statusBar);
 
         Content = _root;
@@ -286,8 +287,8 @@ public sealed partial class EditorWindow : Window
     public void PlaceOnMonitor(PixelRect workArea, double scale)
     {
         var image = _document.BaseImage;
-        var (x, y, w, h) = WindowPlacement.Center(workArea, image.Width + 48 * scale, image.Height + 200 * scale,
-            minWidth: 1070 * scale, minHeight: 620 * scale);
+        var (x, y, w, h) = WindowPlacement.Center(workArea, image.Width + 110 * scale, image.Height + 180 * scale,
+            minWidth: 1070 * scale, minHeight: 700 * scale);
         AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
     }
 
@@ -438,12 +439,12 @@ public sealed partial class EditorWindow : Window
     /// </remarks>
     private Border DragButton()
     {
-        var idle = new SolidColorBrush(Windows.UI.Color.FromArgb(0x30, 0x80, 0x80, 0x80));
-        var hover = new SolidColorBrush(Windows.UI.Color.FromArgb(0x50, 0x80, 0x80, 0x80));
+        var idle = new SolidColorBrush(Microsoft.UI.Colors.Transparent); // como los demás botones de la barra
+        var hover = new SolidColorBrush(Windows.UI.Color.FromArgb(0x30, 0x80, 0x80, 0x80));
         var button = new Border
         {
             Child = Icon("\uE7C3"),
-            Padding = new Thickness(10, 8, 10, 8),
+            Padding = new Thickness(8),
             CornerRadius = new CornerRadius(4),
             Background = idle,
             CanDrag = true,
@@ -636,7 +637,7 @@ public sealed partial class EditorWindow : Window
         UpdateZoomLabel();
         var output = _document.PresentedBounds;
         _sizeText.Text = $"{output.Width} × {output.Height} px";
-        Title = $"{Strings.EditorTitle} · {_document.BaseImage.Width} × {_document.BaseImage.Height}";
+        Title = _titleText.Text = $"{Strings.EditorTitle} · {_document.BaseImage.Width} × {_document.BaseImage.Height}";
         _frameButton.IsChecked = !_document.State.Presentation.IsNone;
     }
 
@@ -718,7 +719,7 @@ public sealed partial class EditorWindow : Window
     private Button MoreButton()
     {
         var more = new Button { Content = Icon("\uE712"), Padding = IconPadding };
-        more.Tip(Strings.More);
+        more.Subtle().Tip(Strings.More);
         var menu = new MenuFlyout();
         menu.Items.Add(MenuItem(Strings.OpenFile, "\uE8E5", () => _host.OpenFileDialog(Hwnd)));
         menu.Items.Add(MenuItem(Strings.SaveAsTip, "\uE792", () => _ = SaveAsAsync()));
@@ -801,6 +802,14 @@ public sealed partial class EditorWindow : Window
             Log.Error("Editor: fallo en OCR", ex);
             ShowStatus(ex.Message);
         }
+    }
+
+    /// <summary>Línea horizontal entre grupos de herramientas.</summary>
+    private static Border ToolSeparator()
+    {
+        var line = Divider();
+        line.Margin = new Thickness(6, 3, 6, 3);
+        return line;
     }
 
     /// <summary>Icono del contador: un círculo con un 1.</summary>

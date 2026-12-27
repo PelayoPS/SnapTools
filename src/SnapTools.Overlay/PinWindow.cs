@@ -312,7 +312,7 @@ public sealed unsafe class PinWindow : NativeWindow
             Gdi32.SetStretchBltMode(hdc, _zoom < 1 ? GDI.HALFTONE : GDI.COLORONCOLOR);
             Gdi32.StretchBlt(hdc, image.Left, image.Top, image.Width, image.Height, src.Hdc, 0, 0, _dib.Width, _dib.Height, GDI.SRCCOPY);
         }
-        GdiKit.Frame(hdc, image, GdiKit.Colors.Accent);
+        GdiKit.Frame(hdc, image, GdiKit.Colors.Line);
         if (_label is { } label)
         {
             var window = WindowRect;
@@ -320,7 +320,7 @@ public sealed unsafe class PinWindow : NativeWindow
             int left = corner.X - window.X + Px(6), top = corner.Y - window.Y + Px(6);
             int width = GdiKit.MeasureWidth(hdc, label, _labelFont) + Px(16);
             var box = new RECT(left, top, left + width, top + Px(24));
-            GdiKit.FillRound(hdc, box, Px(4), GdiKit.Colors.Label);
+            GdiKit.FillRound(hdc, box, Px(4), GdiKit.Colors.Label, GdiKit.Colors.Border);
             GdiKit.Text(hdc, label, box, _labelFont, GdiKit.Colors.Text, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
         }
     }

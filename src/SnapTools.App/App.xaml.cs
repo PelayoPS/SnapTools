@@ -63,7 +63,7 @@ public partial class App : Application
             switch (_args[0])
             {
                 case UiProcess.Settings:
-                    OpenSingle("Settings", () => Strings.SettingsTitle, service => new SettingsWindow(service), 760, 820);
+                    OpenSingle("Settings", () => Strings.SettingsTitle, service => new SettingsWindow(service), 940, 820);
                     break;
                 case UiProcess.History:
                     OpenSingle("History", () => Strings.HistoryTitle, service => new HistoryWindow(HistoryStore.Default, service.Current), 1180, 820);
@@ -72,7 +72,7 @@ public partial class App : Application
                     OpenSingle("Main", () => Strings.MainTitle, service => new MainWindow(service), MainWindow.DefaultWidth, MainWindow.DefaultHeight);
                     break;
                 case UiProcess.Welcome:
-                    OpenSingle("Welcome", () => Strings.WelcomeTitle, service => new WelcomeWindow(service), 640, 720);
+                    OpenSingle("Welcome", () => Strings.WelcomeTitle, service => new WelcomeWindow(service), 660, 820);
                     break;
                 case UiProcess.Open when _args.Length > 1:
                     await OpenFileAsync(_args[1]);

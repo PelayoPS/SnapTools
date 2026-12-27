@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using SnapTools.App.Updates;
@@ -26,16 +27,22 @@ namespace SnapTools.App;
 /// <summary>
 /// Ventana de configuración. Corre en el proceso de UI (<c>--settings</c>) y
 /// escribe settings.json; el residente vigila el archivo y aplica los cambios (atajos incluidos)
-/// sin reiniciar. Solo usa controles verificados con Native AOT: sin NavigationView,
-/// ToggleSwitch ni NumberBox.
+/// sin reiniciar. Todas las secciones están en una página, y el índice de la izquierda lleva a cada
+/// una. Solo usa controles verificados con Native AOT: sin NavigationView ni NumberBox.
 /// </summary>
 public sealed class SettingsWindow : Window
 {
     private readonly SettingsService _service;
     private readonly Grid _root = new();
-    private readonly StackPanel _page = new() { Spacing = 8, Padding = new Thickness(28, 20, 28, 28), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly StackPanel _page = new() { Spacing = 8, Padding = new Thickness(20, 4, 28, 28), MaxWidth = 820 };
+    private readonly StackPanel _index = new() { Spacing = 2, Width = 188, Padding = new Thickness(8, 4, 0, 8) };
+    private readonly TextBlock _title = new();
+    private readonly ScrollViewer _scroller;
+    private readonly List<(TextBlock Heading, ToggleButton Button, Border Mark)> _sections = [];
+    private bool _jumping; // el índice ya marca la sección pedida: el desplazamiento no la cambia
+    private StackPanel _card = new();
     private readonly TextBlock _templatePreview = Hint("");
-    private readonly StackPanel _hotkeys = new() { Spacing = 6 };
+    private readonly StackPanel _hotkeys = new();
 
     public SettingsWindow(SettingsService service)
     {
@@ -43,7 +50,23 @@ public sealed class SettingsWindow : Window
         Title = Strings.SettingsTitle;
         SystemBackdrop = new MicaBackdrop();
 
-        _root.Children.Add(VerticalScroller(_page));
+        _root.Rows(GridLength.Auto, Star);
+        _root.Children.Add(TitleBar(this, _title));
+        _scroller = VerticalScroller(_page);
+        _scroller.ViewChanged += (_, e) =>
+        {
+            if (!_jumping) MarkSection();
+            if (!e.IsIntermediate) _jumping = false;
+        };
+        Grid.SetColumn(_scroller, 1);
+        var index = VerticalScroller(_index);
+        var body = new Grid().Columns(GridLength.Auto, Star);
+        body.Children.Add(index);
+        body.Children.Add(_scroller);
+        Grid.SetRow(body, 1);
+        _root.Children.Add(body);
+        // Con la ventana estrecha, el sitio es para las opciones.
+        _root.SizeChanged += (_, e) => index.Visibility = e.NewSize.Width < 700 ? Visibility.Collapsed : Visibility.Visible;
         Content = _root;
         Build();
         ApplyTheme(this, _root, Settings.Theme);
@@ -56,13 +79,18 @@ public sealed class SettingsWindow : Window
 
     private void Build()
     {
+        // Lo que se reutiliza sale antes de su tarjeta anterior.
+        (_hotkeys.Parent as Panel)?.Children.Remove(_hotkeys);
         _page.Children.Clear();
+        _index.Children.Clear();
+        _sections.Clear();
+        _title.Text = Strings.SettingsTitle;
         var s = Settings;
-        _page.Children.Add(Heading(Strings.SettingsTitle, 26, AutomationHeadingLevel.Level1));
+        _page.Children.Add(Heading(Strings.Settings.TrimEnd('…'), 28, AutomationHeadingLevel.Level1));
         _page.Children.Add(new TextBlock { Text = Strings.SettingsSavedHint, Opacity = 0.7 });
 
         // ---------------------------------------------------------------- General
-        Section(Strings.SectionGeneral);
+        Section(Strings.SectionGeneral, "\uE713");
         AddCombo(Strings.Language, [Strings.LanguageSystem, "Español", "English"], s.Language switch { "es" => 1, "en" => 2, _ => 0 }, i =>
         {
             Update(x => x.Language = i switch { 1 => "es", 2 => "en", _ => "system" });
@@ -78,16 +106,16 @@ public sealed class SettingsWindow : Window
         });
         AddCheck(Strings.ShowNotificationsOption, s.ShowNotifications, (x, v) => x.ShowNotifications = v);
         AddCheck(Strings.KeepInTray, s.KeepInTray, (x, v) => x.KeepInTray = v);
-        _page.Children.Add(StartupOption.Create());
-        _page.Children.Add(TextButton(Strings.UsePrintScreen, PrintScreenKey.OpenWindowsSetting));
+        AddToCard(StartupOption.Create());
+        AddToCard(Footer(TextButton(Strings.UsePrintScreen, PrintScreenKey.OpenWindowsSetting)));
 
         // ---------------------------------------------------------------- Atajos
-        Section(Strings.SectionHotkeys);
-        _page.Children.Add(_hotkeys);
+        Section(Strings.SectionHotkeys, "\uE765");
+        AddToCard(_hotkeys);
         BuildHotkeys();
 
         // ---------------------------------------------------------------- Captura
-        Section(Strings.SectionCapture);
+        Section(Strings.SectionCapture, "\uE722");
         AddCombo(Strings.AfterCapture, [Strings.AfterOpenEditor, Strings.AfterCopy, Strings.AfterSave, Strings.AfterCopyAndSave], (int)s.AfterCapture,
             i => Update(x => x.AfterCapture = (AfterCaptureAction)i), 240);
         AddNumber(Strings.TimerSecondsOption, s.TimerSeconds, 1, 30, (x, v) => x.TimerSeconds = v);
@@ -100,7 +128,7 @@ public sealed class SettingsWindow : Window
         AddCheck(Strings.WindowShadow, s.WindowShadow, (x, v) => x.WindowShadow = v);
 
         // ---------------------------------------------------------------- Guardado
-        Section(Strings.SectionSaving);
+        Section(Strings.SectionSaving, "\uE74E");
         var folder = new TextBox { Text = QuickSave.Folder(s), Width = 300, IsReadOnly = true }.Named(Strings.SaveFolder);
         var browse = TextButton(Strings.Browse, () =>
         {
@@ -118,8 +146,11 @@ public sealed class SettingsWindow : Window
             UpdatePreview();
         };
         AddRow(Strings.FileNameTemplate, template);
-        _page.Children.Add(Hint(Strings.TemplateTokens));
-        _page.Children.Add(_templatePreview);
+        (_templatePreview.Parent as Panel)?.Children.Remove(_templatePreview);
+        var tokens = new StackPanel { Spacing = 4, Padding = new Thickness(16, 0, 16, 12) };
+        tokens.Children.Add(Hint(Strings.TemplateTokens));
+        tokens.Children.Add(_templatePreview);
+        _card.Children.Add(tokens); // sin línea: explica la fila de encima
         UpdatePreview();
 
         AddCombo(Strings.Format, [Strings.FormatPng, Strings.FormatJpeg, Strings.FormatWebP, Strings.FormatBmp], (int)s.SaveFormat, i =>
@@ -132,29 +163,33 @@ public sealed class SettingsWindow : Window
         AddCheck(Strings.AutoSaveOption, s.AutoSave, (x, v) => x.AutoSave = v);
 
         // ---------------------------------------------------------------- Historial
-        Section(Strings.SettingsHistory);
-        AddCheck(Strings.HistoryEnabled, s.HistoryEnabled, (x, v) => x.HistoryEnabled = v);
-        _page.Children.Add(Hint(Strings.HistoryPrivacy));
+        Section(Strings.SettingsHistory, "\uE81C");
+        AddCheck(Strings.HistoryEnabled, s.HistoryEnabled, (x, v) => x.HistoryEnabled = v, Strings.HistoryPrivacy);
         AddNumber(Strings.HistoryMaxItems, s.HistoryMaxItems, 1, AppSettings.MaxHistoryItems, (x, v) => x.HistoryMaxItems = v);
         AddNumber(Strings.HistoryMaxMegabytes, s.HistoryMaxMegabytes, AppSettings.MinHistoryMegabytes, AppSettings.MaxHistoryMegabytes, (x, v) => x.HistoryMaxMegabytes = v);
-        _page.Children.Add(TextButton(Strings.History, () => UiProcess.Start(UiProcess.History)));
+        AddToCard(Footer(TextButton(Strings.History, () => UiProcess.Start(UiProcess.History))));
 
         // ---------------------------------------------------------------- Editor
-        Section(Strings.SectionEditor);
+        Section(Strings.SectionEditor, "\uE70F");
         AddCheck(Strings.ApplyToNewCaptures + " (" + Strings.Frame.ToLowerInvariant() + ")", s.Editor.Presentation.ApplyByDefault,
             (x, v) => x.Editor.Presentation.ApplyByDefault = v);
-        _page.Children.Add(TextButton(Strings.ResetToolStyles, () => Update(x => x.Editor.Tools.Clear())));
+        AddToCard(Footer(TextButton(Strings.ResetToolStyles, () => Update(x => x.Editor.Tools.Clear()))));
 
         // ---------------------------------------------------------------- Acerca de
-        Section(Strings.SectionAbout);
-        _page.Children.Add(new TextBlock { Text = $"SnapTools {AppInfo.Version} · {Strings.LicenseName}" });
+        Section(Strings.SectionAbout, "\uE946");
+        var about = Horizontal(12, Logo(32), new TextBlock { Text = $"SnapTools {AppInfo.Version} · {Strings.LicenseName}", VerticalAlignment = VerticalAlignment.Center });
+        about.Padding = new Thickness(16, 14, 16, 14);
+        AddToCard(about);
         if (UpdateCheck.IsAvailable) AddUpdates();
-        _page.Children.Add(Hint(Strings.PrivacySummary));
-        _page.Children.Add(Hint(AppPaths.IsPortable ? Strings.PortableData(AppPaths.DataDirectory) : Strings.UserData(AppPaths.DataDirectory)));
-        _page.Children.Add(Horizontal(8,
+        var privacy = new StackPanel { Spacing = 6, Padding = new Thickness(16, 12, 16, 12) };
+        privacy.Children.Add(Hint(Strings.PrivacySummary));
+        privacy.Children.Add(Hint(AppPaths.IsPortable ? Strings.PortableData(AppPaths.DataDirectory) : Strings.UserData(AppPaths.DataDirectory)));
+        AddToCard(privacy);
+        AddToCard(Footer(
             TextButton(Strings.OpenDataFolder, () => ShellDialogs.OpenFolder(AppPaths.DataDirectory)),
             TextButton(Strings.OpenLogFolder, () => ShellDialogs.OpenFolder(AppPaths.LogDirectory)),
             TextButton(Strings.ShowWelcome, () => UiProcess.Start(UiProcess.Welcome))));
+        MarkSection();
     }
 
     /// <summary>Búsqueda diaria de versiones nuevas y botón para buscar ahora.</summary>
@@ -196,8 +231,11 @@ public sealed class SettingsWindow : Window
         }
 
         Show(found is null ? "" : Strings.UpdateTitle(found));
-        _page.Children.Add(Horizontal(8, search, install, view));
-        _page.Children.Add(result);
+        result.VerticalAlignment = VerticalAlignment.Center;
+        var updates = new StackPanel { Spacing = 8, Padding = new Thickness(16, 12, 16, 12) };
+        updates.Children.Add(Horizontal(8, search, install, view));
+        updates.Children.Add(result);
+        AddToCard(updates);
     }
 
     private void UpdatePreview()
@@ -223,16 +261,17 @@ public sealed class SettingsWindow : Window
         foreach (var action in Enum.GetValues<HotkeyAction>())
         {
             var keys = Settings.Hotkeys.GetValueOrDefault(action) ?? [];
-            var row = Horizontal(6, new TextBlock { Text = Strings.HotkeyName(action), Width = 230, VerticalAlignment = VerticalAlignment.Center });
-            for (int i = 0; i < keys.Count; i++) row.Children.Add(Recorder(action, keys[i], i));
-            if (keys.Count < 2) row.Children.Add(Recorder(action, null, keys.Count));
-            _hotkeys.Children.Add(row);
+            var recorders = Horizontal(6);
+            for (int i = 0; i < keys.Count; i++) recorders.Children.Add(Recorder(action, keys[i], i));
+            if (keys.Count < 2) recorders.Children.Add(Recorder(action, null, keys.Count));
+            _hotkeys.Children.Add(SettingRow(Strings.HotkeyName(action), recorders));
+            _hotkeys.Children.Add(Divider());
         }
-        _hotkeys.Children.Add(TextButton(Strings.ResetDefaults, () =>
+        _hotkeys.Children.Add(Footer(TextButton(Strings.ResetDefaults, () =>
         {
             Update(x => x.Hotkeys = AppSettings.DefaultHotkeys());
             BuildHotkeys();
-        }));
+        })));
     }
 
     /// <summary>
@@ -353,17 +392,83 @@ public sealed class SettingsWindow : Window
 
     private nint Hwnd => Win32Interop.GetWindowFromWindowId(AppWindow.Id);
 
-    private void Section(string title)
+    /// <summary>Empieza una sección: su título, una tarjeta para sus filas y su entrada en el índice.</summary>
+    private void Section(string title, string glyph)
     {
-        var heading = Heading(title, 18, AutomationHeadingLevel.Level2);
-        heading.Margin = new Thickness(0, 18, 0, 2);
+        var heading = Heading(title, 16, AutomationHeadingLevel.Level2);
+        heading.Margin = new Thickness(0, 20, 0, 2);
         _page.Children.Add(heading);
+        _card = new StackPanel();
+        _page.Children.Add(Card(_card));
+
+        var mark = IndexMark();
+        var button = new ToggleButton
+        {
+            Content = Horizontal(12, mark, Icon(glyph), new TextBlock { Text = title }),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(0, 8, 12, 8),
+        }.Subtle().SoftChecked(outlined: false).Named(title);
+        button.Click += (_, _) =>
+        {
+            double top = heading.TransformToVisual(_page).TransformPoint(default).Y;
+            double target = Math.Clamp(top - 8, 0, _scroller.ScrollableHeight);
+            _jumping = Math.Abs(target - _scroller.VerticalOffset) > 1 && _scroller.ChangeView(null, target, null);
+            Mark(button);
+        };
+        _index.Children.Add(button);
+        _sections.Add((heading, button, mark));
+    }
+
+    /// <summary>Marca en el índice la sección que se está viendo: la última cuyo título ya ha llegado arriba.</summary>
+    private void MarkSection()
+    {
+        if (_sections.Count == 0) return;
+        if (_scroller.ViewportHeight == 0)
+        {
+            Mark(_sections[0].Button); // aún sin colocar: no se sabe dónde está cada una
+            return;
+        }
+        bool atEnd = _scroller.ScrollableHeight > 0 && _scroller.VerticalOffset >= _scroller.ScrollableHeight - 1;
+        var current = atEnd ? _sections[^1] : _sections[0];
+        if (!atEnd)
+        {
+            foreach (var section in _sections)
+            {
+                if (section.Heading.TransformToVisual(_page).TransformPoint(default).Y > _scroller.VerticalOffset + 60) break;
+                current = section;
+            }
+        }
+        Mark(current.Button);
+    }
+
+    private void Mark(ToggleButton current)
+    {
+        foreach (var (_, button, mark) in _sections)
+        {
+            button.IsChecked = button == current;
+            mark.Opacity = button == current ? 1 : 0;
+        }
     }
 
     private static TextBlock Hint(string text) => new() { Text = text, Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
 
-    private void AddRow(string label, UIElement control) => _page.Children.Add(Horizontal(12,
-        new TextBlock { Text = label, Width = 200, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }, control));
+    /// <summary>Añade algo a la tarjeta de la sección, separado de lo anterior por una línea.</summary>
+    private void AddToCard(UIElement item)
+    {
+        if (_card.Children.Count > 0) _card.Children.Add(Divider());
+        _card.Children.Add(item);
+    }
+
+    /// <summary>Fila de botones de una tarjeta.</summary>
+    private static StackPanel Footer(params UIElement[] buttons)
+    {
+        var row = Horizontal(8, buttons);
+        row.Padding = new Thickness(16, 12, 16, 12);
+        return row;
+    }
+
+    private void AddRow(string label, FrameworkElement control, string? hint = null) => AddToCard(SettingRow(label, control, hint));
 
     private void AddCombo(string label, IReadOnlyList<string> items, int selected, Action<int> onChange, double width = 180) =>
         AddRow(label, Combo(label, items, selected, onChange, width));
@@ -371,6 +476,6 @@ public sealed class SettingsWindow : Window
     private void AddNumber(string label, int value, int min, int max, Action<AppSettings, int> set) =>
         AddRow(label, Number(label, value, min, max, v => Update(x => set(x, (int)v))).View);
 
-    private void AddCheck(string text, bool value, Action<AppSettings, bool> set) =>
-        _page.Children.Add(Check(text, value, v => Update(x => set(x, v))));
+    private void AddCheck(string text, bool value, Action<AppSettings, bool> set, string? hint = null) =>
+        AddRow(text, Switch(text, value, v => Update(x => set(x, v))), hint);
 }

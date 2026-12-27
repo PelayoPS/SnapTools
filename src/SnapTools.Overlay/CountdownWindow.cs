@@ -29,6 +29,7 @@ public sealed class CountdownWindow : NativeWindow
         var b = monitor.Bounds;
         CreateHandle("SnapTools.Countdown", WS_EX.TOPMOST | WS_EX.TOOLWINDOW | WS_EX.NOACTIVATE | WS_EX.TRANSPARENT | WS_EX.LAYERED,
             WS.POPUP, b.X + (b.Width - size) / 2, b.Y + (b.Height - size) / 2, size, size);
+        GdiKit.RoundWindow(Handle, size, size, size / 8, GdiKit.Colors.Border);
         // Capa semitransparente (85 %) para no tapar del todo lo que hay detrás.
         User32.SetLayeredWindowAttributes(Handle, 0, 217, LWA.ALPHA);
         User32.SetWindowDisplayAffinity(Handle, WDA.EXCLUDEFROMCAPTURE);
@@ -66,7 +67,6 @@ public sealed class CountdownWindow : NativeWindow
     private void Paint(nint hdc, RECT rc)
     {
         GdiKit.Fill(hdc, rc, GdiKit.Colors.Label);
-        GdiKit.Frame(hdc, rc, GdiKit.Colors.Accent, width: 3);
         var text = _remaining.ToString(System.Globalization.CultureInfo.InvariantCulture);
         GdiKit.Text(hdc, text, rc, _font, GdiKit.Colors.Text, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
     }

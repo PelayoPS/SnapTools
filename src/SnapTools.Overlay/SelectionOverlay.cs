@@ -83,7 +83,7 @@ public sealed class SelectionOverlay : IDisposable
     /// <summary>Botón de la barra de modos bajo el cursor.</summary>
     internal ModeButton? ModeHover => ModeBar().IndexAt(Cursor) is >= 0 and var index ? ModeButtons[index] : null;
 
-    /// <summary>Botones de la barra rápida: acción, icono (Segoe MDL2) y texto de ayuda.</summary>
+    /// <summary>Botones de la barra rápida: acción, icono (Segoe Fluent) y texto de ayuda.</summary>
     internal static readonly (OverlayAction Action, string Glyph, Func<string> Tip)[] QuickButtons =
     [
         (OverlayAction.Copy, "\uE8C8", () => Strings.QuickCopy),
@@ -583,20 +583,25 @@ public sealed class SelectionOverlay : IDisposable
 
     internal double ScaleAt(PixelPoint p) => Snapshot.MonitorAt(p).Monitor.Scale;
 
-    internal static int HandleSize(double scale) => (int)Math.Round(7 * scale) | 1;
+    internal static int HandleSize(double scale) => (int)Math.Round(9 * scale) | 1;
 
     /// <summary>Grosor del borde de la zona activa, que va por fuera de ella. Con un tema de contraste, más marcado.</summary>
     internal int BorderThickness(double scale) =>
-        (HasSelection ? Math.Max(1, (int)Math.Round(scale)) : Math.Max(2, (int)Math.Round(2 * scale))) + (GdiKit.Colors == Palette.Dark ? 0 : 2);
+        (HasSelection ? Math.Max(1, (int)Math.Round(scale)) : Math.Max(2, (int)Math.Round(2 * scale))) + (GdiKit.HighContrast ? 2 : 0);
 
     // ---------------------------------------------------------------- Elementos visuales (coordenadas virtuales)
+
+    internal string LabelText() => $"{Selection.Width} × {Selection.Height}";
+
+    /// <summary>Ancho de una etiqueta con ese texto, a la escala de su monitor.</summary>
+    private int LabelWidth(PixelRect monitor, string text) => _windows.First(w => w.Bounds == monitor).LabelWidth(text);
 
     internal PixelRect LabelRect()
     {
         if (!HasSelection) return PixelRect.Empty;
         var monitor = Snapshot.MonitorAt(Selection.TopLeft).Monitor;
         double s = monitor.Scale;
-        int w = (int)(120 * s), h = (int)(26 * s), gap = (int)(8 * s);
+        int w = LabelWidth(monitor.Bounds, LabelText()), h = (int)(26 * s), gap = (int)(8 * s);
         int y = Selection.Top - h - gap;
         if (y < monitor.Bounds.Top) y = Selection.Top + gap; // sin sitio arriba: dentro de la selección
         int x = Math.Clamp(Selection.Left, monitor.Bounds.Left, monitor.Bounds.Right - w);
@@ -656,8 +661,8 @@ public sealed class SelectionOverlay : IDisposable
         if (QuickHover < 0) return PixelRect.Empty;
         var bar = QuickBar().Bounds;
         double s = ScaleAt(bar.TopLeft);
-        int w = (int)(200 * s), h = (int)(26 * s), gap = (int)(6 * s);
         var mb = Snapshot.MonitorAt(bar.TopLeft).Monitor.Bounds;
+        int w = LabelWidth(mb, QuickButtons[QuickHover].Tip()), h = (int)(26 * s), gap = (int)(6 * s);
         int y = bar.Bottom + gap + h <= mb.Bottom ? bar.Bottom + gap : bar.Top - gap - h;
         return new PixelRect(Math.Clamp(bar.Right - w, mb.Left, mb.Right - w), y, w, h);
     }
@@ -671,9 +676,8 @@ public sealed class SelectionOverlay : IDisposable
     {
         if (IsDragging) return PixelRect.Empty;
         var monitor = Snapshot.MonitorAt(Cursor).Monitor;
-        var window = _windows.First(v => v.Bounds == monitor.Bounds);
         double s = monitor.Scale;
-        int w = Math.Min(monitor.Bounds.Width - (int)(40 * s), window.LabelWidth(HintText()) + (int)(16 * s));
+        int w = Math.Min(monitor.Bounds.Width - (int)(40 * s), LabelWidth(monitor.Bounds, HintText()) + (int)(8 * s));
         int h = (int)(34 * s);
         var bar = ModeBar().Bounds;
         int y = bar.IsEmpty ? monitor.Bounds.Y + (int)(20 * s) : bar.Bottom + (int)(6 * s);
