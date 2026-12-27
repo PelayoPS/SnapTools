@@ -301,6 +301,41 @@ public class DocumentToolsTests
     public void The_sample_used_for_invalid_projects_is_valid() =>
         ProjectFile.Load(ProjectWith(Line)).State.Objects.Count.ShouldBe(1);
 
+    /// <summary>Win2D abriría estas rutas al dibujar: con una de red, conectaría con otro equipo.</summary>
+    [Theory]
+    [InlineData(@"\\equipo\carpeta\a.ttf#Impact")]
+    [InlineData("//equipo/carpeta/a.ttf#Impact")]
+    [InlineData(@"C:\carpeta\a.ttf#Impact")]
+    [InlineData("file://equipo/a.ttf#Impact")]
+    [InlineData(@"Arial, \\equipo\a.ttf#Impact")]
+    [InlineData("a#b")]
+    [InlineData(" ")]
+    public void A_font_that_is_not_a_plain_name_is_replaced(string font)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(font);
+        var text = "{\"type\":\"text\",\"id\":1,\"position\":[0,0],\"text\":\"a\",\"size\":[1,1],\"style\":{\"fontFamily\":" + json + ",\"fontSize\":12,\"color\":\"#FF0000\"}}";
+        var loaded = ProjectFile.Load(ProjectWith(text)).State.Objects[0].ShouldBeOfType<TextObject>();
+        loaded.Style.FontFamily.ShouldBe("Segoe UI");
+        (new TextStyle("Arial", 12, ArgbColor.Black) with { FontFamily = font }).FontFamily.ShouldBe("Segoe UI");
+        new SnapTools.Core.Settings.ToolStyleSettings { FontFamily = font }.Normalize().FontFamily.ShouldBe("Segoe UI");
+    }
+
+    [Theory]
+    [InlineData("Consolas")]
+    [InlineData("Comic Sans MS")]
+    [InlineData("Segoe UI Variable Display")]
+    [InlineData("游ゴシック")]
+    public void Installed_font_names_are_kept(string font) => new TextStyle(font, 12, ArgbColor.Black).FontFamily.ShouldBe(font);
+
+    [Fact]
+    public void A_document_that_decompresses_to_too_much_is_rejected()
+    {
+        using var bomb = ProjectWith(Line + new string(' ', ProjectFile.MaxDocumentBytes));
+        bomb.Length.ShouldBeLessThan(1 << 20);
+        Should.Throw<InvalidDataException>(() => ProjectFile.Load(bomb)).Message.ShouldBe(SnapTools.Core.Localization.Strings.ProjectDamaged);
+        ProjectFile.Load(ProjectWith(Line + new string(' ', 1 << 20))).State.Objects.Count.ShouldBe(1);
+    }
+
     private static MemoryStream ProjectWith(string objects)
     {
         var ms = new MemoryStream();

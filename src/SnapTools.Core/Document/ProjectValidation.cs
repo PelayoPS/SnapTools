@@ -33,7 +33,7 @@ internal static class ProjectValidation
 
     private static bool IsValid(StrokeStyle? s) => s is not null && IsSize(s.Width) && s.Opacity is >= 0 and <= 1 && Enum.IsDefined(s.Dash);
 
-    private static bool IsValid(TextStyle? s) => s is not null && !string.IsNullOrWhiteSpace(s.FontFamily) && IsSize(s.FontSize);
+    private static bool IsValid(TextStyle? s) => s is not null && IsSize(s.FontSize);
 
     private static bool IsValid(Vector2 p) => IsCoordinate(p.X) && IsCoordinate(p.Y);
 

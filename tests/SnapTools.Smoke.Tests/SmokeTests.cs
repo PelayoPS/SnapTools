@@ -81,6 +81,30 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
     });
 
     /// <summary>Con cambios sin guardar pregunta; se puede seguir editando, guardar o descartarlos.</summary>
+    /// <summary>Como el que podría enviar otra persona: con una ruta en lugar del nombre de la fuente.</summary>
+    [Fact]
+    public void A_project_with_a_path_as_font_opens_with_the_normal_one() => app.Run(() =>
+    {
+        var path = Path.Combine(app.Folder, "ajeno.snapt");
+        using (var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            using (var json = new StreamWriter(zip.CreateEntry("document.json").Open()))
+            {
+                json.Write("""
+                    {"version":1,"width":200,"height":100,"sourceDpi":96,"objects":[{"type":"text","id":1,"position":[10,10],"text":"Hola","size":[60,30],
+                    "style":{"fontFamily":"C:\\no-existe\\a.ttf#Impact","fontSize":24,"color":"#FF0000"}}]}
+                    """);
+            }
+            using var image = zip.CreateEntry("image.bgra").Open();
+            image.Write(new byte[200 * 100 * 4]);
+        }
+
+        var (process, window) = app.Open($"--open \"{path}\"");
+        PublishedApp.WaitUntil("la imagen en pantalla", () => app.ReadLog().Contains("imagen visible", StringComparison.Ordinal));
+        app.Close(process, window);
+        app.ShouldHaveNoErrors();
+    });
+
     [Fact]
     public void Closing_the_editor_with_unsaved_changes_asks_first() => app.Run(() =>
     {
