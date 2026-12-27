@@ -1,6 +1,5 @@
 using System.Numerics;
 using Microsoft.Graphics.Canvas;
-using Microsoft.Graphics.Canvas.Geometry;
 using SnapTools.Core.Document;
 using SnapTools.Core.Settings;
 using Windows.UI;
@@ -49,7 +48,6 @@ internal sealed class EraserTool(EditorCanvas canvas) : EditorTool(canvas, ToolK
     public override void DrawScreen(CanvasDrawingSession ds)
     {
         if (_hover is null || State.Find(_hover.Id) is null) return;
-        using var dashed = new CanvasStrokeStyle { DashStyle = CanvasDashStyle.Dash };
-        Canvas.DrawScreenRect(ds, _hover.Bounds, Color.FromArgb(255, 0xE8, 0x11, 0x23), 1.5f, dashed);
+        Canvas.DrawScreenRect(ds, _hover.Bounds, Color.FromArgb(255, 0xE8, 0x11, 0x23), 1.5f, EditorCanvas.Dashed);
     }
 }

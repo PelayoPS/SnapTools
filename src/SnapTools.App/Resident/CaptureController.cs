@@ -394,12 +394,9 @@ internal sealed class CaptureController(
         [
             new(Strings.NotifyOpen, () => ShellDialogs.Open(path)),
             new(Strings.NotifyEdit, () => _ = OpenEditorAsync(image, info), Primary: true),
-            new(Strings.NotifyFolder, () => ShowInFolder(path)),
-        ], onBodyClick: () => ShowInFolder(path));
+            new(Strings.NotifyFolder, () => ShellDialogs.ShowInFolder(path)),
+        ], onBodyClick: () => ShellDialogs.ShowInFolder(path));
     }
-
-    private static void ShowInFolder(string path) =>
-        ShellDialogs.Open("explorer.exe", $"/select,\"{path}\"");
 
     // ---------------------------------------------------------------- Fijar
 

@@ -21,6 +21,8 @@ public enum KeyModifiers
 /// </summary>
 public readonly record struct Hotkey(KeyModifiers Modifiers, int Key)
 {
+    private const int PrintScreen = 0x2C;
+
     private static readonly Dictionary<int, string> s_names = BuildNames();
     private static readonly Dictionary<string, int> s_keys = BuildKeys();
 
@@ -36,7 +38,8 @@ public readonly record struct Hotkey(KeyModifiers Modifiers, int Key)
         int key = 0;
         foreach (var raw in text.Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            switch (raw.ToLowerInvariant())
+            var name = raw.ToLowerInvariant();
+            switch (name)
             {
                 case "ctrl" or "control" or "ctl":
                     mods |= KeyModifiers.Control;
@@ -53,7 +56,7 @@ public readonly record struct Hotkey(KeyModifiers Modifiers, int Key)
             }
 
             if (key != 0) return false; // dos teclas principales
-            if (!s_keys.TryGetValue(raw.ToLowerInvariant(), out key)) return false;
+            if (!s_keys.TryGetValue(name, out key)) return false;
         }
 
         if (key == 0) return false;
@@ -62,14 +65,14 @@ public readonly record struct Hotkey(KeyModifiers Modifiers, int Key)
     }
 
     /// <summary>Impr Pant sola: Windows 11 suele reservarla para Recortes.</summary>
-    public bool IsPlainPrintScreen => this == new Hotkey(KeyModifiers.None, 0x2C);
+    public bool IsPlainPrintScreen => this == new Hotkey(KeyModifiers.None, PrintScreen);
 
     /// <summary>
     /// Se puede registrar como atajo global sin estorbar al escribir: necesita Ctrl, Alt o Win, salvo
     /// con las teclas que no escriben nada (Impr Pant, Pausa y F1-F24).
     /// </summary>
     public bool IsUsableAsGlobal => s_names.ContainsKey(Key) &&
-        ((Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Win)) != 0 || Key is 0x2C or 0x13 or (>= 0x70 and <= 0x87));
+        ((Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Win)) != 0 || Key is PrintScreen or 0x13 or (>= 0x70 and <= 0x87));
 
     /// <summary>Forma estable, la que se guarda en settings.json: "Ctrl+Shift+S".</summary>
     public override string ToString() => Format("Shift", KeyName);
@@ -89,7 +92,7 @@ public readonly record struct Hotkey(KeyModifiers Modifiers, int Key)
         0x26 => Strings.KeyUp,
         0x27 => Strings.KeyRight,
         0x28 => Strings.KeyDown,
-        0x2C => Strings.KeyPrintScreen,
+        PrintScreen => Strings.KeyPrintScreen,
         0x2D => Strings.KeyInsert,
         0x2E => Strings.KeyDelete,
         >= 0x60 and <= 0x69 => Strings.KeyNumPad + (Key - 0x60).ToString(CultureInfo.InvariantCulture),
@@ -115,7 +118,7 @@ public readonly record struct Hotkey(KeyModifiers Modifiers, int Key)
             [0x08] = "Backspace", [0x09] = "Tab", [0x0D] = "Enter", [0x13] = "Pause", [0x1B] = "Esc",
             [0x20] = "Space", [0x21] = "PageUp", [0x22] = "PageDown", [0x23] = "End", [0x24] = "Home",
             [0x25] = "Left", [0x26] = "Up", [0x27] = "Right", [0x28] = "Down",
-            [0x2C] = "PrintScreen", [0x2D] = "Insert", [0x2E] = "Delete",
+            [PrintScreen] = "PrintScreen", [0x2D] = "Insert", [0x2E] = "Delete",
             [0xC0] = "`", [0xBD] = "-", [0xBB] = "=",
         };
         for (int c = 'A'; c <= 'Z'; c++) d[c] = ((char)c).ToString();
@@ -128,12 +131,11 @@ public readonly record struct Hotkey(KeyModifiers Modifiers, int Key)
     private static Dictionary<string, int> BuildKeys()
     {
         var d = s_names.ToDictionary(kv => kv.Value.ToLowerInvariant(), kv => kv.Key);
-        d["printscreen"] = 0x2C;
-        d["prtsc"] = 0x2C;
-        d["prtscn"] = 0x2C;
-        d["print"] = 0x2C;
-        d["imprpant"] = 0x2C;
-        d["impr pant"] = 0x2C;
+        d["prtsc"] = PrintScreen;
+        d["prtscn"] = PrintScreen;
+        d["print"] = PrintScreen;
+        d["imprpant"] = PrintScreen;
+        d["impr pant"] = PrintScreen;
         d["escape"] = 0x1B;
         d["return"] = 0x0D;
         d["del"] = 0x2E;

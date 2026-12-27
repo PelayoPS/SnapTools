@@ -1,6 +1,5 @@
 using System.Numerics;
 using Microsoft.Graphics.Canvas;
-using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.UI.Input;
 using SnapTools.Core.Document;
 using SnapTools.Core.Settings;
@@ -214,7 +213,6 @@ internal sealed class SelectTool(EditorCanvas canvas) : EditorTool(canvas, ToolK
         var b = Canvas.View.ToScreen(area.BottomRight);
         var rect = new Windows.Foundation.Rect(a.X, a.Y, b.X - a.X, b.Y - a.Y);
         ds.FillRectangle(rect, Color.FromArgb(40, 0x00, 0x78, 0xD4));
-        using var dashed = new CanvasStrokeStyle { DashStyle = CanvasDashStyle.Dash };
-        ds.DrawRectangle(rect, EditorCanvas.Accent, 1, dashed);
+        ds.DrawRectangle(rect, EditorCanvas.Accent, 1, EditorCanvas.Dashed);
     }
 }

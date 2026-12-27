@@ -220,7 +220,7 @@ public sealed partial class EditorWindow : Window
             AnnounceSelection();
         };
         _canvas.DocumentChanged += UpdateCommands;
-        // Copia de recuperación: 2 s después del último cambio, en segundo plano.
+        // Crear la imagen final gasta mucha memoria: se devuelve cuando ya no se está usando.
         _trimTimer = DispatcherQueue.CreateTimer();
         _trimTimer.Interval = TimeSpan.FromSeconds(3);
         _trimTimer.IsRepeating = false;
@@ -229,6 +229,7 @@ public sealed partial class EditorWindow : Window
             if (_saves.IsCompleted) _canvas.TrimMemory(); // si no, al terminar de guardar
         };
 
+        // Copia de recuperación: 2 s después del último cambio, en segundo plano.
         _recoveryTimer = DispatcherQueue.CreateTimer();
         _recoveryTimer.Interval = TimeSpan.FromSeconds(2);
         _recoveryTimer.IsRepeating = false;
@@ -247,7 +248,7 @@ public sealed partial class EditorWindow : Window
         _canvas.CursorMoved += p => _cursorText.Text = p is { } v ? $"{(int)MathF.Floor(v.X)}, {(int)MathF.Floor(v.Y)}" : "";
         _canvas.ColorPicked += _properties.OnColorPicked;
         _canvas.FirstDraw += () => FirstDraw?.Invoke();
-        _canvas.OutputRendered += () => _trimTimer!.Start();
+        _canvas.OutputRendered += () => _trimTimer.Start();
         _canvas.GetTool<Tools.CropTool>(ToolKind.Crop).RectChanged += _properties.UpdateCropFields;
 
         _root.PreviewKeyDown += OnPreviewKeyDown;

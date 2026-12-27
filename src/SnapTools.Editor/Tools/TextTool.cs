@@ -1,6 +1,5 @@
 using System.Numerics;
 using Microsoft.Graphics.Canvas;
-using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -197,8 +196,7 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
     public override void DrawScreen(CanvasDrawingSession ds)
     {
         if (_box is null) return;
-        using var dashed = new CanvasStrokeStyle { DashStyle = CanvasDashStyle.Dash };
         var frame = new RectF(_position.X, _position.Y, MathF.Max(_measured.X, 4), _measured.Y).Inflate(Canvas.View.ToDocumentLength(4));
-        Canvas.DrawScreenRect(ds, frame, EditorCanvas.Accent, 1, dashed);
+        Canvas.DrawScreenRect(ds, frame, EditorCanvas.Accent, 1, EditorCanvas.Dashed);
     }
 }

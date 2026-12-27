@@ -19,6 +19,7 @@ public static class AnnotationRenderer
     // Geometrías y layouts cacheados por objeto inmutable: si el objeto no cambia, no se recalculan.
     private static readonly ConditionalWeakTable<StrokeObject, CanvasGeometry> s_strokeCache = new();
     private static readonly ConditionalWeakTable<TextObject, CanvasTextLayout> s_textCache = new();
+    private static readonly ConditionalWeakTable<CounterObject, CanvasTextLayout> s_counterCache = new();
 
     public static Color ToColor(ArgbColor c) => Color.FromArgb(c.A, c.R, c.G, c.B);
 
@@ -46,8 +47,6 @@ public static class AnnotationRenderer
     }
 
     // ---------------------------------------------------------------- Contador
-
-    private static readonly ConditionalWeakTable<CounterObject, CanvasTextLayout> s_counterCache = new();
 
     private static void DrawCounter(CanvasDrawingSession ds, CounterObject c)
     {
@@ -211,8 +210,7 @@ public static class AnnotationRenderer
         {
             using var geometry = CanvasGeometry.CreatePolygon(ds, [tip, left, right]);
             ds.FillGeometry(geometry, color);
-            var join = s_roundJoin;
-            ds.DrawGeometry(geometry, color, MathF.Min(width, 3), join); // suaviza las esquinas
+            ds.DrawGeometry(geometry, color, MathF.Min(width, 3), s_roundJoin); // suaviza las esquinas
         }
         else
         {
@@ -281,8 +279,7 @@ public static class AnnotationRenderer
         if (t.Style.Outline is { } outline)
         {
             using var geometry = CanvasGeometry.CreateText(layout);
-            var join = s_roundJoin;
-            ds.DrawGeometry(geometry, t.Position, ToColor(outline), MathF.Max(2, t.Style.FontSize / 8), join);
+            ds.DrawGeometry(geometry, t.Position, ToColor(outline), MathF.Max(2, t.Style.FontSize / 8), s_roundJoin);
         }
         ds.DrawTextLayout(layout, t.Position, ToColor(t.Style.Color));
     }

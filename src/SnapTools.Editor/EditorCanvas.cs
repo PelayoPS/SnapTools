@@ -1,5 +1,6 @@
 using System.Numerics;
 using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.UI;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI;
@@ -37,6 +38,10 @@ internal readonly record struct Modifiers(bool Shift, bool Ctrl, bool Alt)
 internal sealed partial class EditorCanvas : Grid
 {
     public static readonly Color Accent = Color.FromArgb(255, 0x00, 0x78, 0xD4);
+
+    /// <summary>Marcos de selección. No depende del dispositivo: uno para todos los fotogramas.</summary>
+    public static readonly CanvasStrokeStyle Dashed = new() { DashStyle = CanvasDashStyle.Dash };
+
     private const float HandleSizeDips = 8;
 
     private readonly CanvasControl _canvas;
@@ -55,7 +60,7 @@ internal sealed partial class EditorCanvas : Grid
     {
         Document = document;
         StyleFor = styleFor;
-        Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Colors.Transparent);
+        Background = new SolidColorBrush(Colors.Transparent);
 
         // El recuadro de foco solo aparece al llegar con el teclado; hacia dentro, para que no lo tape el borde.
         _canvas = new CanvasControl { ClearColor = Colors.Transparent, IsTabStop = true, UseSystemFocusVisuals = true, FocusVisualMargin = new Thickness(3) };
@@ -591,17 +596,16 @@ internal sealed partial class EditorCanvas : Grid
     {
         var objects = SelectedObjects();
         if (objects.Count == 0) return;
-        using var dashed = new Microsoft.Graphics.Canvas.Geometry.CanvasStrokeStyle { DashStyle = Microsoft.Graphics.Canvas.Geometry.CanvasDashStyle.Dash };
         foreach (var o in objects)
         {
             if (o is LineObject) continue;
-            DrawScreenRect(ds, o.Frame, Accent, 1, dashed);
+            DrawScreenRect(ds, o.Frame, Accent, 1, Dashed);
         }
         if (objects.Count > 1) DrawScreenRect(ds, FrameOf(objects), Accent, 1, null);
         foreach (var (_, point) in HandlesOf(objects)) DrawHandle(ds, View.ToScreen(point));
     }
 
-    public void DrawScreenRect(CanvasDrawingSession ds, RectF docRect, Color color, float width, Microsoft.Graphics.Canvas.Geometry.CanvasStrokeStyle? style)
+    public void DrawScreenRect(CanvasDrawingSession ds, RectF docRect, Color color, float width, CanvasStrokeStyle? style)
     {
         var a = View.ToScreen(docRect.TopLeft);
         var b = View.ToScreen(docRect.BottomRight);
