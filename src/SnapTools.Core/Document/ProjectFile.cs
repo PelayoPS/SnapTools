@@ -32,6 +32,9 @@ public static class ProjectFile
     private const string DocumentEntry = "document.json";
     private const string ImageEntry = "image.bgra";
 
+    /// <summary>Muy por encima de cualquier proyecto real: sin tope, un archivo pequeño podría ocupar toda la memoria al descomprimirse.</summary>
+    internal const int MaxDocumentBytes = 64 << 20;
+
     public static void Save(Stream stream, EditorDocument document, CompressionLevel level = CompressionLevel.Optimal) =>
         Save(stream, document.BaseImage, document.Info, document.State, level);
 
@@ -100,17 +103,14 @@ public static class ProjectFile
         var imgEntry = zip.GetEntry(ImageEntry) ?? throw new InvalidDataException(Strings.ProjectNoImage);
 
         ProjectData data;
-        using (var s = docEntry.Open())
+        try
         {
-            try
-            {
-                data = JsonSerializer.Deserialize(s, ProjectJsonContext.Default.ProjectData)
-                    ?? throw new InvalidDataException(Strings.ProjectDamaged);
-            }
-            catch (Exception ex) when (ex is JsonException or NotSupportedException) // sin "type" no se sabe qué objeto es
-            {
-                throw new InvalidDataException(Strings.ProjectDamaged, ex);
-            }
+            data = JsonSerializer.Deserialize(ReadDocument(docEntry), ProjectJsonContext.Default.ProjectData)
+                ?? throw new InvalidDataException(Strings.ProjectDamaged);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException) // sin "type" no se sabe qué objeto es
+        {
+            throw new InvalidDataException(Strings.ProjectDamaged, ex);
         }
         if (data.Version > CurrentVersion) throw new InvalidDataException(Strings.ProjectTooNew(data.Version));
         long bytes = (long)data.Width * data.Height * PixelBuffer.BytesPerPixel;
@@ -128,6 +128,21 @@ public static class ProjectFile
         var crop = data.Crop is { } c && !c.Intersect(image.Bounds).IsEmpty ? c.Intersect(image.Bounds) : (PixelRect?)null;
         var state = DocumentState.Empty with { Objects = objects, Crop = crop, Presentation = (data.Presentation ?? Presentation.None).Normalize() };
         return new EditorDocument(image, data.Info ?? new CaptureInfo(DateTime.Now, CaptureKind.File), state);
+    }
+
+    private static MemoryStream ReadDocument(ZipArchiveEntry entry)
+    {
+        // Se cuenta lo que sale de verdad: el tamaño que declara el zip lo escribe quien lo crea.
+        var json = new MemoryStream();
+        using var source = entry.Open();
+        var buffer = new byte[81920];
+        while (source.Read(buffer) is > 0 and var read)
+        {
+            if (json.Length + read > MaxDocumentBytes) throw new InvalidDataException(Strings.ProjectDamaged);
+            json.Write(buffer, 0, read);
+        }
+        json.Position = 0;
+        return json;
     }
 
     public static EditorDocument Load(string path)

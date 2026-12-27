@@ -81,6 +81,18 @@ public sealed record TextStyle(
     ArgbColor? Background = null,
     ArgbColor? Outline = null)
 {
+    public const string DefaultFontFamily = "Segoe UI";
+
+    /// <summary>Siempre el nombre de una fuente, nunca una ruta: ver <see cref="SafeFontFamily"/>.</summary>
+    public string FontFamily { get; init => field = SafeFontFamily(value); } = SafeFontFamily(FontFamily);
+
+    /// <summary>
+    /// Win2D y XAML también admiten rutas y direcciones como fuente ("\\equipo\carpeta\a.ttf#Nombre"): con una de red,
+    /// abrir un proyecto ajeno conectaría con otro equipo. Lo que no sea un simple nombre se cambia por la fuente normal.
+    /// </summary>
+    public static string SafeFontFamily(string? name) =>
+        string.IsNullOrWhiteSpace(name) || name.Length > 100 || name.IndexOfAny(['\\', '/', ':', '#']) >= 0 ? DefaultFontFamily : name;
+
     /// <summary>Margen interior del fondo alrededor del texto.</summary>
     [JsonIgnore]
     public float BackgroundPadding => Background is null ? 0 : MathF.Round(FontSize * 0.25f);

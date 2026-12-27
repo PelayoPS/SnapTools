@@ -29,6 +29,20 @@ public class DocumentRendererTests
         output.Data.ShouldBe(doc.BaseImage.Data);
     }
 
+    /// <summary>Con una ruta como fuente, Win2D lanzaría una excepción (o conectaría con otro equipo) al dibujar.</summary>
+    [Fact]
+    public void Una_fuente_con_ruta_se_dibuja_con_la_normal()
+    {
+        byte[] Render(string font)
+        {
+            var doc = WhiteDocument();
+            Add(doc, new TextObject(doc.NewId(), new Vector2(10, 10), "Hola", new TextStyle(font, 24, ArgbColor.Black), new Vector2(60, 30)));
+            using var device = new CanvasDevice(forceSoftwareRenderer: true);
+            return DocumentRenderer.Render(doc, device).Data;
+        }
+        Render(@"C:\no-existe\a.ttf#Impact").ShouldBe(Render("Segoe UI"));
+    }
+
     /// <summary>El límite depende del equipo: 16384 px con casi todas las tarjetas y millones sin tarjeta, como en la CI.</summary>
     [Fact]
     public void Imagenes_que_no_caben_en_la_gpu()
