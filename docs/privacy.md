@@ -69,11 +69,13 @@ instalador añade la que hace falta para que salga en *Aplicaciones instaladas*.
 
 ## Lo que conviene saber antes de compartir
 
-- **La censura no se puede deshacer** en las imágenes que copias, guardas o arrastras: los píxeles originales no
-  están en el archivo.
+- **Para tapar datos delicados, usa la caja sólida**, que es la opción de fábrica: no deja ningún rastro de lo que hay
+  debajo. Con el pixelado y el desenfoque los píxeles originales tampoco están en las imágenes que copias, guardas o
+  arrastras, pero queda su forma aproximada, y a veces basta para adivinar un número o una palabra.
 - **El historial y los proyectos `.snapt` conservan la imagen original, sin censurar ni recortar**, para que puedas
   seguir editándola. Al guardar un proyecto recortado o con zonas censuradas, SnapTools avisa y ofrece guardarlo sin lo
   que has quitado. No compartas un `.snapt` si no elegiste esa opción.
+- Un `.snapt` guarda también la fecha de la captura y el nombre de la aplicación, pero no el título de la ventana.
 - **El portapapeles es de Windows.** Si tienes activado el historial del portapapeles o su sincronización entre
   dispositivos, las imágenes y los textos que copies pasan también por ahí. Se desactiva en
   *Configuración de Windows → Sistema → Portapapeles*.
