@@ -8,13 +8,13 @@
 App nativa de Windows para capturar, anotar, censurar y guardar capturas de pantalla.
 Ligera, rápida, privada y siempre a mano en la bandeja del sistema. Gratuita, de código abierto y en español e inglés.
 
-![Editor de SnapTools con una flecha, un rectángulo, dos contadores y una zona censurada](docs/img/editor.png)
+![Editor de SnapTools con una flecha, un texto, un rectángulo, un resaltado y dos datos censurados](docs/img/editor.png)
 
 > **Estado:** versión de prueba (alfa). Aún no se ha probado en otros equipos y no está firmada.
 > Las novedades de cada versión están en los [cambios](CHANGELOG.md).
 
 [Qué hace](#qué-hace) · [Requisitos](#requisitos) · [Instalar](#instalar) · [Actualizar](#actualizar) ·
-[Primeros pasos](#primeros-pasos) · [Privacidad](#privacidad) · [Ayuda](#ayuda-y-errores) · [Desarrollo](#desarrollo) ·
+[Guía de uso](#guía-de-uso) · [Privacidad](#privacidad) · [Ayuda](#ayuda-y-errores) · [Desarrollo](#desarrollo) ·
 [Aviso legal](#aviso-legal)
 
 ## Qué hace
@@ -95,31 +95,203 @@ descargar el instalador nuevo y abrirlo tú.
    Windows*, pasará a abrir la versión nueva.
 5. Abre el `SnapTools.exe` nuevo. Cuando veas que todo está, borra la carpeta anterior.
 
-## Primeros pasos
+## Guía de uso
 
-Al abrirla, una ventana pequeña elige qué capturar y con cuántos segundos de espera:
+[Empezar](#1-empezar-una-captura) · [Elegir qué capturar](#2-elegir-qué-capturar) · [Con la selección hecha](#3-decidir-qué-hacer-con-ella) ·
+[Editor](#4-anotar-en-el-editor) · [Censurar](#5-censurar-datos) · [Guardar](#6-guardar-copiar-y-compartir) ·
+[Copiar texto](#7-copiar-el-texto-de-una-imagen) · [Fijar](#8-fijar-una-imagen-en-pantalla) · [Historial](#9-recuperar-capturas-anteriores) ·
+[Configuración](#10-ajustarlo-a-tu-gusto)
 
-![Ventana principal, con los botones de nueva captura, tipo, espera y texto](docs/img/principal.png)
+Las imágenes usan datos inventados. Los números rojos corresponden a la lista que hay debajo de cada una.
 
-Al empezar una captura, la barra de arriba elige el modo:
+### 1. Empezar una captura
 
-![Inicio de una captura, con la barra de modos, la ayuda y la lupa](docs/img/modos.png)
-
-Con algo seleccionado, otra barra copia, guarda, edita, extrae el texto o fija la imagen:
-
-![Selección de una ventana, con la lupa, el tamaño y la barra de acciones](docs/img/overlay.png)
-
-Los atajos más útiles, que se pueden cambiar en la configuración:
+Lo más rápido es un atajo, que funciona desde cualquier programa:
 
 | Atajo | Qué hace |
 |---|---|
 | `Impr Pant` o `Ctrl+Mayús+S` | Capturar una región |
 | `Alt+Impr Pant` | Capturar una ventana |
 | `Ctrl+Impr Pant` | Capturar el monitor en el que está el ratón |
+| `Mayús+Impr Pant` | Repetir la última región |
+| `Ctrl+Mayús+T` | Capturar con temporizador |
 | `Ctrl+Mayús+O` | Copiar el texto de una región |
 | `Ctrl+Mayús+H` | Abrir el historial |
 
-El resto está en la [guía de atajos](docs/shortcuts.md).
+Si `Impr Pant` abre la Herramienta Recortes, pulsa *Usar la tecla Impr Pant…* en la configuración: te lleva a la opción
+de Windows que hay que desactivar.
+
+También puedes usar la ventana que aparece al abrir SnapTools:
+
+![Ventana principal con cinco números: tipos de captura, espera, extraer texto, Nueva y más opciones](docs/img/principal.png)
+
+1. **Qué capturar:** una región, una ventana o la pantalla completa. Con varios monitores aparece también *Todos los
+   monitores*.
+2. **Espera:** segundos antes de empezar. Sirve para abrir un menú que se cerraría al pulsar otra cosa.
+3. **Extraer texto:** marca una zona de la pantalla y copia lo que pone.
+4. **Nueva:** empieza la captura (`Ctrl+N`). La ventana se minimiza para no salir en la imagen.
+5. **Más opciones:** abrir una imagen, editar la del portapapeles, el historial, la carpeta de capturas y la configuración.
+
+Al cerrar la ventana, SnapTools sigue junto al reloj para que funcionen los atajos. Un **clic en su icono** captura una
+región; el **botón derecho** abre el menú completo, que también puede capturar una ventana minimizada desde *Capturar
+ventana de la lista*.
+
+### 2. Elegir qué capturar
+
+La pantalla se queda congelada y aparece esto:
+
+![Inicio de una captura, con números en los seis botones de la barra de modos, la ayuda y la lupa](docs/img/modos.png)
+
+| | Qué es | Tecla |
+|---|---|---|
+| 1 | **Región:** arrastra para marcarla, o haz clic en una ventana para seleccionarla entera | `1` |
+| 2 | **Ventana:** haz clic en una y se captura, aunque otra la tape en parte | `2` |
+| 3 | **Este monitor** completo | `3` |
+| 4 | **Todos los monitores.** Solo sale si tienes más de uno | `4` |
+| 5 | **Temporizador:** espera unos segundos y vuelve a esta pantalla | `5` |
+| 6 | **Cancelar** | `Esc` |
+| 7 | **Ayuda:** lo que puedes hacer en cada momento | |
+| 8 | **Lupa:** los píxeles ampliados, la posición y el color. `C` copia el color | `C` |
+
+Al arrastrar, la selección se pega a los bordes de las ventanas. Mantén `Alt` para evitarlo.
+
+### 3. Decidir qué hacer con ella
+
+Con la región marcada todavía puedes ajustarla antes de terminar:
+
+![Una región seleccionada, con números en el tamaño, los tiradores y los seis botones de acciones](docs/img/overlay.png)
+
+1. **Tamaño** en píxeles.
+2. **Tiradores:** arrástralos para cambiar el tamaño, o arrastra por dentro para mover la selección. Con el teclado, las
+   flechas la mueven y `Ctrl`+flechas cambian su tamaño.
+3. **Copiar** al portapapeles (`Ctrl+C`).
+4. **Guardar** en la carpeta de capturas (`Ctrl+S`).
+5. **Editar** (`E`).
+6. **Extraer texto** (`T`).
+7. **Fijar** en pantalla (`P`).
+8. **Cancelar** (`Esc`).
+
+`Intro` o un doble clic confirman y abren el editor. En *Configuración → Captura → Después de capturar* puedes
+hacer que copien, guarden o las dos cosas. El clic derecho quita la selección para volver a empezar.
+
+Al copiar o guardar sin pasar por el editor sale un aviso. Este es el de guardar; el de copiar
+ofrece *Editar* y *Fijar en pantalla*:
+
+![Aviso de captura guardada, con números en la miniatura y en los botones Abrir, Editar y Carpeta](docs/img/aviso.png)
+
+1. Un clic en el aviso muestra el archivo en su carpeta.
+2. **Abrir** la imagen con tu visor.
+3. **Editar** la captura.
+4. **Carpeta:** igual que el clic en el aviso.
+
+### 4. Anotar en el editor
+
+![Editor con ocho números: Nueva, deshacer, borde y arrastre, guardar y copiar, herramientas, propiedades, imagen y zoom](docs/img/editor-partes.png)
+
+1. **Nueva** captura.
+2. **Deshacer** y **Rehacer** (`Ctrl+Z` y `Ctrl+Y`).
+3. **Borde y sombra**, **arrastrar** la imagen a otra aplicación y **más opciones:** abrir, guardar como, fijar, extraer
+   texto, girar, voltear, cambiar el tamaño y el tema.
+4. **Guardar** (`Ctrl+S`) y **Copiar** (`Ctrl+C`) la imagen terminada.
+5. **Herramientas.** Al pasar el ratón se ve el nombre y la tecla de cada una.
+6. **Propiedades** de la herramienta elegida: color, grosor, opacidad… Se recuerdan para la próxima vez.
+7. **Imagen:** dibuja directamente encima.
+8. **Zoom** (`Ctrl`+rueda). Un clic en el porcentaje la pone a tamaño real.
+
+Elige una herramienta y arrastra sobre la imagen. Para el texto y los contadores, haz clic donde los quieras:
+
+![Resultado de las herramientas flecha, rectángulo y elipse, línea y lápiz, texto, resaltador y contador, con su tecla](docs/img/herramientas.png)
+
+- Con `Mayús`, las líneas van en ángulos de 45° y salen cuadrados y círculos perfectos.
+- Los **contadores** se numeran solos: son útiles para explicar algo paso a paso.
+- **Para corregir algo**, elige *Seleccionar* (`V`) y haz clic en el objeto. Puedes moverlo, cambiar su tamaño, su
+  color o borrarlo con `Supr`. Doble clic en un texto para reescribirlo.
+- **Recortar** (`C`) no destruye nada mientras editas: puedes volver a ampliar el recorte. `Intro` lo aplica.
+- El **cuentagotas** (`I`) toma un color de la imagen y el **borrador** (`X`) quita objetos dibujados, no la captura.
+
+Para dirigir la atención hay dos ayudas más. El **foco** oscurece todo menos la zona que marques, y **Borde y sombra**
+prepara la imagen para un documento o una presentación:
+
+![A la izquierda, el foco ilumina solo el total de un pedido; a la derecha, la imagen con borde, esquinas redondeadas y sombra](docs/img/foco.png)
+
+### 5. Censurar datos
+
+Elige *Censurar* (`B`) y arrastra sobre lo que quieras ocultar. Hay tres estilos:
+
+![Los mismos datos sin censurar y con caja sólida, pixelados y desenfocados](docs/img/censura.png)
+
+Los tres son igual de seguros: el mosaico y el difuminado se pintan con el color que elijas, no a partir de lo que tapan.
+En la imagen que copias o guardas, los píxeles originales ya no están.
+
+> **Dos cosas que sí conservan el original:** el [historial](#9-recuperar-capturas-anteriores), que guarda la captura sin
+> censurar en tu equipo, y los proyectos `.snapt` editables. Al guardar un proyecto con censuras, SnapTools te avisa y
+> puede guardarlo con la censura ya aplicada. Usa esa opción si lo vas a compartir.
+
+### 6. Guardar, copiar y compartir
+
+| Quiero… | Cómo |
+|---|---|
+| Pegarla en un chat o un documento | *Copiar* (`Ctrl+C`) y después `Ctrl+V` en el otro programa |
+| Guardarla sin preguntas | *Guardar* (`Ctrl+S`): va a `Imágenes\SnapTools`, o a `Captures` en la portable |
+| Elegir nombre, carpeta o formato | *Más opciones → Guardar como…* (`F12`): PNG, JPEG, WebP o BMP |
+| Soltarla en otro programa | Arrastra desde el botón de la hoja, junto a *Más opciones* |
+| Seguir editándola otro día | *Guardar como…* y elige *Proyecto de SnapTools* (`.snapt`) |
+
+Si cierras el editor con cambios sin guardar ni copiar, pregunta antes. Si se cierra de golpe, al volver a abrir SnapTools te
+ofrece recuperar lo que estabas haciendo.
+
+### 7. Copiar el texto de una imagen
+
+1. Pulsa `Ctrl+Mayús+O` y marca la zona con el texto.
+2. Confirma con `Intro`. El texto queda en el portapapeles.
+3. Pégalo donde quieras con `Ctrl+V`.
+
+También funciona con una región ya marcada (`T`) o desde el editor, en *Más opciones*. Lo reconoce Windows en tu equipo,
+con los idiomas que tengas instalados. Repásalo: con letra pequeña o poco contraste puede equivocarse.
+
+### 8. Fijar una imagen en pantalla
+
+Pulsa `P` con una región marcada, o *Más opciones → Fijar en pantalla* en el editor. La imagen se queda encima de las
+demás ventanas, por ejemplo para copiar unos datos o comparar dos versiones.
+
+- **Mover:** arrástrala. **Ampliar o reducir:** rueda del ratón. **Transparencia:** `Ctrl`+rueda.
+- El botón derecho permite copiarla, guardarla o abrirla en el editor.
+- **Cerrar:** doble clic o `Esc`. Para quitarlas todas, *Cerrar todas las fijadas* en el icono de la bandeja.
+
+### 9. Recuperar capturas anteriores
+
+`Ctrl+Mayús+H` abre el historial:
+
+![Historial con números en la búsqueda, una captura y el botón Eliminar todo](docs/img/historial.png)
+
+1. **Busca** por programa, título de la ventana o fecha.
+2. **Haz clic** en una captura para abrirla en el editor. El botón derecho permite copiarla, verla en su carpeta o
+   eliminarla.
+3. **Eliminar todo** borra el historial entero, después de confirmarlo. No se puede deshacer.
+
+Guarda hasta 200 capturas o 500 MB y después quita las más antiguas. Puedes cambiar esos límites o
+desactivarlo en *Configuración → Historial*.
+
+### 10. Ajustarlo a tu gusto
+
+![Configuración con números en el índice, el idioma y un atajo](docs/img/configuracion.png)
+
+1. **Secciones:** un clic te lleva a cada una.
+2. **Opciones:** se aplican al momento, sin botón de guardar.
+3. **Atajos:** haz clic en uno y pulsa la combinación nueva. `Esc` lo deja como estaba y `Retroceso` lo quita.
+
+Algunos cambios útiles:
+
+| Para… | Cambia |
+|---|---|
+| Copiar directamente, sin abrir el editor | *Captura → Después de capturar* |
+| Capturar en cuanto sueltas el ratón | *Captura → Confirmar la región al soltar el ratón* |
+| Que se vea el puntero | *Captura → Incluir el puntero del ratón* |
+| Tener siempre una copia en la carpeta | *Guardado → Guardar también una copia de cada captura automáticamente* |
+| Poner el programa o la fecha en el nombre de los archivos | *Guardado → Nombre de archivo*, con variables como `{app}` y `{fecha}` |
+| Tenerlo listo al encender el equipo | *General → Iniciar con Windows* |
+
+Todas las teclas, también las del editor y la línea de órdenes, están en la [guía de atajos](docs/shortcuts.md).
 
 ## Privacidad
 

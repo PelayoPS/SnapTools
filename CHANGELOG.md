@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Cambiado
+
+- Interfaz renovada. En el editor, las herramientas pasan a una barra vertical a la izquierda y las órdenes, a la barra de
+  título: queda más sitio para la imagen. La ventana principal enseña a la vez los tipos de captura y las esperas, y se
+  adapta al espacio al acoplarla o agrandarla. La configuración se agrupa en tarjetas con un índice.
+- Las barras, las etiquetas y la lupa de la captura, y los avisos, tienen esquinas redondeadas y usan
+  el color de acento de Windows. Los avisos siguen además el tema claro u oscuro.
+- El README incluye una guía de uso completa, en español y en inglés, con capturas anotadas.
+
 ## [1.0.0-alpha.8] - 2026-12-27
 
 ### Cambiado
