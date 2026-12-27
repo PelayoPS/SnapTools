@@ -370,7 +370,7 @@ internal sealed class ResidentApp : IDisposable
             ]),
             new(Strings.OpenCaptureFolder, () => ShellDialogs.OpenFolder(QuickSave.Folder(_settings.Current))),
             new(Strings.Settings, OpenSettingsWindow),
-            new(Strings.OpenSettingsFile, () => ShellDialogs.Open("notepad.exe", $"\"{AppPaths.SettingsFile}\"")),
+            new(Strings.OpenSettingsFile, () => ShellDialogs.Open(Path.Combine(Environment.SystemDirectory, "notepad.exe"), $"\"{AppPaths.SettingsFile}\"")),
             new(Strings.UsePrintScreen, PrintScreenKey.OpenWindowsSetting),
             TrayMenuItem.Separator,
             new(Strings.Exit, MessageLoop.Quit),
