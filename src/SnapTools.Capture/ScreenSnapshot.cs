@@ -118,15 +118,18 @@ public static class ScreenCapturer
             foreach (var m in monitors)
             {
                 var dib = DibBitmap.Create(m.Bounds.Width, m.Bounds.Height);
-                using (var mem = new MemoryDC(dib.HBitmap, screenDc))
-                {
-                    Gdi32.BitBlt(mem.Hdc, 0, 0, m.Bounds.Width, m.Bounds.Height, screenDc, m.Bounds.X, m.Bounds.Y,
-                        GDI.SRCCOPY | (captureBlt ? GDI.CAPTUREBLT : 0));
-                    if (includeCursor) DrawCursor(mem.Hdc, m.Bounds);
-                }
                 captures.Add(new MonitorCapture(m, dib));
+                using var mem = new MemoryDC(dib.HBitmap, screenDc);
+                Gdi32.BitBlt(mem.Hdc, 0, 0, m.Bounds.Width, m.Bounds.Height, screenDc, m.Bounds.X, m.Bounds.Y,
+                    GDI.SRCCOPY | (captureBlt ? GDI.CAPTUREBLT : 0));
+                if (includeCursor) DrawCursor(mem.Hdc, m.Bounds);
             }
             Gdi32.GdiFlush();
+        }
+        catch
+        {
+            foreach (var c in captures) c.Dispose(); // sin memoria para un monitor: se sueltan los anteriores
+            throw;
         }
         finally
         {

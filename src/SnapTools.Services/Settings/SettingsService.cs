@@ -15,7 +15,7 @@ public sealed class SettingsService : IDisposable
     private readonly string _path;
     private readonly Action<Action> _dispatch;
     private FileSystemWatcher? _watcher;
-    private Timer? _debounce;
+    private readonly Timer _debounce;
     private string? _lastJson;
 
     public AppSettings Current { get; private set; } = new();
@@ -28,6 +28,7 @@ public sealed class SettingsService : IDisposable
     {
         _path = path;
         _dispatch = dispatch;
+        _debounce = new Timer(_ => _dispatch(ReloadIfChanged));
     }
 
     /// <summary>Copia de un settings.json que no se pudo leer, para que el usuario no pierda lo que escribió.</summary>
@@ -108,11 +109,7 @@ public sealed class SettingsService : IDisposable
     }
 
     // Los editores guardan en varios pasos: esperamos a que el archivo se estabilice.
-    private void Debounce()
-    {
-        _debounce?.Dispose();
-        _debounce = new Timer(_ => _dispatch(ReloadIfChanged), null, 300, Timeout.Infinite);
-    }
+    private void Debounce() => _debounce.Change(300, Timeout.Infinite);
 
     private void ReloadIfChanged()
     {
@@ -177,7 +174,7 @@ public sealed class SettingsService : IDisposable
     public void Dispose()
     {
         _watcher?.Dispose();
-        _debounce?.Dispose();
+        _debounce.Dispose();
     }
 
     /// <summary>
