@@ -22,9 +22,10 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
     private readonly DibBitmap _back;
     private readonly MemoryDC _src, _dim, _backMem;
     private readonly nint _srcDc, _dimDc, _backDc;
-    private readonly nint _font, _iconFont, _accentBrush, _labelBrush, _textBrush, _gridPen;
+    private readonly nint _font, _iconFont, _labelBrush, _textBrush, _gridPen;
     private readonly Palette _colors = GdiKit.Colors;
     private bool _painted;
+    private PixelRect _dirty; // lo que se está repintando: lo que queda fuera no hace falta dibujarlo
 
     public OverlayMonitorWindow(SelectionOverlay owner, MonitorCapture capture, Action onFirstPaint)
     {
@@ -42,13 +43,9 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
 
         _font = GdiKit.Font(Scale, 13, bold: true);
         _iconFont = GdiKit.Font(Scale, 16, face: GdiKit.IconFace);
-        _accentBrush = Gdi32.CreateSolidBrush(_colors.Line);
         _labelBrush = Gdi32.CreateSolidBrush(_colors.Label);
         _textBrush = Gdi32.CreateSolidBrush(_colors.Text);
         _gridPen = Gdi32.CreatePen(GDI.PS_SOLID, 1, Palette.Dark.Border); // va sobre la imagen: gris en cualquier tema
-        Gdi32.SelectObject(_backDc, _font);
-        Gdi32.SetBkMode(_backDc, GDI.TRANSPARENT);
-        Gdi32.SetTextColor(_backDc, _colors.Text);
 
         var b = capture.Monitor.Bounds;
         CreateHandle(ClassName, WS_EX.TOPMOST | WS_EX.TOOLWINDOW, WS.POPUP, b.X, b.Y, b.Width, b.Height,
@@ -140,6 +137,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         PAINTSTRUCT ps;
         var hdc = User32.BeginPaint(Handle, &ps);
         var r = ps.rcPaint;
+        _dirty = new PixelRect(r.Left, r.Top, r.Width, r.Height);
 
         // 1. Fondo oscurecido.
         Gdi32.BitBlt(_backDc, r.Left, r.Top, r.Width, r.Height, _dimDc, r.Left, r.Top, GDI.SRCCOPY);
@@ -149,21 +147,23 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         if (!active.IsEmpty)
         {
             var local = ToLocal(active);
-            var clipped = local.Intersect(new PixelRect(r.Left, r.Top, r.Width, r.Height));
+            var clipped = local.Intersect(_dirty);
             if (!clipped.IsEmpty)
             {
                 Gdi32.BitBlt(_backDc, clipped.X, clipped.Y, clipped.Width, clipped.Height, _srcDc, clipped.X, clipped.Y, GDI.SRCCOPY);
             }
-            DrawBorder(local, _owner.BorderThickness(Scale));
+            // Borde por fuera de la zona activa: no tapa nada de lo que se va a capturar.
+            int thickness = _owner.BorderThickness(Scale);
+            GdiKit.Frame(_backDc, RECT.From(local.Inflate(thickness)), _colors.Line, thickness);
             if (_owner.HasSelection && !_owner.IsCreating) DrawHandles(local);
         }
 
         // 3. Etiqueta W × H.
-        if (_owner.HasSelection) DrawLabel(ToLocal(_owner.LabelRect()), _owner.LabelText(), centered: true);
+        if (_owner.HasSelection) DrawLabel(ToLocal(_owner.LabelRect()), _owner.LabelText());
 
         // 3b. Barra de acciones rápidas, con el nombre del botón que hay bajo el cursor.
         DrawIconBar(_owner.QuickBar(), i => SelectionOverlay.QuickButtons[i].Glyph);
-        if (_owner.QuickHover is >= 0 and var quick) DrawLabel(ToLocal(_owner.QuickTipRect()), SelectionOverlay.QuickButtons[quick].Tip(), centered: true);
+        if (_owner.QuickHover is >= 0 and var quick) DrawLabel(ToLocal(_owner.QuickTipRect()), SelectionOverlay.QuickButtons[quick].Tip());
 
         // 4. Lupa, solo en el monitor del cursor.
         if (Bounds.Contains(_owner.Cursor)) DrawMagnifier();
@@ -171,7 +171,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         // 5. Barra de modos y pistas de teclado.
         DrawIconBar(_owner.ModeBar(), i => _owner.ModeButtons[i].Glyph, active: (int)_owner.Mode);
         var hint = _owner.HintRect();
-        if (!hint.IsEmpty && !hint.Contains(_owner.Cursor)) DrawLabel(ToLocal(hint), _owner.HintText(), centered: true);
+        if (!hint.IsEmpty && !hint.Contains(_owner.Cursor)) DrawLabel(ToLocal(hint), _owner.HintText());
 
         Gdi32.BitBlt(hdc, r.Left, r.Top, r.Width, r.Height, _backDc, r.Left, r.Top, GDI.SRCCOPY);
         User32.EndPaint(Handle, &ps);
@@ -185,16 +185,6 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
 
     private PixelRect ToLocal(PixelRect virtualRect) => virtualRect.Offset(-Bounds.X, -Bounds.Y);
 
-    /// <summary>Borde por fuera de la zona activa: no tapa nada de lo que se va a capturar.</summary>
-    private void DrawBorder(PixelRect r, int thickness)
-    {
-        for (int i = 0; i < thickness; i++)
-        {
-            var rc = RECT.From(r.Inflate(i + 1));
-            User32.FrameRect(_backDc, &rc, _accentBrush);
-        }
-    }
-
     private void DrawHandles(PixelRect r)
     {
         int size = SelectionOverlay.HandleSize(Scale), half = size / 2;
@@ -206,16 +196,16 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         ];
         foreach (var (x, y) in points)
         {
-            var rc = new RECT(x - half, y - half, x - half + size, y - half + size);
-            GdiKit.FillRound(_backDc, rc, half, _colors.Text, _colors.Line);
+            var rc = new PixelRect(x - half, y - half, size, size);
+            if (rc.IntersectsWith(_dirty)) GdiKit.FillRound(_backDc, RECT.From(rc), half, _colors.Text, _colors.Line);
         }
     }
 
-    private void DrawLabel(PixelRect r, string text, bool centered = false)
+    private void DrawLabel(PixelRect r, string text)
     {
-        if (r.IsEmpty) return;
+        if (r.IsEmpty || !r.IntersectsWith(_dirty)) return;
         GdiKit.FillRound(_backDc, RECT.From(r), CornerRadius, _colors.Label, _colors.Border);
-        DrawText(r, text, centered);
+        DrawText(r, text, centered: true);
     }
 
     private int CornerRadius => (int)(4 * Scale);
@@ -232,8 +222,8 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         var rc = new RECT(r.Left + margin, r.Top, r.Right - margin, r.Bottom);
         // Sin recorte: el suavizado de la primera y la última letra ocupa un píxel del margen.
         const uint DT_NOCLIP = 0x100;
-        uint flags = DT_NOCLIP | GDI.DT_SINGLELINE | GDI.DT_VCENTER | GDI.DT_NOPREFIX | GDI.DT_END_ELLIPSIS | (centered ? GDI.DT_CENTER : GDI.DT_LEFT);
-        User32.DrawTextW(_backDc, text, text.Length, &rc, flags);
+        uint flags = DT_NOCLIP | GDI.DT_SINGLELINE | GDI.DT_VCENTER | GDI.DT_END_ELLIPSIS | (centered ? GDI.DT_CENTER : GDI.DT_LEFT);
+        GdiKit.Text(_backDc, text, rc, _font, _colors.Text, flags);
     }
 
     /// <param name="glyphOf">Icono (Segoe Fluent) de cada botón.</param>
@@ -241,21 +231,18 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
     private void DrawIconBar(IconBar bar, Func<int, string> glyphOf, int active = -1)
     {
         if (!bar.Bounds.IntersectsWith(Bounds)) return; // no se ve o está en otro monitor
-        var rc = RECT.From(ToLocal(bar.Bounds));
-        GdiKit.FillRound(_backDc, rc, (int)(8 * Scale), _colors.Label, _colors.Border);
+        var local = ToLocal(bar.Bounds);
+        if (!local.IntersectsWith(_dirty)) return;
+        GdiKit.FillRound(_backDc, RECT.From(local), (int)(8 * Scale), _colors.Label, _colors.Border);
         int hover = bar.IndexAt(_owner.Cursor);
-        var oldFont = Gdi32.SelectObject(_backDc, _iconFont);
         for (int i = 0; i < bar.Count; i++)
         {
             var b = RECT.From(ToLocal(bar.ButtonRect(i)));
             if (i == active) GdiKit.FillRound(_backDc, b, CornerRadius, _colors.Accent);
             else if (i == hover) GdiKit.FillRound(_backDc, b, CornerRadius, _colors.Hover);
-            Gdi32.SetTextColor(_backDc, i == active ? _colors.AccentText : i == hover ? _colors.HoverText : _colors.Text);
-            var glyph = glyphOf(i);
-            User32.DrawTextW(_backDc, glyph, glyph.Length, &b, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE | GDI.DT_NOPREFIX);
+            uint color = i == active ? _colors.AccentText : i == hover ? _colors.HoverText : _colors.Text;
+            GdiKit.Text(_backDc, glyphOf(i), b, _iconFont, color, GDI.DT_CENTER | GDI.DT_VCENTER | GDI.DT_SINGLELINE);
         }
-        Gdi32.SelectObject(_backDc, oldFont);
-        Gdi32.SetTextColor(_backDc, _colors.Text);
     }
 
     private void DrawMagnifier()
@@ -263,6 +250,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         var rect = _owner.MagnifierRect();
         if (rect.IsEmpty) return;
         var box = ToLocal(rect);
+        if (!box.IntersectsWith(_dirty)) return;
         int cells = SelectionOverlay.MagnifierCells, cell = _owner.MagnifierCellSize(), size = cells * cell;
         var zoom = new PixelRect(box.X, box.Y, size, size);
         var corners = new RoundCorners(_backDc, RECT.From(box), CornerRadius);
@@ -316,7 +304,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         DrawText(hex with { X = hex.X + icon + margin / 2, Width = hex.Width - icon - margin / 2 }, color.ToString());
         var key = new RECT(hex.Right - margin - icon, top, hex.Right - margin, top + icon);
         User32.FrameRect(_backDc, &key, _textBrush);
-        User32.DrawTextW(_backDc, "C", 1, &key, GDI.DT_SINGLELINE | GDI.DT_VCENTER | GDI.DT_CENTER);
+        GdiKit.Text(_backDc, "C", key, _font, _colors.Text, GDI.DT_SINGLELINE | GDI.DT_VCENTER | GDI.DT_CENTER);
         DrawText(Line(2), $"{color.R}, {color.G}, {color.B}");
     }
 
@@ -325,7 +313,7 @@ internal sealed unsafe class OverlayMonitorWindow : NativeWindow
         _src.Dispose();
         _dim.Dispose();
         _backMem.Dispose();
-        foreach (var obj in new[] { _font, _iconFont, _accentBrush, _labelBrush, _textBrush, _gridPen }) Gdi32.DeleteObject(obj);
+        foreach (var obj in new[] { _font, _iconFont, _labelBrush, _textBrush, _gridPen }) Gdi32.DeleteObject(obj);
         _dimmed.Dispose();
         _back.Dispose();
     }

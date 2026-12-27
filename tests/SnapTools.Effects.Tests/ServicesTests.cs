@@ -319,4 +319,13 @@ public sealed class ServicesTests : IDisposable
     [InlineData(false, "--exit")]
     public void Knows_when_windows_opened_it_at_sign_in(bool expected, params string[] args) =>
         StartupService.IsSignInLaunch(args).ShouldBe(expected);
+
+    [Theory]
+    [InlineData(null, 26100, true)]   // Windows 11 actual sin tocar el ajuste: Recortes se queda la tecla
+    [InlineData(null, 22000, false)]
+    [InlineData(null, 19045, false)]
+    [InlineData(1, 19045, true)]
+    [InlineData(0, 26100, false)]
+    public void Print_screen_is_reserved_by_default_in_current_windows(int? value, int build, bool reserved) =>
+        Assert.Equal(reserved, SnapTools.Services.Hotkeys.PrintScreenKey.IsReserved(value, build));
 }

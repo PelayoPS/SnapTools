@@ -149,7 +149,9 @@ public static class DocumentRenderer
     }
 
     /// <summary>Imagen final (lo que se copia, se arrastra o se guarda).</summary>
-    public static PixelBuffer Render(EditorDocument document, ICanvasResourceCreator? device = null, CanvasBitmap? cachedBase = null)
+    /// <param name="compositor">El que ya tenga hechas las censuras de este documento, en el mismo dispositivo; null = uno propio.</param>
+    public static PixelBuffer Render(EditorDocument document, ICanvasResourceCreator? device = null, CanvasBitmap? cachedBase = null,
+        RedactionCompositor? compositor = null)
     {
         device ??= RenderDevice.Shared;
         var content = document.OutputBounds;
@@ -157,7 +159,8 @@ public static class DocumentRenderer
         var objects = document.State.Objects;
         var ownedBase = cachedBase is null ? RenderDevice.ToCanvasBitmap(device, document.BaseImage) : null;
         var baseImage = cachedBase ?? ownedBase!;
-        using var compositor = new RedactionCompositor(device);
+        using var ownedCompositor = compositor is null ? new RedactionCompositor(device) : null;
+        compositor ??= ownedCompositor;
         try
         {
             using var target = new CanvasRenderTarget(device, presented.Width, presented.Height, 96);
@@ -284,7 +287,7 @@ public sealed class RedactionCompositor(ICanvasResourceCreator device) : IDispos
         var size = target.SizeInPixels;
         var area = redaction.PixelArea.Intersect(new PixelRect(0, 0, (int)size.Width, (int)size.Height));
         if (area.IsEmpty) return;
-        var bytes = target.GetPixelBytes(area.X, area.Y, area.Width, area.Height);
+        var bytes = new byte[area.Width * area.Height * PixelBuffer.BytesPerPixel]; // la censura no lee lo que tapa
         RedactionFilters.Apply(bytes, area.Width, area.Height, area.Width * 4, redaction.Kind, redaction.Strength, redaction.Color);
         target.SetPixelBytes(bytes, area.X, area.Y, area.Width, area.Height);
     }

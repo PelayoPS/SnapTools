@@ -42,6 +42,19 @@ public sealed class ScreenSnapshot : IDisposable
         return null;
     }
 
+    /// <summary>
+    /// Si otra aplicación tapaba parte de la ventana. Lo que abre ella misma, como un menú, no cuenta: se quiere en la captura.
+    /// </summary>
+    public bool IsCovered(WindowInfo window)
+    {
+        foreach (var w in Windows)
+        {
+            if (w.Handle == window.Handle) return false; // las siguientes están debajo
+            if (!w.IsMinimized && w.ProcessId != window.ProcessId && w.Bounds.IntersectsWith(window.Bounds)) return true;
+        }
+        return false;
+    }
+
     // Se llama decenas de veces por cada movimiento del ratón en el overlay: bucle sin asignaciones.
     public MonitorCapture MonitorAt(PixelPoint p)
     {
@@ -52,7 +65,7 @@ public sealed class ScreenSnapshot : IDisposable
         return Monitors[0];
     }
 
-    /// <summary>Lee el color de un píxel del escritorio congelado (BGRA).</summary>
+    /// <summary>Lee el color de un píxel del escritorio congelado (BGRA). El alfa no vale: BitBlt no lo rellena.</summary>
     public unsafe uint PixelAt(PixelPoint p)
     {
         var m = MonitorAt(p);
@@ -84,8 +97,9 @@ public sealed class ScreenSnapshot : IDisposable
                 {
                     int srcX = part.X - m.Monitor.Bounds.X, srcY = part.Y - m.Monitor.Bounds.Y + y;
                     int dstX = part.X - region.X, dstY = part.Y - region.Y + y;
-                    Buffer.MemoryCopy(m.Bitmap.Bits + (srcY * m.Bitmap.Width + srcX) * 4,
-                        dst + (dstY * region.Width + dstX) * 4, rowBytes, rowBytes);
+                    byte* row = dst + (dstY * region.Width + dstX) * 4;
+                    Buffer.MemoryCopy(m.Bitmap.Bits + (srcY * m.Bitmap.Width + srcX) * 4, row, rowBytes, rowBytes);
+                    DibBitmap.MakeOpaque(new Span<uint>(row, part.Width)); // BitBlt no rellena el alfa
                 }
             }
         }
@@ -136,7 +150,6 @@ public static class ScreenCapturer
             User32.ReleaseDC(0, screenDc);
         }
 
-        foreach (var c in captures) c.Bitmap.MakeOpaque();
         Log.Debug($"CaptureAll: {monitors.Count} monitores, ventanas {tWindows:F1} ms, total {timer.ElapsedMs:F1} ms");
         return new ScreenSnapshot(captures, windows);
     }

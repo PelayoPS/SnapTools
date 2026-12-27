@@ -14,6 +14,8 @@ public static class WM
     public const uint NCHITTEST = 0x0084;
     public const uint NCLBUTTONDOWN = 0x00A1;
     public const uint NCLBUTTONDBLCLK = 0x00A3;
+    public const uint NCRBUTTONDOWN = 0x00A4;
+    public const uint NCRBUTTONUP = 0x00A5;
     public const uint DISPLAYCHANGE = 0x007E;
     public const uint SETTINGCHANGE = 0x001A;
     public const uint WINDOWPOSCHANGED = 0x0047;
@@ -112,7 +114,6 @@ public static class VK
     public const int UP = 0x26;
     public const int RIGHT = 0x27;
     public const int DOWN = 0x28;
-    public const int SNAPSHOT = 0x2C;
     public const int KEY_0 = 0x30;
     public const int KEY_C = 0x43;
     public const int KEY_S = 0x53;

@@ -41,7 +41,7 @@ internal sealed partial class ColorButton : Button
             Height = 22,
             CornerRadius = new CornerRadius(11),
             BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(90, 128, 128, 128)),
+            BorderBrush = new SolidColorBrush(UiKit.Tint(90)),
         };
         Content = _swatch;
         Padding = new Thickness(5, 4, 5, 4);
@@ -83,16 +83,13 @@ internal sealed partial class ColorButton : Button
             flyout.Hide();
         };
 
-        var more = LinkButton(Strings.MoreColors);
-        more.Click += (_, _) => picker.Visibility = Visibility.Visible;
-        var dropper = LinkButton(Strings.PickFromImage);
-        dropper.Click += (_, _) =>
-        {
-            flyout.Hide();
-            EyedropperRequested?.Invoke();
-        };
-        var actions = UiKit.Horizontal(6, more, dropper);
-        panel.Children.Add(actions);
+        panel.Children.Add(UiKit.Horizontal(6,
+            LinkButton(Strings.MoreColors, () => picker.Visibility = Visibility.Visible),
+            LinkButton(Strings.PickFromImage, () =>
+            {
+                flyout.Hide();
+                EyedropperRequested?.Invoke();
+            })));
         panel.Children.Add(picker);
 
         flyout.Content = panel;
@@ -100,30 +97,28 @@ internal sealed partial class ColorButton : Button
     }
 
     /// <summary>Botón con aspecto de enlace (sin HyperlinkButton, no verificado con AOT).</summary>
-    private static Button LinkButton(string text)
+    private static Button LinkButton(string text, Action onClick)
     {
-        var button = new Button
-        {
-            Content = text,
-            Padding = new Thickness(4),
-            Background = new SolidColorBrush(Colors.Transparent),
-            BorderThickness = new Thickness(0),
-        };
-        if (UiKit.HighContrast) return button;
-        button.Foreground = new SolidColorBrush(EditorCanvas.Accent);
         var clear = new SolidColorBrush(Colors.Transparent);
+        var button = UiKit.TextButton(text, onClick);
+        button.Padding = new Thickness(4);
+        button.Background = clear;
+        button.BorderThickness = new Thickness(0);
+        if (UiKit.HighContrast) return button;
+        var accent = new SolidColorBrush();
+        button.Foreground = accent;
         button.Resources["ButtonBackgroundPointerOver"] = clear;
         button.Resources["ButtonBackgroundPressed"] = clear;
-        button.Resources["ButtonForegroundPointerOver"] = new SolidColorBrush(EditorCanvas.Accent);
-        return button;
+        button.Resources["ButtonForegroundPointerOver"] = accent;
+        return button.OnTheme(dark => accent.Color = UiKit.AccentColor(dark));
     }
 
     private Grid SwatchGrid(IReadOnlyList<string> colors, Flyout flyout)
     {
-        var grid = new Grid { ColumnSpacing = 4, RowSpacing = 4 };
-        for (int i = 0; i < 8; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
-        int rows = (colors.Count + 7) / 8;
-        for (int i = 0; i < rows; i++) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(26) });
+        var side = new GridLength(26);
+        var grid = new Grid { ColumnSpacing = 4, RowSpacing = 4 }
+            .Columns(Enumerable.Repeat(side, 8).ToArray())
+            .Rows(Enumerable.Repeat(side, (colors.Count + 7) / 8).ToArray());
 
         for (int i = 0; i < colors.Count; i++)
         {
@@ -136,7 +131,7 @@ internal sealed partial class ColorButton : Button
                 CornerRadius = new CornerRadius(13),
                 Background = new SolidColorBrush(AnnotationRenderer.ToColor(color)),
                 BorderThickness = new Thickness(color == _color ? 2 : 1),
-                BorderBrush = new SolidColorBrush(color == _color ? EditorCanvas.Accent : Windows.UI.Color.FromArgb(90, 128, 128, 128)),
+                BorderBrush = new SolidColorBrush(color == _color ? EditorCanvas.Accent : UiKit.Tint(90)),
             };
             // El color de fondo del botón no debe cambiar al pasar el ratón.
             var bg = swatch.Background;
@@ -178,17 +173,16 @@ internal sealed partial class RgbPicker : StackPanel
     public RgbPicker(ArgbColor initial)
     {
         Spacing = 6;
-        _preview = new Border { Height = 28, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(90, 128, 128, 128)) };
+        _preview = new Border { Height = 28, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(UiKit.Tint(90)) };
         Children.Add(_preview);
 
         string[] letters = ["R", "G", "B"];
         string[] names = [Strings.ColorRed, Strings.ColorGreen, Strings.ColorBlue];
-        byte[] values = [initial.R, initial.G, initial.B];
         for (int i = 0; i < 3; i++)
         {
             var row = new Grid { ColumnSpacing = 8 }.Columns(new GridLength(14), UiKit.Star);
             row.Children.Add(new TextBlock { Text = letters[i], VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 });
-            var slider = new Slider { Minimum = 0, Maximum = 255, StepFrequency = 1, Value = values[i], VerticalAlignment = VerticalAlignment.Center }.Named(names[i]);
+            var slider = new Slider { Minimum = 0, Maximum = 255, StepFrequency = 1, VerticalAlignment = VerticalAlignment.Center }.Named(names[i]);
             slider.ValueChanged += (_, _) => FromSliders();
             Grid.SetColumn(slider, 1);
             row.Children.Add(slider);
@@ -204,8 +198,8 @@ internal sealed partial class RgbPicker : StackPanel
             if (e.Key == Windows.System.VirtualKey.Enter) { Accepted?.Invoke(Current); e.Handled = true; }
         };
         bottom.Children.Add(_hex);
-        var ok = new Button { Content = "OK", MinWidth = 60 };
-        ok.Click += (_, _) => Accepted?.Invoke(Current);
+        var ok = UiKit.TextButton("OK", () => Accepted?.Invoke(Current));
+        ok.MinWidth = 60;
         Grid.SetColumn(ok, 1);
         bottom.Children.Add(ok);
         Children.Add(bottom);
@@ -238,7 +232,7 @@ internal sealed partial class RgbPicker : StackPanel
             _sliders[0].Value = color.R;
             _sliders[1].Value = color.G;
             _sliders[2].Value = color.B;
-            if (updateHex) _hex.Text = color.WithAlpha(255).ToString();
+            if (updateHex) _hex.Text = color.ToString();
             _preview.Background = new SolidColorBrush(AnnotationRenderer.ToColor(color));
         }
         finally

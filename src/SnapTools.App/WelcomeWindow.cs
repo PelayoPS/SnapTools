@@ -47,10 +47,10 @@ public sealed class WelcomeWindow : Window
         if (UpdateCheck.IsAvailable)
         {
             options.Children.Add(Divider());
-            options.Children.Add(SettingRow(Strings.CheckForUpdates, Switch(Strings.CheckForUpdates, settings.CheckForUpdates, v => Save(x => x.CheckForUpdates = v))));
+            options.Children.Add(SwitchRow(Strings.CheckForUpdates, settings.CheckForUpdates, v => Save(x => x.CheckForUpdates = v)));
         }
         options.Children.Add(Divider());
-        options.Children.Add(SettingRow(Strings.HistoryEnabled, Switch(Strings.HistoryEnabled, settings.HistoryEnabled, v => Save(x => x.HistoryEnabled = v)),
+        options.Children.Add(SwitchRow(Strings.HistoryEnabled, settings.HistoryEnabled, v => Save(x => x.HistoryEnabled = v),
             $"{Strings.HistoryPrivacy} {Strings.PrivacySummary}"));
         page.Children.Add(Card(options));
 
@@ -103,11 +103,7 @@ public sealed class WelcomeWindow : Window
         return grid;
     }
 
-    private static Border PrintScreenNotice()
-    {
-        var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock { Text = Strings.WelcomePrintScreen, TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(TextButton(Strings.WelcomePrintScreenButton, PrintScreenKey.OpenWindowsSetting));
-        return Card(panel, 16);
-    }
+    private static Border PrintScreenNotice() => Card(Vertical(8,
+        new TextBlock { Text = Strings.WelcomePrintScreen, TextWrapping = TextWrapping.Wrap },
+        TextButton(Strings.WelcomePrintScreenButton, PrintScreenKey.OpenWindowsSetting)), 16);
 }

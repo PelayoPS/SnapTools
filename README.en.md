@@ -241,7 +241,7 @@ offers to recover your work the next time it opens.
 ### 7. Copy the text in an image
 
 1. Press `Ctrl+Shift+O` and mark the area with the text.
-2. Confirm with `Enter`. The text is now on the clipboard.
+2. Release the mouse. The text is now on the clipboard.
 3. Paste it wherever you like with `Ctrl+V`.
 
 It also works with a region you have already marked (`T`) or from the editor, in *More options*. Windows recognizes it on

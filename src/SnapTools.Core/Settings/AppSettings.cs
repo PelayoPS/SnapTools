@@ -128,6 +128,9 @@ public sealed class AppSettings
     /// <summary>Última región capturada, en coordenadas virtuales, para repetirla.</summary>
     public int[]? LastRegion { get; set; }
 
+    /// <summary>Espera más larga que se admite antes de capturar.</summary>
+    public const int MaxDelaySeconds = 60;
+
     /// <summary>Historial de capturas.</summary>
     public bool HistoryEnabled { get; set; } = true;
 
@@ -164,8 +167,8 @@ public sealed class AppSettings
         {
             if (!Hotkeys.TryGetValue(action, out var list) || list is null) Hotkeys[action] = keys;
         }
-        TimerSeconds = Math.Clamp(TimerSeconds, 1, 60);
-        MainDelaySeconds = Math.Clamp(MainDelaySeconds, 0, 60);
+        TimerSeconds = Math.Clamp(TimerSeconds, 1, MaxDelaySeconds);
+        MainDelaySeconds = Math.Clamp(MainDelaySeconds, 0, MaxDelaySeconds);
         if (MainCaptureKind is not (CaptureKind.Region or CaptureKind.Window or CaptureKind.Screen or CaptureKind.AllScreens)) MainCaptureKind = CaptureKind.Region;
         HistoryMaxItems = Math.Clamp(HistoryMaxItems, 1, MaxHistoryItems);
         HistoryMaxMegabytes = Math.Clamp(HistoryMaxMegabytes, MinHistoryMegabytes, MaxHistoryMegabytes);

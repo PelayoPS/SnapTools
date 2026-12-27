@@ -176,6 +176,14 @@ public static class ImageOps
         return 0;
     }
 
+    /// <summary>Reduce la imagen, si hace falta, para que quepa en ese tamaño. Nunca la amplía.</summary>
+    public static PixelBuffer FitWithin(PixelBuffer image, int maxWidth, int maxHeight)
+    {
+        double scale = Math.Min((double)maxWidth / image.Width, (double)maxHeight / image.Height);
+        if (scale >= 1) return image;
+        return Resize(image, Math.Max(1, (int)Math.Round(image.Width * scale)), Math.Max(1, (int)Math.Round(image.Height * scale)));
+    }
+
     /// <summary>
     /// Añade una sombra suave alrededor (capturas de ventana): márgenes transparentes con
     /// la silueta desenfocada (tres pasadas de caja ≈ gaussiana) y la imagen encima.

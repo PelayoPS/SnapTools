@@ -87,14 +87,12 @@ internal sealed class ShapeTool(EditorCanvas canvas, ToolKind kind) : EditorTool
                 return new LineObject(-1, a, b, stroke, startHead, endHead);
             case ToolKind.Line:
                 return new LineObject(-1, a, b, stroke);
-            case ToolKind.Ellipse:
-                return new ShapeObject(-1, ShapeKind.Ellipse, RectF.FromPoints(a, b), stroke, Style.Fill, fill);
             case ToolKind.Redact:
                 return StyleFactory.Redaction(-1, RectF.FromPoints(a, b), Style);
             case ToolKind.Spotlight:
                 return StyleFactory.Spotlight(-1, RectF.FromPoints(a, b), Style);
             default:
-                return new ShapeObject(-1, ShapeKind.Rectangle, RectF.FromPoints(a, b), stroke, Style.Fill, fill);
+                return new ShapeObject(-1, Kind == ToolKind.Ellipse ? ShapeKind.Ellipse : ShapeKind.Rectangle, RectF.FromPoints(a, b), stroke, Style.Fill, fill);
         }
     }
 }

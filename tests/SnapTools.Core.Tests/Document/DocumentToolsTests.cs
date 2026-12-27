@@ -157,6 +157,18 @@ public class DocumentToolsTests
     }
 
     [Fact]
+    public void Objects_inside_a_spotlight_can_still_be_selected()
+    {
+        var doc = Doc(100, 100);
+        var counter = new CounterObject(doc.NewId(), new Vector2(50, 50), 1, 12, ArgbColor.Red, ArgbColor.Red);
+        var spotlight = new SpotlightObject(doc.NewId(), new RectF(10, 10, 80, 80), ShapeKind.Rectangle, 0.6f);
+        var state = doc.State.Add(counter).Add(spotlight);
+        state.HitTest(new Vector2(50, 50), 0).ShouldBe(counter);
+        state.HitTest(new Vector2(20, 20), 0).ShouldBe(spotlight);
+        state.HitTest(new Vector2(5, 5), 0).ShouldBeNull();
+    }
+
+    [Fact]
     public void Project_round_trip_keeps_every_annotation_type()
     {
         var doc = Doc(30, 20);

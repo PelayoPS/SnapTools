@@ -219,6 +219,56 @@ public sealed partial class PinWindowTests
         closed.ShouldBeTrue();
     });
 
+    [Fact]
+    public void Each_menu_entry_does_what_it_says() => HiddenDesktop.Run(() =>
+    {
+        var done = new List<string>();
+        var actions = new PinActions(_ => done.Add("copiar"), _ => done.Add("guardar"), _ => done.Add("editar"), () => done.Add("cerrar"));
+        using var pin = new PinWindow(PositionImage(400, 300), new PixelRect(300, 200, 400, 300), actions);
+
+        Choose(pin, VK.DOWN);
+        Choose(pin, VK.DOWN, VK.DOWN);
+        Choose(pin, VK.DOWN, VK.DOWN, VK.DOWN);
+        done.ShouldBe(["copiar", "guardar", "editar"]);
+
+        Opacity(pin).ShouldBe(255);
+        Choose(pin, VK.DOWN, VK.DOWN, VK.DOWN, VK.DOWN, VK.RIGHT, VK.DOWN, VK.DOWN); // submenú: 100, 80, 60 %
+        Opacity(pin).ShouldBe(60 * 255 / 100);
+
+        Wheel(pin, 120, new PixelPoint(500, 350));
+        WindowOf(pin).Width.ShouldNotBe(400);
+        Choose(pin, VK.DOWN, VK.DOWN, VK.DOWN, VK.DOWN, VK.DOWN);
+        WindowOf(pin).Width.ShouldBe(400);
+
+        Choose(pin, VK.DOWN, VK.DOWN, VK.DOWN, VK.DOWN, VK.DOWN, VK.DOWN);
+        done[^1].ShouldBe("cerrar");
+    });
+
+    /// <summary>Clic derecho en la imagen: abre el menú y pulsa esas teclas y después Intro. Las teclas esperan en la cola: el menú las lee al abrirse.</summary>
+    private static void Choose(PinWindow pin, params int[] keys)
+    {
+        const uint CancelMode = 0x001F;
+        var window = pin.Handle;
+        foreach (int key in keys) User32.PostMessageW(window, WM.KEYDOWN, key, 0);
+        User32.PostMessageW(window, WM.KEYDOWN, VK.RETURN, 0);
+        using var rescue = new Timer(_ => User32.PostMessageW(window, CancelMode, 0, 0), null, 5000, Timeout.Infinite); // que no espere para siempre
+        var at = WindowOf(pin);
+        nint point = (at.Y + 20) << 16 | (at.X + 20);
+        User32.SendMessageW(window, WM.NCRBUTTONDOWN, HT.CAPTION, point);
+        User32.SendMessageW(window, WM.NCRBUTTONUP, HT.CAPTION, point);
+    }
+
+    private static unsafe int Opacity(PinWindow pin)
+    {
+        byte alpha;
+        GetLayeredWindowAttributes(pin.Handle, null, &alpha, null).ShouldBeTrue();
+        return alpha;
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool GetLayeredWindowAttributes(nint hwnd, uint* key, byte* alpha, uint* flags);
+
     private static readonly PinActions s_noActions = new(_ => { }, _ => { }, _ => { });
 
     /// <summary>El color de cada píxel es su posición.</summary>

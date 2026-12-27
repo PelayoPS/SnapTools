@@ -3,13 +3,6 @@ using SnapTools.Interop;
 
 namespace SnapTools.Services.Tray;
 
-/// <summary>Entrada del menú contextual de la bandeja. Text null = separador.</summary>
-public sealed record TrayMenuItem(string? Text, Action? OnClick = null, bool Enabled = true, bool Checked = false,
-    IReadOnlyList<TrayMenuItem>? Children = null)
-{
-    public static TrayMenuItem Separator { get; } = new(Text: null);
-}
-
 /// <summary>
 /// Icono en el área de notificación con menú Win32 nativo, que abre al instante.
 /// Usa una ventana oculta de nivel superior (no "message-only") para recibir el mensaje
@@ -33,7 +26,7 @@ public sealed unsafe class TrayIcon : NativeWindow
     private string _tooltip;
     private bool _added;
 
-    public Func<IReadOnlyList<TrayMenuItem>>? MenuProvider { get; set; }
+    public Func<IReadOnlyList<PopupMenuItem>>? MenuProvider { get; set; }
 
     public event Action? Activated;
 
@@ -132,43 +125,9 @@ public sealed unsafe class TrayIcon : NativeWindow
         var items = MenuProvider?.Invoke();
         if (items is null || items.Count == 0) return;
 
-        var commands = new List<TrayMenuItem>();
-        var menu = BuildMenu(items, commands);
-        try
-        {
-            // Necesario para que el menú se cierre al hacer clic fuera (documentado en TrackPopupMenu).
-            User32.SetForegroundWindow(Handle);
-            int cmd = User32.TrackPopupMenuEx(menu, TPM.RIGHTBUTTON | TPM.RETURNCMD | TPM.BOTTOMALIGN, x, y, Handle, 0);
-            User32.PostMessageW(Handle, 0, 0, 0);
-            if (cmd > 0) commands[cmd - 1].OnClick?.Invoke();
-        }
-        finally
-        {
-            User32.DestroyMenu(menu); // destruye también los submenús
-        }
-    }
-
-    private static nint BuildMenu(IReadOnlyList<TrayMenuItem> items, List<TrayMenuItem> commands)
-    {
-        var menu = User32.CreatePopupMenu();
-        foreach (var item in items)
-        {
-            if (item.Text is null)
-            {
-                User32.AppendMenuW(menu, MF.SEPARATOR, 0, null);
-                continue;
-            }
-            uint flags = MF.STRING | (item.Enabled ? 0 : MF.GRAYED) | (item.Checked ? MF.CHECKED : 0);
-            if (item.Children is { Count: > 0 })
-            {
-                var sub = BuildMenu(item.Children, commands);
-                User32.AppendMenuW(menu, flags | MF.POPUP, (nuint)sub, item.Text);
-                continue;
-            }
-            commands.Add(item);
-            User32.AppendMenuW(menu, flags, (nuint)commands.Count, item.Text);
-        }
-        return menu;
+        var chosen = PopupMenu.Show(Handle, items, x, y, TPM.BOTTOMALIGN);
+        User32.PostMessageW(Handle, 0, 0, 0);
+        chosen?.Invoke();
     }
 
     public override void Dispose()

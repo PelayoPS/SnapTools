@@ -36,13 +36,13 @@ internal static class ResizeFlyout
         };
 
         var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
-        var apply = new Button { Content = Strings.Apply, HorizontalAlignment = HorizontalAlignment.Right }.Accent();
-        apply.Click += (_, _) =>
+        var apply = TextButton(Strings.Apply, () =>
         {
             int w = (int)width.Value, h = (int)height.Value;
             flyout.Hide();
             if (w != w0 || h != h0) onApply(w, h);
-        };
+        }).Accent();
+        apply.HorizontalAlignment = HorizontalAlignment.Right;
 
         var grid = new Grid { RowSpacing = 8, ColumnSpacing = 8 }
             .Columns(GridLength.Auto, GridLength.Auto)
@@ -59,11 +59,8 @@ internal static class ResizeFlyout
         Row(0, Strings.ImageWidth, width.View);
         Row(1, Strings.ImageHeight, height.View);
         Row(2, Strings.Percent, percent.View);
-        var panel = new StackPanel { Spacing = 10, MinWidth = 220 };
-        panel.Children.Add(Heading(Strings.ResizeImage.TrimEnd('…'), 14, AutomationHeadingLevel.Level1));
-        panel.Children.Add(grid);
-        panel.Children.Add(keep);
-        panel.Children.Add(apply);
+        var panel = Vertical(10, Heading(Strings.ResizeImage.TrimEnd('…'), 14, AutomationHeadingLevel.Level1), grid, keep, apply);
+        panel.MinWidth = 220;
         flyout.Content = panel;
         flyout.ShowAt(anchor);
     }

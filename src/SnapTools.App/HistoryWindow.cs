@@ -80,10 +80,7 @@ public sealed partial class HistoryWindow : Window
         emptyIcon.Opacity = 0.35;
         _emptyPanel.Children.Add(emptyIcon);
         _emptyPanel.Children.Add(_empty);
-        var content = new StackPanel();
-        content.Children.Add(_emptyPanel);
-        content.Children.Add(_grid);
-        var scroll = VerticalScroller(content);
+        var scroll = VerticalScroller(Vertical(0, _emptyPanel, _grid));
         scroll.Padding = new Thickness(24, 4, 24, 24);
         Grid.SetRow(scroll, 2);
         root.Children.Add(scroll);
@@ -166,14 +163,9 @@ public sealed partial class HistoryWindow : Window
         preview.Height = 164;
         preview.Margin = new Thickness(0, 0, 0, 6);
         details.Margin = caption.Margin = new Thickness(4, 0, 4, 0);
-        var panel = new StackPanel { Spacing = 2 };
-        panel.Children.Add(preview);
-        panel.Children.Add(caption);
-        panel.Children.Add(details);
-
         var card = new Button
         {
-            Content = panel,
+            Content = Vertical(2, preview, caption, details),
             Padding = new Thickness(8),
             CornerRadius = new CornerRadius(8),
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -265,9 +257,8 @@ public sealed partial class HistoryWindow : Window
             _store.Clear();
             Reload();
         });
-        var panel = new StackPanel { Spacing = 12, MaxWidth = 300 };
-        panel.Children.Add(new TextBlock { Text = Strings.HistoryClearConfirm, TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(yes);
+        var panel = Vertical(12, new TextBlock { Text = Strings.HistoryClearConfirm, TextWrapping = TextWrapping.Wrap }, yes);
+        panel.MaxWidth = 300;
         flyout.Content = panel;
         flyout.ShowAt(anchor);
     }

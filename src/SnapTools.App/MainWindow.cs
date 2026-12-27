@@ -27,12 +27,12 @@ public sealed class MainWindow : Window
 {
     public const double DefaultWidth = 560, DefaultHeight = 272;
 
-    private static readonly (CaptureKind Kind, string Glyph)[] s_kinds =
+    private static readonly (CaptureKind Kind, string Command, string Glyph)[] s_kinds =
     [
-        (CaptureKind.Region, "\uF407"),
-        (CaptureKind.Window, "\uE737"),
-        (CaptureKind.Screen, "\uE7F4"),
-        (CaptureKind.AllScreens, "\uEBC6"),
+        (CaptureKind.Region, UiProcess.Region, "\uF407"),
+        (CaptureKind.Window, UiProcess.Window, "\uE737"),
+        (CaptureKind.Screen, UiProcess.Screen, "\uE7F4"),
+        (CaptureKind.AllScreens, UiProcess.AllScreens, "\uEBC6"),
     ];
 
     private static readonly int[] s_delays = [0, 3, 5, 10];
@@ -41,7 +41,7 @@ public sealed class MainWindow : Window
 
     private readonly SettingsService _service;
     private readonly bool _severalMonitors = Monitors.GetAll().Count > 1;
-    private readonly TextBlock _hint = new() { FontSize = 12, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private TextBlock _hint = new();
     private readonly Dictionary<CaptureKind, ToggleButton> _kinds = [];
     private readonly Dictionary<int, ToggleButton> _delays = [];
     private string _language;
@@ -90,13 +90,11 @@ public sealed class MainWindow : Window
         _kinds.Clear();
         var icons = new List<FontIcon>();
         var kinds = new Grid { ColumnSpacing = 8, RowSpacing = 8 }.Named(Strings.WhatToCapture);
-        foreach (var (kind, glyph) in _severalMonitors ? s_kinds : s_kinds[..3])
+        foreach (var (kind, _, glyph) in _severalMonitors ? s_kinds : s_kinds[..3])
         {
             var name = Strings.CaptureKindName(kind);
-            var content = new StackPanel { Spacing = 10 };
             var icon = Icon(glyph, 24);
-            content.Children.Add(icon);
-            content.Children.Add(new TextBlock { Text = name, FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
+            var content = Vertical(10, icon, new TextBlock { Text = name, FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
             var tile = Option(content, $"{Strings.WhatToCapture}: {name}", () => Update(s => s.MainCaptureKind = kind));
             tile.SoftChecked();
             tile.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -128,9 +126,10 @@ public sealed class MainWindow : Window
         var delayCard = Card(delays, 4);
         delayCard.HorizontalAlignment = HorizontalAlignment.Left;
 
-        var text = new Button { Content = Icon("\uE8D2"), Height = 40, Width = 44, Padding = new Thickness(0) };
-        text.Tip(Strings.ExtractTextFromScreen);
-        text.Click += (_, _) => Capture(UiProcess.Ocr);
+        var text = IconButton("\uE8D2", Strings.ExtractTextFromScreen, () => Capture(UiProcess.Ocr));
+        text.Height = 40;
+        text.Width = 44;
+        text.Padding = new Thickness(0);
 
         var actions = new Grid { ColumnSpacing = 8 }.Columns(Star, GridLength.Auto, GridLength.Auto);
         Grid.SetColumn(text, 1);
@@ -139,12 +138,10 @@ public sealed class MainWindow : Window
         actions.Children.Add(text);
         actions.Children.Add(start);
 
-        // Al cambiar de idioma se rehace todo: el texto sale antes de su panel anterior.
-        (_hint.Parent as Panel)?.Children.Clear();
-        var page = new StackPanel { Spacing = 16, Padding = new Thickness(20, 8, 20, 16), VerticalAlignment = VerticalAlignment.Center };
-        page.Children.Add(kinds);
-        page.Children.Add(actions);
-        page.Children.Add(_hint);
+        _hint = new TextBlock { FontSize = 12, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var page = Vertical(16, kinds, actions, _hint);
+        page.Padding = new Thickness(20, 8, 20, 16);
+        page.VerticalAlignment = VerticalAlignment.Center;
         var scroller = VerticalScroller(page);
         Grid.SetRow(scroller, 1);
 
@@ -233,13 +230,7 @@ public sealed class MainWindow : Window
         return more.Subtle().Tip(Strings.More);
     }
 
-    private void Capture() => Capture(Kind switch
-    {
-        CaptureKind.Window => UiProcess.Window,
-        CaptureKind.Screen => UiProcess.Screen,
-        CaptureKind.AllScreens => UiProcess.AllScreens,
-        _ => UiProcess.Region,
-    });
+    private void Capture() => Capture(s_kinds.First(k => k.Kind == Kind).Command);
 
     /// <param name="kind">Como en <c>--capture</c>.</param>
     private void Capture(string kind)

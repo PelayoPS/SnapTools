@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using SnapTools.Core;
 using SnapTools.Core.Diagnostics;
 using SnapTools.Core.History;
 using SnapTools.Core.Imaging;
@@ -31,15 +32,11 @@ public sealed partial class HistoryStore(string folder)
     {
         Directory.CreateDirectory(Folder);
         var id = HistoryEntry.NewId(info.Timestamp);
-        var png = PngWriter.Encode(image, CompressionLevel.Fastest);
-        WriteAtomic(ImagePath(id), png);
-
-        var thumbPng = PngWriter.Encode(Thumbnail(image), CompressionLevel.Fastest);
-        WriteAtomic(ThumbPath(id), thumbPng);
+        long bytes = WritePng(ImagePath(id), image) + WritePng(ThumbPath(id), Thumbnail(image));
 
         var entry = new HistoryEntry(id, info.Timestamp, info.Kind, info.AppName, info.WindowTitle,
-            image.Width, image.Height, png.LongLength + thumbPng.LongLength);
-        WriteAtomic(MetaPath(id), JsonSerializer.SerializeToUtf8Bytes(entry, HistoryJsonContext.Default.HistoryEntry));
+            image.Width, image.Height, bytes);
+        AtomicFile.Write(MetaPath(id), temp => File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(entry, HistoryJsonContext.Default.HistoryEntry)));
 
         foreach (var old in HistoryEntry.SelectForRemoval(List(), maxItems, maxBytes)) Delete(old.Id);
         DeleteOrphans(DateTime.UtcNow);
@@ -130,17 +127,18 @@ public sealed partial class HistoryStore(string folder)
     private static partial Regex FileNamePattern();
 
     /// <summary>Miniatura que cabe en <see cref="ThumbWidth"/>×<see cref="ThumbHeight"/> (nunca amplía).</summary>
-    public static PixelBuffer Thumbnail(PixelBuffer image)
-    {
-        double scale = Math.Min(1, Math.Min((double)ThumbWidth / image.Width, (double)ThumbHeight / image.Height));
-        if (scale >= 1) return image;
-        return ImageOps.Resize(image, Math.Max(1, (int)Math.Round(image.Width * scale)), Math.Max(1, (int)Math.Round(image.Height * scale)));
-    }
+    public static PixelBuffer Thumbnail(PixelBuffer image) => ImageOps.FitWithin(image, ThumbWidth, ThumbHeight);
 
-    private static void WriteAtomic(string path, byte[] data)
+    /// <summary>Codifica directamente en el archivo, sin otra copia en memoria. Devuelve lo que ocupa.</summary>
+    private static long WritePng(string path, PixelBuffer image)
     {
-        var temp = path + ".tmp";
-        File.WriteAllBytes(temp, data);
-        File.Move(temp, path, overwrite: true);
+        long size = 0;
+        AtomicFile.Write(path, temp =>
+        {
+            using var file = File.Create(temp);
+            PngWriter.Encode(image, file, CompressionLevel.Fastest);
+            size = file.Length;
+        });
+        return size;
     }
 }

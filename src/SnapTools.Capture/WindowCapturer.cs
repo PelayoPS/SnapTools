@@ -52,6 +52,7 @@ public static class WindowCapturer
 
         // Recorta el borde invisible: los límites visibles relativos al rectángulo de ventana.
         var crop = visible.Offset(-windowRect.Left, -windowRect.Top).Intersect(new PixelRect(0, 0, w, h));
-        return dib.ToPixelBuffer(crop.IsEmpty ? new PixelRect(0, 0, w, h) : crop);
+        var image = dib.ToPixelBuffer(crop.IsEmpty ? new PixelRect(0, 0, w, h) : crop);
+        return new PixelBuffer(image.Width, image.Height, image.Data) { SourceDpi = User32.GetDpiForWindow(hwnd) };
     }
 }

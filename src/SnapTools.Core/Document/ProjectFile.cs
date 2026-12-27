@@ -63,7 +63,7 @@ public static class ProjectFile
     public static void Save(string path, EditorDocument document) => Save(path, document.BaseImage, document.Info, document.State);
 
     public static void Save(string path, PixelBuffer image, CaptureInfo info, DocumentState state, CompressionLevel level = CompressionLevel.Optimal) =>
-        Replace(path, temp =>
+        AtomicFile.Write(path, temp =>
         {
             using var file = File.Create(temp);
             Save(file, image, info, state, level);
@@ -73,28 +73,13 @@ public static class ProjectFile
     /// Guarda otro estado en un proyecto que ya tiene esa misma imagen, sin volver a comprimirla: es lo que
     /// más tarda.
     /// </summary>
-    public static void UpdateDocument(string path, PixelBuffer image, CaptureInfo info, DocumentState state) => Replace(path, temp =>
+    public static void UpdateDocument(string path, PixelBuffer image, CaptureInfo info, DocumentState state) => AtomicFile.Write(path, temp =>
     {
         File.Copy(path, temp, overwrite: true);
         using var zip = ZipFile.Open(temp, ZipArchiveMode.Update);
         (zip.GetEntry(DocumentEntry) ?? throw new InvalidDataException(Strings.ProjectNoDocument)).Delete();
         WriteDocument(zip, image, info, state);
     });
-
-    /// <summary>Escribe aparte y sustituye el archivo al final: nunca queda uno a medias.</summary>
-    private static void Replace(string path, Action<string> write)
-    {
-        var temp = path + ".tmp";
-        try
-        {
-            write(temp);
-            File.Move(temp, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temp)) File.Delete(temp);
-        }
-    }
 
     public static EditorDocument Load(Stream stream)
     {

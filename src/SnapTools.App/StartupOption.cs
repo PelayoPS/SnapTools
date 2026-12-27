@@ -16,7 +16,9 @@ internal static class StartupOption
 {
     public static StackPanel Create()
     {
-        var hint = new TextBlock { Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 12), Visibility = Visibility.Collapsed };
+        var hint = Hint("");
+        hint.Margin = new Thickness(16, 0, 16, 12);
+        hint.Visibility = Visibility.Collapsed;
         var open = TextButton(Strings.OpenStartupApps, () => ShellDialogs.Open("ms-settings:startupapps"));
         open.Margin = new Thickness(16, 0, 16, 12);
         open.Visibility = Visibility.Collapsed;
@@ -64,10 +66,6 @@ internal static class StartupOption
 
         _ = RunAsync(s => s.GetStateAsync());
 
-        var panel = new StackPanel();
-        panel.Children.Add(SettingRow(Strings.StartWithWindows, check));
-        panel.Children.Add(hint);
-        panel.Children.Add(open);
-        return panel;
+        return Vertical(0, SettingRow(Strings.StartWithWindows, check), hint, open);
     }
 }

@@ -95,7 +95,7 @@ public static class ImageEncoder
                 await output.WriteAsync(webp);
                 break;
             default:
-                var flat = await Task.Run(() => ImageOps.FlattenOnWhite(image));
+                var flat = await Task.Run(() => PixelAlpha.IsOpaque(image.Data) ? image : ImageOps.FlattenOnWhite(image));
                 using (var stream = new InMemoryRandomAccessStream())
                 {
                     await EncodeWicAsync(flat, stream, format, quality);

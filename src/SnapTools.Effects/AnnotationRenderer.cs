@@ -116,7 +116,9 @@ public static class AnnotationRenderer
             return;
         }
 
-        var geometry = s_strokeCache.GetValue(s, key => BuildSmoothPath(ds, key.Points.AsSpan()));
+        // El trazo que se está dibujando cambia con cada movimiento: guardarlo solo acumularía memoria nativa.
+        using var preview = s.Id < 0 ? BuildSmoothPath(ds, s.Points.AsSpan()) : null;
+        var geometry = preview ?? s_strokeCache.GetValue(s, key => BuildSmoothPath(ds, key.Points.AsSpan()));
         var style = StrokeStyleFor(s.Style.Dash);
         if (s.Highlighter)
         {
@@ -267,15 +269,18 @@ public static class AnnotationRenderer
         return new Vector2((float)Math.Ceiling(b.Width), (float)Math.Ceiling(b.Height));
     }
 
+    /// <summary>Fondo del texto, si lo tiene. También lo usa el editor mientras se escribe: así no salta al confirmar.</summary>
+    public static void DrawTextBackground(CanvasDrawingSession ds, Vector2 position, Vector2 size, TextStyle style)
+    {
+        if (style.Background is not { } background) return;
+        float pad = style.BackgroundPadding;
+        ds.FillRoundedRectangle(new Rect(position.X - pad, position.Y - pad, size.X + 2 * pad, size.Y + 2 * pad), pad, pad, ToColor(background));
+    }
+
     private static void DrawText(CanvasDrawingSession ds, TextObject t)
     {
         var layout = s_textCache.GetValue(t, key => CreateTextLayout(ds, key.Text, key.Style));
-        if (t.Style.Background is { } bg)
-        {
-            float pad = t.BackgroundPadding;
-            var rect = new Rect(t.Position.X - pad, t.Position.Y - pad, t.Size.X + 2 * pad, t.Size.Y + 2 * pad);
-            ds.FillRoundedRectangle(rect, pad, pad, ToColor(bg));
-        }
+        DrawTextBackground(ds, t.Position, t.Size, t.Style);
         if (t.Style.Outline is { } outline)
         {
             using var geometry = CanvasGeometry.CreateText(layout);

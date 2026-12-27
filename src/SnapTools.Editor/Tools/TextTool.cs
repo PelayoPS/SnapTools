@@ -28,18 +28,16 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
 
     public override InputSystemCursorShape Cursor => InputSystemCursorShape.IBeam;
 
-    public bool IsEditing => _box is not null;
-
     /// <summary>Se está editando un texto que ya estaba en el documento.</summary>
     public bool IsEditingExisting => _editing is not null;
 
-    public override void Deactivate() => CommitEdit();
+    public override void Deactivate() => CommitPending();
 
     public override void OnPressed(Vector2 p, Modifiers mods)
     {
-        if (IsEditing)
+        if (_box is not null)
         {
-            CommitEdit(); // clic fuera del cuadro: confirmar
+            CommitPending(); // clic fuera del cuadro: confirmar
             return;
         }
         if (State.HitTest(p, Canvas.Tolerance()) is TextObject existing) BeginEdit(existing.Position, existing);
@@ -48,7 +46,7 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
 
     public void BeginEdit(Vector2 position, TextObject? existing)
     {
-        CommitEdit();
+        CommitPending();
         _editing = existing;
         _position = position;
         _style = existing?.Style ?? StyleFactory.Text(Style);
@@ -82,11 +80,11 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
             if (e.Key == VirtualKey.Escape || (e.Key == VirtualKey.Enter && ctrl))
             {
                 e.Handled = true;
-                CommitEdit();
+                CommitPending();
                 Canvas.FocusCanvas();
             }
         };
-        _box.LostFocus += (_, _) => CommitEdit();
+        _box.LostFocus += (_, _) => CommitPending();
         _box.Loaded += (_, _) =>
         {
             _box?.Focus(FocusState.Programmatic);
@@ -106,7 +104,7 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
         Remeasure();
     }
 
-    public void CommitEdit()
+    public override void CommitPending()
     {
         if (_box is not { } box) return;
         _box = null; // evita la reentrada por LostFocus
@@ -139,12 +137,7 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
         Canvas.Invalidate();
     }
 
-    public override void OnViewChanged()
-    {
-        if (_box is not null) ApplyStyleToBox();
-    }
-
-    public override void CommitPending() => CommitEdit();
+    public override void OnViewChanged() => ApplyStyleToBox();
 
     private void ApplyStyleToBox()
     {
@@ -187,10 +180,7 @@ internal sealed class TextTool(EditorCanvas canvas) : EditorTool(canvas, ToolKin
     /// <summary>Mientras se escribe: fondo del texto (si lo tiene) y marco discontinuo de la zona editable.</summary>
     public override void DrawDocument(CanvasDrawingSession ds)
     {
-        if (_box is null || _style.Background is not { } bg) return;
-        float pad = _style.BackgroundPadding;
-        ds.FillRoundedRectangle(new Windows.Foundation.Rect(_position.X - pad, _position.Y - pad, _measured.X + 2 * pad, _measured.Y + 2 * pad),
-            pad, pad, AnnotationRenderer.ToColor(bg));
+        if (_box is not null) AnnotationRenderer.DrawTextBackground(ds, _position, _measured, _style);
     }
 
     public override void DrawScreen(CanvasDrawingSession ds)
