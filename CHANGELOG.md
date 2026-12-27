@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [1.0.0-alpha.8] - 2026-12-27
+
 ### Cambiado
 
 - El pixelado y el desenfoque de la censura ya no se calculan a partir de lo que tapan: pintan un mosaico o un difuminado
