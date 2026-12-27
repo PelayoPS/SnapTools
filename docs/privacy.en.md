@@ -69,9 +69,8 @@ installer adds the one needed to appear in *Installed apps*. Uninstalling remove
 
 ## Worth knowing before you share
 
-- **To hide sensitive data, use the solid box**, which is the default: it leaves no trace of what is underneath. With
-  pixelation and blur, the original pixels are not in the images you copy, save or drag either, but their rough shape
-  remains, and sometimes that is enough to guess a number or a word.
+- **Redaction cannot be undone** in the images you copy, save or drag. The box, the pixelation and the blur are painted
+  without using the pixels they cover, so nothing is left from which to guess the content.
 - **The history and `.snapt` projects keep the original image, neither redacted nor cropped**, so that you can go on
   editing it. When you save a project that is cropped or has redacted areas, SnapTools warns you and offers to save it
   without what you removed. Do not share a `.snapt` file if you did not choose that option.

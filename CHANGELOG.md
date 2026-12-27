@@ -6,9 +6,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Cambiado
 
-- La herramienta de censura empieza con la caja sólida, que no deja rastro de lo que tapa. Con el pixelado y el desenfoque
-  queda la forma aproximada, y a veces basta para adivinar un número o una palabra: el editor lo avisa al elegirlos. Si ya
-  habías usado la herramienta, se conserva el modo que tenías.
+- El pixelado y el desenfoque de la censura ya no se calculan a partir de lo que tapan: pintan un mosaico o un difuminado
+  del color que elijas. Antes conservaban la forma aproximada, y a veces bastaba para adivinar un número o una palabra. Las
+  imágenes que ya hayas compartido no cambian.
+- La herramienta de censura empieza con la caja sólida. Si ya la habías usado, se conserva el modo que tenías.
 - Los proyectos `.snapt` que guardas ya no llevan el título de la ventana capturada.
 
 ### Seguridad

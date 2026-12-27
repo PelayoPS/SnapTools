@@ -4,24 +4,20 @@ using SnapTools.Core.Document;
 namespace SnapTools.Core.Imaging;
 
 /// <summary>
-/// Filtros de censura sobre píxeles BGRA premultiplicados. Se ejecutan en la CPU sobre
-/// la zona exacta: son deterministas, se prueban sin GPU y garantizan que la salida no conserva los
-/// píxeles originales.
+/// Censura sobre píxeles BGRA premultiplicados, en la CPU y sobre la zona exacta. Ningún tipo lee lo que hay debajo: el
+/// resultado depende solo del color, la intensidad y la posición, así que no queda nada que deshacer ni que adivinar.
 /// <list type="bullet">
-/// <item>Caja sólida: color uniforme. La única que no deja ningún rastro de lo que tapa, y la de fábrica.</item>
-/// <item>Pixelado: cada bloque pasa a ser la media de sus píxeles más un pequeño desplazamiento
-/// (±6 niveles) derivado de una semilla aleatoria de la sesión.</item>
-/// <item>Desenfoque: media por bloques pequeños + desenfoque gaussiano aproximado + reescalado suave.</item>
+/// <item>Caja sólida: color uniforme.</item>
+/// <item>Pixelado: mosaico de tonos del color.</item>
+/// <item>Desenfoque: manchas suaves de tonos del color.</item>
 /// </list>
-/// El pixelado y el desenfoque conservan la forma aproximada: quien conozca la letra y su tamaño puede probar textos
-/// hasta dar con el que encaja. El desplazamiento lo dificulta, pero no lo impide. No sirven para contraseñas ni números.
+/// Un pixelado o un desenfoque de verdad (medias de los píxeles) conserva la forma aproximada: conociendo la letra y su
+/// tamaño se pueden probar textos hasta dar con el que encaja, aunque se añada ruido.
 /// </summary>
 public static class RedactionFilters
 {
-    /// <summary>Semilla secreta de la sesión: estable mientras se edita, impredecible desde fuera.</summary>
-    private static readonly int SessionSeed = System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue);
-
-    public const int PixelateJitter = 6;
+    /// <summary>Cuánto se aclara (o se oscurece, si el color es claro) el tono más alejado del color elegido.</summary>
+    private const float MaxShade = 0.4f;
 
     /// <summary>Aplica la censura a la zona <paramref name="area"/> de <paramref name="image"/> (recortada a la imagen).</summary>
     public static void Apply(PixelBuffer image, Geometry.PixelRect area, RedactionKind kind, float strength, ArgbColor color)
@@ -32,164 +28,61 @@ public static class RedactionFilters
         Apply(span, r.Width, r.Height, image.Stride, kind, strength, color);
     }
 
-    /// <summary>Aplica la censura a un bloque de píxeles (<paramref name="pixels"/> empieza en la esquina superior izquierda).</summary>
+    /// <summary>Tapa un bloque de píxeles (<paramref name="pixels"/> empieza en la esquina superior izquierda). Solo escribe en él.</summary>
     public static void Apply(Span<byte> pixels, int width, int height, int stride, RedactionKind kind, float strength, ArgbColor color)
     {
         if (width <= 0 || height <= 0) return;
-        strength = Math.Clamp(strength, RedactionObject.MinStrength, RedactionObject.MaxStrength);
-        switch (kind)
-        {
-            case RedactionKind.Pixelate:
-                Pixelate(pixels, width, height, stride, Math.Max(2, (int)MathF.Round(strength)), SessionSeed);
-                break;
-            case RedactionKind.Blur:
-                Blur(pixels, width, height, stride, strength);
-                break;
-            default:
-                Fill(pixels, width, height, stride, color);
-                break;
-        }
-    }
-
-    public static void Fill(Span<byte> pixels, int width, int height, int stride, ArgbColor color)
-    {
-        // Opaca siempre: una caja semitransparente dejaría ver lo de debajo.
-        uint value = color.WithAlpha(255).ToBgra();
+        int cell = Math.Max(2, (int)MathF.Round(Math.Clamp(strength, RedactionObject.MinStrength, RedactionObject.MaxStrength)));
+        color = color.WithAlpha(255); // opaca siempre: una censura semitransparente dejaría ver lo de debajo
+        bool dark = color.R * 299 + color.G * 587 + color.B * 114 < 128_000;
         for (int y = 0; y < height; y++)
         {
             var row = MemoryMarshal.Cast<byte, uint>(pixels.Slice(y * stride, width * 4));
-            row.Fill(value);
+            switch (kind)
+            {
+                case RedactionKind.Pixelate:
+                    for (int x = 0; x < width; x++) row[x] = x % cell == 0 ? Shade(color, dark, Noise(x / cell, y / cell)) : row[x - 1];
+                    break;
+                case RedactionKind.Blur:
+                    for (int x = 0; x < width; x++) row[x] = Shade(color, dark, SmoothNoise((float)x / cell, (float)y / cell));
+                    break;
+                default:
+                    row.Fill(color.ToBgra());
+                    break;
+            }
         }
     }
 
-    /// <summary>Pixelado. <paramref name="jitterSeed"/> = 0 desactiva el desplazamiento (solo para tests).</summary>
-    public static void Pixelate(Span<byte> pixels, int width, int height, int stride, int block, int jitterSeed = 0)
+    /// <summary>El color, llevado hacia el blanco o el negro en proporción a <paramref name="amount"/> (0 a 1).</summary>
+    private static uint Shade(ArgbColor color, bool lighten, float amount)
     {
-        for (int by = 0; by < height; by += block)
-        {
-            int bh = Math.Min(block, height - by);
-            for (int bx = 0; bx < width; bx += block)
-            {
-                int bw = Math.Min(block, width - bx);
-                long b = 0, g = 0, r = 0, a = 0;
-                for (int y = by; y < by + bh; y++)
-                {
-                    int i = y * stride + bx * 4;
-                    for (int x = 0; x < bw; x++, i += 4)
-                    {
-                        b += pixels[i];
-                        g += pixels[i + 1];
-                        r += pixels[i + 2];
-                        a += pixels[i + 3];
-                    }
-                }
-                int n = bw * bh;
-                int ma = (int)((a + n / 2) / n);
-                int jitter = jitterSeed == 0 ? 0 : Jitter(jitterSeed, bx / block, by / block) * ma / 255;
-                byte mb = Channel(b, n, jitter, ma), mg = Channel(g, n, jitter, ma), mr = Channel(r, n, jitter, ma);
-                for (int y = by; y < by + bh; y++)
-                {
-                    int i = y * stride + bx * 4;
-                    for (int x = 0; x < bw; x++, i += 4)
-                    {
-                        pixels[i] = mb;
-                        pixels[i + 1] = mg;
-                        pixels[i + 2] = mr;
-                        pixels[i + 3] = (byte)ma;
-                    }
-                }
-            }
-        }
+        byte Mix(byte c) => (byte)(c + ((lighten ? 255 : 0) - c) * amount * MaxShade + 0.5f);
+        return ArgbColor.FromRgb(Mix(color.R), Mix(color.G), Mix(color.B)).ToBgra();
+    }
+
+    /// <summary>Ruido entre los cuatro puntos más cercanos de la cuadrícula, sin esquinas a la vista.</summary>
+    private static float SmoothNoise(float x, float y)
+    {
+        int x0 = (int)x, y0 = (int)y;
+        float tx = Ease(x - x0), ty = Ease(y - y0);
+        float top = float.Lerp(Noise(x0, y0), Noise(x0 + 1, y0), tx);
+        float bottom = float.Lerp(Noise(x0, y0 + 1), Noise(x0 + 1, y0 + 1), tx);
+        return float.Lerp(top, bottom, ty);
+
+        static float Ease(float t) => t * t * (3 - 2 * t);
     }
 
     /// <summary>
-    /// Desenfoque: se reduce la zona promediando bloques de <c>factor</c> píxeles, se
-    /// desenfoca la versión reducida (tres pasadas de caja ≈ gaussiano) y se amplía con
-    /// interpolación bilineal.
+    /// Valor entre 0 y 1 que parece al azar pero depende solo de la posición: la censura no cambia al editar ni al reabrir
+    /// el proyecto. No hace falta que sea secreto, porque no sale de lo que tapa.
     /// </summary>
-    public static void Blur(Span<byte> pixels, int width, int height, int stride, float radius)
+    private static float Noise(int x, int y)
     {
-        int factor = Math.Max(2, (int)MathF.Round(radius / 3));
-        int sw = (width + factor - 1) / factor, sh = (height + factor - 1) / factor;
-        var small = new float[sw * sh * 4];
-
-        // 1. Reducción por media de bloques.
-        for (int sy = 0; sy < sh; sy++)
-        {
-            for (int sx = 0; sx < sw; sx++)
-            {
-                int x0 = sx * factor, y0 = sy * factor;
-                int x1 = Math.Min(width, x0 + factor), y1 = Math.Min(height, y0 + factor);
-                float b = 0, g = 0, r = 0, a = 0;
-                for (int y = y0; y < y1; y++)
-                {
-                    int i = y * stride + x0 * 4;
-                    for (int x = x0; x < x1; x++, i += 4)
-                    {
-                        b += pixels[i];
-                        g += pixels[i + 1];
-                        r += pixels[i + 2];
-                        a += pixels[i + 3];
-                    }
-                }
-                float n = (x1 - x0) * (y1 - y0);
-                int o = (sy * sw + sx) * 4;
-                small[o] = b / n;
-                small[o + 1] = g / n;
-                small[o + 2] = r / n;
-                small[o + 3] = a / n;
-            }
-        }
-
-        // 2. Desenfoque de caja en tres pasadas sobre la versión reducida.
-        int boxRadius = Math.Max(1, (int)MathF.Round(radius / factor / 1.5f));
-        var temp = new float[small.Length];
-        for (int pass = 0; pass < 3; pass++)
-        {
-            ImageOps.BoxBlur(small, temp, sw, sh, boxRadius, horizontal: true, channels: 4);
-            ImageOps.BoxBlur(temp, small, sw, sh, boxRadius, horizontal: false, channels: 4);
-        }
-
-        // 3. Ampliación bilineal (centros de bloque alineados).
-        for (int y = 0; y < height; y++)
-        {
-            float fy = Math.Clamp((y + 0.5f) / factor - 0.5f, 0, sh - 1);
-            int y0 = (int)fy, y1 = Math.Min(sh - 1, y0 + 1);
-            float ty = fy - y0;
-            int row = y * stride;
-            for (int x = 0; x < width; x++)
-            {
-                float fx = Math.Clamp((x + 0.5f) / factor - 0.5f, 0, sw - 1);
-                int x0 = (int)fx, x1 = Math.Min(sw - 1, x0 + 1);
-                float tx = fx - x0;
-                int i00 = (y0 * sw + x0) * 4, i10 = (y0 * sw + x1) * 4, i01 = (y1 * sw + x0) * 4, i11 = (y1 * sw + x1) * 4;
-                int o = row + x * 4;
-                for (int c = 0; c < 4; c++)
-                {
-                    float top = small[i00 + c] + (small[i10 + c] - small[i00 + c]) * tx;
-                    float bottom = small[i01 + c] + (small[i11 + c] - small[i01 + c]) * tx;
-                    pixels[o + c] = (byte)Math.Clamp((int)(top + (bottom - top) * ty + 0.5f), 0, 255);
-                }
-                // Premultiplicado válido: ningún canal de color por encima de alfa.
-                byte alpha = pixels[o + 3];
-                if (pixels[o] > alpha) pixels[o] = alpha;
-                if (pixels[o + 1] > alpha) pixels[o + 1] = alpha;
-                if (pixels[o + 2] > alpha) pixels[o + 2] = alpha;
-            }
-        }
-    }
-
-    private static byte Channel(long sum, int n, int jitter, int alpha) => (byte)Math.Clamp((int)((sum + n / 2) / n) + jitter, 0, alpha);
-
-    /// <summary>Desplazamiento pseudoaleatorio en [−6, 6] por bloque (hash de la semilla y la posición).</summary>
-    private static int Jitter(int seed, int bx, int by)
-    {
-        uint h = (uint)seed;
-        h ^= (uint)bx * 0x9E3779B1u;
+        uint h = (uint)x * 0x9E3779B1u;
         h = (h ^ (h >> 15)) * 0x85EBCA77u;
-        h ^= (uint)by * 0xC2B2AE3Du;
+        h ^= (uint)(y + 1) * 0xC2B2AE3Du;
         h = (h ^ (h >> 13)) * 0x27D4EB2Fu;
         h ^= h >> 16;
-        return (int)(h % (2 * PixelateJitter + 1)) - PixelateJitter;
+        return (h & 0xFFFF) / 65535f;
     }
 }

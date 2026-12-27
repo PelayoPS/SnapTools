@@ -24,69 +24,49 @@ public class RedactionAndPresentationTests
         return image;
     }
 
-    [Fact]
-    public void Pixelate_fills_each_block_with_its_average()
+    /// <summary>La garantía de la censura: tapar dos cosas distintas da exactamente lo mismo.</summary>
+    [Theory]
+    [InlineData(RedactionKind.Solid, 12)]
+    [InlineData(RedactionKind.Pixelate, RedactionObject.MinStrength)]
+    [InlineData(RedactionKind.Pixelate, 12)]
+    [InlineData(RedactionKind.Blur, RedactionObject.MinStrength)]
+    [InlineData(RedactionKind.Blur, 12)]
+    public void Redaction_does_not_depend_on_what_it_hides(RedactionKind kind, float strength)
     {
-        var image = new PixelBuffer(4, 2);
-        image.SetPixel(0, 0, 0xFF000000);
-        image.SetPixel(1, 0, 0xFF646464);
-        image.SetPixel(0, 1, 0xFFC8C8C8);
-        image.SetPixel(1, 1, 0xFF646464); // media = 100 (0x64)
-        RedactionFilters.Pixelate(image.Data, 2, 2, image.Stride, 2); // sin desplazamiento
-        for (int y = 0; y < 2; y++)
-        {
-            for (int x = 0; x < 2; x++) image.GetPixel(x, y).ShouldBe(0xFF646464u);
-        }
-        image.GetPixel(2, 0).ShouldBe(0u); // fuera de la zona, sin tocar
+        var area = new PixelRect(5, 7, 50, 40);
+        PixelBuffer[] images = [Noise(64, 64, 1), Noise(64, 64, 2), new PixelBuffer(64, 64)];
+        foreach (var image in images) RedactionFilters.Apply(image, area, kind, strength, ArgbColor.Red);
+        images[1].Crop(area).Data.ShouldBe(images[0].Crop(area).Data);
+        images[2].Crop(area).Data.ShouldBe(images[0].Crop(area).Data); // también sobre una zona transparente
+        images[0].GetPixel(4, 7).ShouldBe(Noise(64, 64, 1).GetPixel(4, 7)); // fuera de la zona, sin tocar
     }
 
     [Fact]
-    public void Pixelate_handles_partial_blocks_at_the_edges()
+    public void Pixelate_paints_blocks_of_different_shades()
     {
-        var image = Noise(10, 7);
+        var image = Noise(40, 27);
         RedactionFilters.Apply(image, image.Bounds, RedactionKind.Pixelate, 4, ArgbColor.Black);
-        image.GetPixel(8, 5).ShouldBe(image.GetPixel(9, 6)); // bloque parcial 2×3
         image.GetPixel(0, 0).ShouldBe(image.GetPixel(3, 3));
+        image.GetPixel(36, 24).ShouldBe(image.GetPixel(39, 26)); // bloque parcial
+        Shades(image).ShouldBeGreaterThan(20);
     }
 
-    [Fact]
-    public void Pixelate_jitter_is_small_stable_and_never_breaks_premultiplication()
-    {
-        var plain = Noise(64, 64, 3);
-        var jittered = plain.Clone();
-        RedactionFilters.Pixelate(plain.Data, 64, 64, plain.Stride, 8);
-        RedactionFilters.Pixelate(jittered.Data, 64, 64, jittered.Stride, 8, jitterSeed: 99);
-        var again = Noise(64, 64, 3);
-        RedactionFilters.Pixelate(again.Data, 64, 64, again.Stride, 8, jitterSeed: 99);
-
-        again.Data.ShouldBe(jittered.Data); // misma semilla, mismo resultado
-        int changed = 0;
-        for (int i = 0; i < plain.Data.Length; i += 4)
-        {
-            Math.Abs(plain.Data[i] - jittered.Data[i]).ShouldBeLessThanOrEqualTo(RedactionFilters.PixelateJitter);
-            jittered.Data[i].ShouldBeLessThanOrEqualTo(jittered.Data[i + 3]);
-            if (plain.Data[i] != jittered.Data[i]) changed++;
-        }
-        changed.ShouldBeGreaterThan(0);
-    }
-
-    [Fact]
-    public void Blur_removes_detail_and_stays_premultiplied()
+    [Theory]
+    [InlineData("#000000")]
+    [InlineData("#FFFFFF")]
+    [InlineData("#E81123")]
+    public void Blur_paints_soft_shades(string hex)
     {
         var image = Noise(64, 64);
-        var original = image.Clone();
-        RedactionFilters.Apply(image, image.Bounds, RedactionKind.Blur, 12, ArgbColor.Black);
-        int same = 0;
-        double variance = 0;
-        for (int i = 0; i < image.Data.Length; i += 4)
-        {
-            if (image.Data[i] == original.Data[i]) same++;
-            variance += Math.Pow(image.Data[i] - 127.5, 2);
-            image.Data[i].ShouldBeLessThanOrEqualTo(image.Data[i + 3]);
-        }
-        (same / (64.0 * 64)).ShouldBeLessThan(0.05);
-        (variance / (64 * 64)).ShouldBeLessThan(400); // el ruido (~5400) queda casi plano
+        ArgbColor.TryParse(hex, out var color).ShouldBeTrue();
+        RedactionFilters.Apply(image, image.Bounds, RedactionKind.Blur, 12, color.WithAlpha(10));
+        Shades(image).ShouldBeGreaterThan(20);
+        for (int i = 0; i < image.Data.Length; i += 4) image.Data[i + 3].ShouldBe((byte)255);
+        for (int x = 1; x < 64; x++) Math.Abs(image.Data[x * 4] - image.Data[x * 4 - 4]).ShouldBeLessThan(20); // sin saltos
     }
+
+    private static int Shades(PixelBuffer image) =>
+        System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(image.Data).ToArray().Distinct().Count();
 
     [Fact]
     public void Solid_box_is_opaque_even_with_transparent_color()
@@ -153,7 +133,7 @@ public class RedactionAndPresentationTests
         s.SaveFormat.ShouldBe(ExportFormat.Png);
         s.Editor.Presentation.ShouldNotBeNull();
         var style = ToolStyleSettings.DefaultFor(ToolKind.Redact);
-        style.Redaction.ShouldBe(RedactionKind.Solid); // la única que no deja rastro
+        style.Redaction.ShouldBe(RedactionKind.Solid);
         style.Color.ShouldBe("#000000");
         new ToolStyleSettings { RedactionStrength = 0 }.Normalize().RedactionStrength.ShouldBe(RedactionObject.MinStrength);
         new PresentationSettings { BorderColor = "nope", BorderWidth = 0 }.Normalize().BorderColor.ShouldBe("#202020");

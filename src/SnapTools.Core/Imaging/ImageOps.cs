@@ -222,32 +222,22 @@ public static class ImageOps
         Array.Fill(profile, 1f, start, size);
         for (int pass = 0; pass < 3; pass++)
         {
-            BoxBlur(profile, temp, length, 1, radius, horizontal: true);
+            BoxBlur(profile, temp, radius);
             (profile, temp) = (temp, profile);
         }
         return profile;
     }
 
-    /// <summary>Una pasada de desenfoque de caja en una dirección, con cada canal por separado.</summary>
-    internal static void BoxBlur(float[] src, float[] dst, int w, int h, int r, bool horizontal, int channels = 1)
+    /// <summary>Una pasada de desenfoque de caja.</summary>
+    private static void BoxBlur(float[] src, float[] dst, int radius)
     {
-        int lines = horizontal ? h : w, len = horizontal ? w : h;
-        int step = (horizontal ? 1 : w) * channels, lineStep = (horizontal ? w : 1) * channels;
-        float norm = 1f / (2 * r + 1);
-        for (int line = 0; line < lines; line++)
+        int last = src.Length - 1;
+        float norm = 1f / (2 * radius + 1), sum = 0;
+        for (int k = -radius; k <= radius; k++) sum += src[Math.Clamp(k, 0, last)];
+        for (int i = 0; i <= last; i++)
         {
-            for (int c = 0; c < channels; c++)
-            {
-                int start = line * lineStep + c;
-                float sum = 0;
-                for (int k = -r; k <= r; k++) sum += src[start + Math.Clamp(k, 0, len - 1) * step];
-                for (int i = 0; i < len; i++)
-                {
-                    dst[start + i * step] = sum * norm;
-                    int add = Math.Min(len - 1, i + r + 1), remove = Math.Max(0, i - r);
-                    sum += src[start + add * step] - src[start + remove * step];
-                }
-            }
+            dst[i] = sum * norm;
+            sum += src[Math.Min(last, i + radius + 1)] - src[Math.Max(0, i - radius)];
         }
     }
 }
