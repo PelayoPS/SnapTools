@@ -88,6 +88,13 @@ public static class FileNamer
         var invalid = Path.GetInvalidFileNameChars();
         var sb = new StringBuilder(name.Length);
         foreach (var c in name) sb.Append(Array.IndexOf(invalid, c) >= 0 ? '_' : c);
-        return Truncate(sb.ToString().Trim().TrimEnd('.'), MaxLength).TrimEnd(' ', '.');
+        var result = Truncate(sb.ToString().Trim().TrimEnd('.'), MaxLength).TrimEnd(' ', '.');
+        return IsDevice(result.Split('.')[0].TrimEnd()) ? "_" + result : result;
     }
+
+    /// <summary>Nombres que Windows reserva, también con extensión: lo guardado en "NUL.png" se perdería.</summary>
+    private static bool IsDevice(string name) =>
+        name.ToUpperInvariant() is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$"
+            or ['C', 'O', 'M', (>= '0' and <= '9') or '¹' or '²' or '³']
+            or ['L', 'P', 'T', (>= '0' and <= '9') or '¹' or '²' or '³'];
 }

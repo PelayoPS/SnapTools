@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using SnapTools.Core.Imaging;
 using SnapTools.Core.Localization;
 
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)] // libwebp.dll va junto al ejecutable
+
 namespace SnapTools.Services.Export;
 
 /// <summary>

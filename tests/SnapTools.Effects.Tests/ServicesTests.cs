@@ -188,6 +188,15 @@ public sealed class ServicesTests : IDisposable
         FileNamer.Build("{date}_{TIME}_{app}_{window_title}_{width}x{height}_{Counter}", info, 640, 480).ShouldBe(expected);
     }
 
+    [Theory]
+    [InlineData("NUL", "_NUL")]
+    [InlineData("com1.informe", "_com1.informe")]
+    [InlineData("aux .txt", "_aux .txt")]
+    [InlineData("Consola", "Consola")]
+    [InlineData("COM10", "COM10")]
+    public void Los_nombres_reservados_por_Windows_no_se_usan(string title, string expected) =>
+        FileNamer.Build("{titulo_ventana}", new CaptureInfo(DateTime.Now, CaptureKind.Window, "app", title), 1, 1).ShouldBe(expected);
+
     [Fact]
     public void A_long_title_never_eats_the_rest_of_the_name()
     {
