@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [1.0.0-rc.1] - 2026-12-28
+
 ### Cambiado
 
 - Interfaz renovada. En el editor, las herramientas pasan a una barra vertical a la izquierda y las órdenes, a la barra de

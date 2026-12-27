@@ -10,7 +10,8 @@ Ligera, rápida, privada y siempre a mano en la bandeja del sistema. Gratuita, d
 
 ![Editor de SnapTools con una flecha, un texto, un rectángulo, un resaltado y dos datos censurados](docs/img/editor.png)
 
-> **Estado:** versión de prueba (alfa). Aún no se ha probado en otros equipos y no está firmada.
+> **Estado:** candidata a la 1.0.0: solo se corregirán fallos hasta la definitiva.
+> Aún no se ha probado en otros equipos y no está firmada.
 > Las novedades de cada versión están en los [cambios](CHANGELOG.md).
 
 [Qué hace](#qué-hace) · [Requisitos](#requisitos) · [Instalar](#instalar) · [Actualizar](#actualizar) ·

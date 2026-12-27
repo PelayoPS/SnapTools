@@ -10,7 +10,8 @@ Light, fast, private and always at hand in the notification area. Free, open sou
 
 ![SnapTools editor with an arrow, a text, a rectangle, a highlight and two redacted fields](docs/img/editor.en.png)
 
-> **Status:** test version (alpha). It has not been tested on other computers yet and it is not signed.
+> **Status:** release candidate for 1.0.0: only bug fixes until the final version.
+> It has not been tested on other computers yet and it is not signed.
 > What is new in each version is in the [changelog](CHANGELOG.md) (in Spanish).
 
 [Features](#features) · [Requirements](#requirements) · [Install](#install) · [Update](#update) · [User guide](#user-guide) ·
