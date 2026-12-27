@@ -22,7 +22,8 @@ Ligera, rápida, privada y siempre a mano en la bandeja del sistema. Gratuita, d
 - **Captura** una región, una ventana (también tapada o minimizada), un monitor o todos, con temporizador si hace
   falta. Lupa con el color de cada píxel, imán a los bordes de las ventanas y repetición de la última región.
 - **Anota** con flechas, formas, texto, resaltador, contadores numerados y foco. Todo se puede volver a editar.
-- **Censura** con pixelado, desenfoque o caja sólida. En lo que copias o guardas no quedan los píxeles originales.
+- **Censura** con caja sólida, pixelado o desenfoque. En lo que copias o guardas no quedan los píxeles originales; para
+  datos delicados, usa la caja sólida.
 - **Guarda** en PNG, JPEG, WebP o BMP, copia, arrastra a otra aplicación o fija la imagen en pantalla.
 - **Copia el texto** de una captura (OCR) sin enviar nada a ningún sitio.
 - **Historial** con búsqueda y recuperación del trabajo tras un cierre inesperado.
@@ -185,7 +186,7 @@ GitHub Actions compila, prueba y publica. No hay que subir ningún archivo a man
 | Cuándo | Qué hace |
 |---|---|
 | Al subir a `main` o abrir un pull request ([`ci.yml`](.github/workflows/ci.yml)) | Busca dependencias con vulnerabilidades conocidas, pasa todas las pruebas, empaqueta y prueba el instalador. Deja el resultado como artefacto |
-| Al subir una etiqueta `v*` ([`release.yml`](.github/workflows/release.yml)) | Espera la aprobación, prueba, empaqueta, abre la app sacada del ZIP, prueba el instalador, lo firma para *Actualizar*, comprueba el SHA-256 de la descarga y **publica la versión** |
+| Al subir una etiqueta `v*` ([`release.yml`](.github/workflows/release.yml)) | Prueba, empaqueta, abre la app sacada del ZIP y prueba el instalador. Después espera la aprobación y, en otra máquina, lo firma para *Actualizar*, comprueba el SHA-256 de la descarga y **publica la versión** |
 | Cada semana ([Dependabot](.github/dependabot.yml)) | Propone actualizar las dependencias con un pull request |
 
 **Para publicar una versión**, sube su etiqueta desde `main` y aprueba la publicación:
@@ -195,7 +196,7 @@ git tag v1.2.0
 git push origin v1.2.0
 ```
 
-GitHub se queda esperando antes de empezar. En *Actions*, abre esa ejecución de *Release*, pulsa *Review deployments*,
+Cuando termina de probar y empaquetar, GitHub se queda esperando. En *Actions*, abre esa ejecución de *Release*, pulsa *Review deployments*,
 marca `release` y aprueba. Sin aprobación no se publica nada, y la espera caduca a los 30 días.
 
 - **El número sale de la etiqueta**: no se cambia en ningún archivo. Lo que se compila a mano se llama `1.0.0-dev`.
@@ -206,8 +207,8 @@ marca `release` y aprueba. Sin aprobación no se publica nada, y la espera caduc
 - Si algo falla, no se publica nada. Lo que no detectan las pruebas sí puede salir: prueba la app antes de etiquetar.
 - Para ensayarlo sin publicar: *Actions → Release → Run workflow*. También hay que aprobarlo.
 
-Para firmar hacen falta los secretos `SIGNING_PFX` (en Base64) y `SIGNING_PFX_PASSWORD` en el entorno `release`, y quitar
-de este README el aviso de que el programa no está firmado; de las notas de cada versión se quita solo. Sin ellos se
+Para firmar hacen falta los secretos `SIGNING_PFX` (en Base64) y `SIGNING_PFX_PASSWORD` en el entorno
+`build-signing`, y quitar de este README el aviso de que el programa no está firmado; de las notas de cada versión se quita solo. Sin ellos se
 publican el instalador y el ZIP, sin firmar. Con firma, las definitivas llevan también el MSIX, y quedan los manifiestos de winget como artefacto, para enviarlos a mano.
 
 #### La clave de «Actualizar»

@@ -21,7 +21,8 @@ Light, fast, private and always at hand in the notification area. Free, open sou
 - **Capture** a region, a window (even if covered or minimized), one monitor or all of them, with a timer if you need
   it. Magnifier with the color of each pixel, snapping to window edges, and repeat last region.
 - **Annotate** with arrows, shapes, text, highlighter, numbered steps and spotlight. Everything stays editable.
-- **Redact** by pixelating, blurring or covering with a solid box. The original pixels are not in what you copy or save.
+- **Redact** by covering with a solid box, pixelating or blurring. The original pixels are not in what you copy or save;
+  for sensitive data, use the solid box.
 - **Save** as PNG, JPEG, WebP or BMP, copy, drag to another app or pin the image to the screen.
 - **Copy the text** in a capture (OCR) without sending anything anywhere.
 - **History** with search, and recovery of your work after an unexpected exit.
@@ -183,7 +184,7 @@ GitHub Actions builds, tests and publishes. No file has to be uploaded by hand.
 | When | What it does |
 |---|---|
 | On a push to `main` or a pull request ([`ci.yml`](.github/workflows/ci.yml)) | Looks for dependencies with known vulnerabilities, runs all the tests, packages the app and tests the installer. Leaves the result as an artifact |
-| On pushing a `v*` tag ([`release.yml`](.github/workflows/release.yml)) | Waits for approval, tests, packages, opens the app taken from the ZIP, tests the installer, signs it for *Update*, checks the SHA-256 of the download and **publishes the version** |
+| On pushing a `v*` tag ([`release.yml`](.github/workflows/release.yml)) | Tests, packages, opens the app taken from the ZIP and tests the installer. Then it waits for approval and, on another machine, signs it for *Update*, checks the SHA-256 of the download and **publishes the version** |
 | Every week ([Dependabot](.github/dependabot.yml)) | Proposes dependency updates with a pull request |
 
 **To publish a version**, push its tag from `main` and approve the release:
@@ -193,7 +194,7 @@ git tag v1.2.0
 git push origin v1.2.0
 ```
 
-GitHub waits before starting. In *Actions*, open that *Release* run, choose *Review deployments*, tick `release` and
+When testing and packaging finish, GitHub waits. In *Actions*, open that *Release* run, choose *Review deployments*, tick `release` and
 approve. Without approval nothing is published, and the wait expires after 30 days.
 
 - **The number comes from the tag**: no file has to change. What you build by hand is called `1.0.0-dev`.
@@ -204,8 +205,8 @@ approve. Without approval nothing is published, and the wait expires after 30 da
 - If something fails, nothing is published. What the tests do not catch can still get out: try the app before tagging.
 - To rehearse without publishing: *Actions → Release → Run workflow*. It needs approval too.
 
-Signing needs the secrets `SIGNING_PFX` (in Base64) and `SIGNING_PFX_PASSWORD` in the `release` environment, and removing
-the notice that the program is not signed from this README; the notes of each version drop it on their own. Without them
+Signing needs the secrets `SIGNING_PFX` (in Base64) and `SIGNING_PFX_PASSWORD` in the `build-signing`
+environment, and removing the notice that the program is not signed from this README; the notes of each version drop it on their own. Without them
 the installer and the ZIP are published unsigned. When signed, final versions also carry the MSIX, and the winget manifests are left as an artifact, to submit by hand.
 
 #### The "Update" key

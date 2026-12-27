@@ -13,7 +13,7 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 # Por etiqueta: en un grupo común, una versión nueva cancelaría a la que espera su aprobación.
 concurrency: release-${{ github.ref }}
@@ -23,22 +23,25 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   TAG: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
 
+# En dos máquinas: la que ejecuta código de terceros (paquetes de NuGet, tests, instalador) no ve la clave de las
+# actualizaciones ni puede escribir en el repositorio.
 jobs:
-  release:
+  build:
     runs-on: windows-latest
-    # Los secretos de la firma viven en este entorno, que pide aprobación a mano antes de empezar:
+    # Secretos opcionales de este entorno, para firmar los programas mientras se empaquetan:
     #   SIGNING_PFX           certificado .pfx en Base64
     #   SIGNING_PFX_PASSWORD  su contraseña
     # Sin ellos salen el instalador y el ZIP, sin firmar: Windows no instala un MSIX sin firma.
-    #   UPDATE_SIGNING_KEY    clave privada (PEM) de packaging/new-update-key.ps1, para el botón «Actualizar»
-    environment: release
+    environment: build-signing
+    outputs:
+      signed: ${{ steps.package.outputs.signed }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # los cambios se sacan de las etiquetas y los commits anteriores
-          persist-credentials: false # el permiso de escritura es solo para el paso que publica
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -64,6 +67,7 @@ jobs:
           dotnet test --project tests/SnapTools.Effects.Tests -c Release
 
       - name: Empaquetar y firmar
+        id: package
         shell: pwsh
         env:
           SIGNING_PFX: ${{ secrets.SIGNING_PFX }}
@@ -83,6 +87,7 @@ jobs:
           finally {
             if ($pfx) { Remove-Item $pfx }
           }
+          "signed=$([bool]$pfx)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
 
       # Con lo que sale del ZIP, que es lo que abrirá la gente.
       - name: Humo de la app extraída del ZIP
@@ -102,7 +107,46 @@ jobs:
         shell: pwsh
         run: ./packaging/test-installer.ps1 -Installer "artifacts/SnapTools-$env:ReleaseVersion-setup-win-x64.exe"
 
-      # Va en su propio paso para que nada más de la compilación vea la clave.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SnapTools
+          path: |
+            artifacts/SnapTools-*
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+
+      # Para winget-pkgs: "winget validate" y "wingetcreate submit" con esta carpeta, una vez publicada la versión.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget
+          path: artifacts/winget
+          if-no-files-found: ignore
+
+  publish:
+    needs: build
+    runs-on: windows-latest
+    # Pide aprobación a mano antes de empezar. Su secreto:
+    #   UPDATE_SIGNING_KEY    clave privada (PEM) de packaging/new-update-key.ps1, para el botón «Actualizar»
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      # Aquí no se compila ni se restaura nada: solo se usan los scripts del repositorio y lo que ya se ha probado.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # los cambios se sacan de las etiquetas y los commits anteriores
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SnapTools
+          path: artifacts
+
+      # La etiqueta ya la ha comprobado el otro trabajo.
+      - name: Tomar la versión de la etiqueta
+        shell: pwsh
+        run: '"ReleaseVersion=$($env:TAG.Substring(1))" >> $env:GITHUB_ENV'
+
       - name: Firmar el instalador para «Actualizar»
         shell: pwsh
         env:
@@ -119,7 +163,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          SIGNED: ${{ secrets.SIGNING_PFX != '' }}
+          SIGNED: ${{ needs.build.outputs.signed }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $state = gh release list --limit 100 --json tagName,isDraft | ConvertFrom-Json | Where-Object tagName -eq $env:TAG
@@ -141,10 +185,3 @@ jobs:
 
           if ($env:GITHUB_EVENT_NAME -eq 'push') { gh release edit $env:TAG --draft=false }
           else { gh release delete $env:TAG --yes }
-
-      # Para winget-pkgs: "winget validate" y "wingetcreate submit" con esta carpeta, una vez publicada la versión.
-      - uses: actions/upload-artifact@v7
-        with:
-          name: winget
-          path: artifacts/winget
-          if-no-files-found: ignore
