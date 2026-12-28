@@ -3,15 +3,14 @@
 [Español](README.md) · **English**
 
 [![CI](https://github.com/PelayoPS/SnapTools/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PelayoPS/SnapTools/actions/workflows/ci.yml)
-[![Latest version](https://img.shields.io/github/v/release/PelayoPS/SnapTools?include_prereleases&label=version)](https://github.com/PelayoPS/SnapTools/releases)
+[![Latest version](https://img.shields.io/github/v/release/PelayoPS/SnapTools?label=version)](https://github.com/PelayoPS/SnapTools/releases/latest)
 
 A native Windows app to capture, annotate, redact and save screenshots.
 Light, fast, private and always at hand in the notification area. Free, open source, and available in English and Spanish.
 
 ![SnapTools editor with an arrow, a text, a rectangle, a highlight and two redacted fields](docs/img/editor.en.png)
 
-> **Status:** release candidate for 1.0.0: only bug fixes until the final version.
-> It has not been tested on other computers yet and it is not signed.
+> **Status:** stable version (1.0). It is not signed.
 > What is new in each version is in the [changelog](CHANGELOG.md) (in Spanish).
 
 [Features](#features) · [Requirements](#requirements) · [Install](#install) · [Update](#update) · [User guide](#user-guide) ·
@@ -33,7 +32,7 @@ When idle it uses about 6 MB of memory: the editor is a separate process that on
 
 ## Requirements
 
-- Windows 11, or Windows 10 version 2004 (build 19041) or later. It has not been tested on Windows 10 yet.
+- Windows 11, or Windows 10 version 2004 (build 19041) or later.
 - A 64-bit (x64) processor.
 - To copy text, a Windows language with optical character recognition support.
 
@@ -41,7 +40,7 @@ It needs no administrator rights and nothing else to install.
 
 ## Install
 
-On the [releases](../../releases) page, in the one marked *Latest* (or the first one, if there is none), download
+On the [latest version](../../releases/latest) page, download
 one of these two files from *Assets*:
 
 | | Installer | Portable |

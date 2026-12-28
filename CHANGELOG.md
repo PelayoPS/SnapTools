@@ -4,14 +4,47 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
-## [1.0.0-rc.2] - 2026-12-28
+## [1.0.0] - 2026-12-28
 
-### Corregido
+Primera versión estable de SnapTools: capturar, anotar, censurar y compartir la pantalla, sin cuentas ni telemetría.
+
+### Añadido
+
+- **Captura** de una región, una ventana (también tapada o minimizada), un monitor o todos, con temporizador si hace falta.
+  Incluye lupa con el color de cada píxel, imán a los bordes de las ventanas y repetición de la última región.
+- **Editor** con flechas, líneas, formas, lápiz, resaltador, texto, contadores numerados y foco. Lo que dibujas se puede mover,
+  cambiar o borrar después. También recorta, gira, voltea, cambia el tamaño y añade borde, esquinas redondeadas y sombra.
+- **Censura** con caja sólida, mosaico o difuminado. Ninguno se calcula a partir de lo que tapa: en la imagen que copias o
+  guardas, los píxeles originales ya no están.
+- **Guardar y compartir** en PNG, JPEG, WebP o BMP, copiar, arrastrar a otra aplicación o fijar la imagen en pantalla. Los
+  proyectos `.snapt` permiten seguir editando otro día.
+- **Copiar el texto** de una captura (OCR), sin enviar nada a internet.
+- **Historial** con búsqueda, que se puede limitar o desactivar, y recuperación del trabajo tras un cierre inesperado. Guarda en
+  tu equipo las capturas sin censurar.
+- **Atajos globales** configurables, icono en la bandeja e *Iniciar con Windows*. Se maneja también solo con el teclado y con
+  lector de pantalla.
+- **Instalador y versión portable**, en español e inglés y sin permisos de administrador.
+- **Aviso de versiones nuevas**, como mucho una vez al día y desactivable. La versión instalada se actualiza con un botón; la
+  portable, a mano.
+
+### Corregido desde la 1.0.0-rc.1
 
 - `Impr Pant` funciona en SnapTools en cuanto se desactiva en Windows la opción que la reserva para la Herramienta Recortes.
   Antes había que reiniciar SnapTools.
 - El botón *Usar la tecla Impr Pant…* abre la página en la que las versiones más recientes de Windows 11 tienen ahora esa
   opción: *Bluetooth y dispositivos → Teclado*.
+
+### Conviene saber
+
+- Para copiar texto hace falta un idioma de Windows con reconocimiento óptico de caracteres.
+- Los proyectos `.snapt` editables conservan lo que hay debajo de las censuras. Al guardarlos, SnapTools avisa y permite
+  aplicarlas antes de compartirlos.
+
+### Si vienes de una versión de prueba
+
+- La versión instalada conserva tu configuración y tu historial; en la portable hay que copiarlos.
+  Desde ahora, SnapTools solo te avisará de las versiones definitivas.
+- Los cambios de cada versión de prueba están en el archivo de cambios.
 
 ## [1.0.0-rc.1] - 2026-12-28
 
