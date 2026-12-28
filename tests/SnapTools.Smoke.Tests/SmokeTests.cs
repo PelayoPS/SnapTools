@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Windows.Automation;
@@ -305,6 +306,9 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
     public void New_versions_are_announced_once_unless_disabled() => app.Run(() =>
     {
         using var feed = new ReleaseServer("""[{ "tag_name": "v98.0.0", "draft": false }, { "tag_name": "v99.0.0-alpha.1", "draft": false }, { "tag_name": "v99.9.9", "draft": true }]""");
+        // Las de prueba solo se ofrecen a quien ya usa una: depende de con qué versión se haya compilado la app.
+        bool prerelease = FileVersionInfo.GetVersionInfo(Path.Combine(app.Folder, "SnapTools.exe")).ProductVersion!.Split('+')[0].Contains('-');
+        string offered = prerelease ? "99.0.0-alpha.1" : "98.0.0";
         app.WriteSettings("""{ "language": "en", "welcomeShown": true, "checkForUpdates": false }""");
         var resident = app.LaunchResident();
         Thread.Sleep(2500);
@@ -313,8 +317,8 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
 
         app.WriteSettings("""{ "language": "en", "welcomeShown": true }""");
         resident = app.LaunchResident();
-        PublishedApp.WaitUntil("el aviso", () => Native.FindWindowW("SnapTools.Toast", null) != 0);
-        Native.FindWindowW("SnapTools.Toast", "SnapTools 99.0.0-alpha.1 is available").ShouldNotBe(0);
+        // Con su título, que se pone después de crear la ventana.
+        PublishedApp.WaitUntil($"el aviso de la {offered}", () => Native.FindWindowW("SnapTools.Toast", $"SnapTools {offered} is available") != 0);
         Native.CountSockets(resident.Id).ShouldBe(0);
         feed.Requests.ShouldBe(["SnapTools"], "una consulta, sin más identificación que el nombre de la app");
         app.Exit(resident);
@@ -327,7 +331,7 @@ public sealed class SmokeTests(PublishedApp app) : IClassFixture<PublishedApp>
         app.Exit(resident);
 
         // Al día siguiente se vuelve a consultar, pero de esa versión ya se avisó.
-        app.WriteSettings($$"""{ "language": "en", "welcomeShown": true, "lastUpdateCheck": "{{DateTime.UtcNow.AddDays(-1):O}}", "availableUpdate": "99.0.0-alpha.1" }""");
+        app.WriteSettings($$"""{ "language": "en", "welcomeShown": true, "lastUpdateCheck": "{{DateTime.UtcNow.AddDays(-1):O}}", "availableUpdate": "{{offered}}" }""");
         resident = app.LaunchResident();
         PublishedApp.WaitUntil("la consulta", () => feed.Requests.Count == 2);
         Thread.Sleep(1500);
