@@ -55,14 +55,24 @@ public sealed class ScreenSnapshot : IDisposable
         return false;
     }
 
+    /// <summary>
+    /// El monitor de ese punto o, en los huecos que dejan los de distinto tamaño, el más cercano: ahí puede caer la
+    /// esquina de una selección que cruza varios.
+    /// </summary>
     // Se llama decenas de veces por cada movimiento del ratón en el overlay: bucle sin asignaciones.
     public MonitorCapture MonitorAt(PixelPoint p)
     {
+        int nearest = 0;
+        long distance = long.MaxValue;
         for (int i = 0; i < Monitors.Count; i++)
         {
-            if (Monitors[i].Monitor.Bounds.Contains(p)) return Monitors[i];
+            var b = Monitors[i].Monitor.Bounds;
+            if (b.Contains(p)) return Monitors[i];
+            long dx = p.X - Math.Clamp(p.X, b.Left, b.Right - 1), dy = p.Y - Math.Clamp(p.Y, b.Top, b.Bottom - 1);
+            long d = dx * dx + dy * dy;
+            if (d < distance) (nearest, distance) = (i, d);
         }
-        return Monitors[0];
+        return Monitors[nearest];
     }
 
     /// <summary>Lee el color de un píxel del escritorio congelado (BGRA). El alfa no vale: BitBlt no lo rellena.</summary>

@@ -33,6 +33,9 @@ Primera versión estable de SnapTools: capturar, anotar, censurar y compartir la
   Antes había que reiniciar SnapTools.
 - El botón *Usar la tecla Impr Pant…* abre la página en la que las versiones más recientes de Windows 11 tienen ahora esa
   opción: *Bluetooth y dispositivos → Teclado*.
+- Con monitores de distinto tamaño, la barra de acciones ya no queda fuera de la pantalla al seleccionar una región que pasa
+  de uno a otro.
+- *Repetir la última región* ya no crea una imagen vacía si se ha quitado o movido el monitor en el que estaba.
 
 ### Conviene saber
 

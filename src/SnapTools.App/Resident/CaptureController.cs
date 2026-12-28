@@ -249,7 +249,8 @@ internal sealed class CaptureController(
         }
         using var snapshot = ScreenCapturer.CaptureAll(includeCursor: settings.Current.IncludeCursor);
         var region = new PixelRect(x, y, w, h).Intersect(snapshot.VirtualBounds);
-        if (region.IsEmpty)
+        // Si se ha quitado o movido un monitor, puede quedar en un hueco: saldría una imagen vacía.
+        if (region.IsEmpty || !snapshot.Monitors.Any(m => m.Monitor.Bounds.IntersectsWith(region)))
         {
             NoRegion();
             return;

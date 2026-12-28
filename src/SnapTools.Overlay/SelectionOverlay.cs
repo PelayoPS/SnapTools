@@ -605,7 +605,8 @@ public sealed class SelectionOverlay : IDisposable
         int y = Selection.Top - h - gap;
         if (y < monitor.Bounds.Top) y = Selection.Top + gap; // sin sitio arriba: dentro de la selección
         int x = Math.Clamp(Selection.Left, monitor.Bounds.Left, monitor.Bounds.Right - w);
-        return new PixelRect(x, y, w, h);
+        // La esquina puede caer en un hueco entre monitores.
+        return new PixelRect(x, Math.Clamp(y, monitor.Bounds.Top, monitor.Bounds.Bottom - h), w, h);
     }
 
     internal int MagnifierCellSize() => (int)Math.Round(8 * ScaleAt(Cursor));
@@ -652,7 +653,8 @@ public sealed class SelectionOverlay : IDisposable
             // Encima está la etiqueta de tamaño: se alinea a la derecha para no pisarla.
             if (y < mb.Top) y = Selection.Bottom - gap - h;
         }
-        return bar.At(x, y);
+        // La esquina puede caer en un hueco entre monitores.
+        return bar.At(x, Math.Clamp(y, mb.Top, mb.Bottom - h));
     }
 
     /// <summary>Texto de ayuda del botón bajo el cursor, junto a la barra.</summary>
