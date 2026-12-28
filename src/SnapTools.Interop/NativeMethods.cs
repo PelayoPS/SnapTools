@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace SnapTools.Interop;
 
@@ -448,6 +449,19 @@ public static unsafe partial class Kernel32
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetProcessWorkingSetSize(nint process, nint min, nint max);
+}
+
+public static partial class Advapi32
+{
+    /// <summary>REG_NOTIFY_CHANGE_LAST_SET: cambia un valor de la clave.</summary>
+    public const uint NotifyLastSet = 0x00000004;
+
+    /// <summary>REG_NOTIFY_THREAD_AGNOSTIC: el aviso no depende de que siga vivo el hilo que lo pide.</summary>
+    public const uint NotifyThreadAgnostic = 0x10000000;
+
+    [LibraryImport("advapi32.dll")]
+    public static partial int RegNotifyChangeKeyValue(SafeRegistryHandle key, [MarshalAs(UnmanagedType.Bool)] bool watchSubtree,
+        uint filter, SafeWaitHandle notifyEvent, [MarshalAs(UnmanagedType.Bool)] bool asynchronous);
 }
 
 public static unsafe partial class Psapi

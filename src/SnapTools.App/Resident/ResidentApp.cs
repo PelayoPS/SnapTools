@@ -35,6 +35,7 @@ internal sealed class ResidentApp : IDisposable
     private readonly EditorLauncher _editor;
     private readonly CaptureController _capture;
     private readonly UpdateScheduler _updates;
+    private readonly PrintScreenWatcher _printScreen;
     private readonly Dictionary<int, HotkeyAction> _hotkeyIds = [];
     private readonly Timer _trim, _resumeHotkeys;
     private List<string> _unclosedEdits = [];
@@ -93,6 +94,8 @@ internal sealed class ResidentApp : IDisposable
         _hotkeys = new HotkeyService();
         _hotkeys.HotkeyPressed += OnHotkey;
         _resumeHotkeys = new Timer(_ => _dispatcher.Post(ResumeHotkeys));
+        // Con un margen: el Explorador suelta o toma la tecla después de guardar la opción.
+        _printScreen = new PrintScreenWatcher(() => _resumeHotkeys.Change(TimeSpan.FromSeconds(1), Timeout.InfiniteTimeSpan));
         // Primer arranque: la bienvenida ya explica los atajos, Impr Pant y el historial local.
         bool isFirstRun = !settings.WelcomeShown;
         bool welcome = interactive && isFirstRun;
@@ -503,6 +506,7 @@ internal sealed class ResidentApp : IDisposable
         _updates.Dispose();
         _capture.Dispose(); // cierra las imágenes fijadas, que aún piden devolver memoria
         _trim.Dispose();
+        _printScreen.Dispose();
         _resumeHotkeys.Dispose();
         _editor.Dispose();
         _hotkeys.Dispose();

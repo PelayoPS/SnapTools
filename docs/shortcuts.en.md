@@ -22,8 +22,9 @@ Opening SnapTools shows its main window, where you choose what to capture and ho
 capture. If you close it, SnapTools stays in the notification area so that the shortcuts keep working. To make it exit
 completely, turn off **Settings → General → Keep SnapTools in the notification area when its window is closed**.
 
-If `Print Screen` opens Snipping Tool, turn off *Settings → Accessibility → Keyboard → Use the Print screen key to open
-screen capture* in Windows. SnapTools detects it and takes you there.
+If `Print Screen` opens Snipping Tool, turn off *Use the Print screen key to open screen capture* in Windows. It is in
+*Settings → Bluetooth & devices → Keyboard* or, in earlier versions, in *Accessibility → Keyboard*. SnapTools detects it
+and takes you there.
 
 ## When choosing what to capture
 

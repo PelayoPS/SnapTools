@@ -10,10 +10,12 @@ namespace SnapTools.Services.Hotkeys;
 /// </summary>
 public static class PrintScreenKey
 {
+    internal const string KeyPath = @"Control Panel\Keyboard", ValueName = "PrintScreenKeyForSnippingEnabled";
+
     public static bool IsReservedBySnippingTool()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Keyboard");
-        return IsReserved(key?.GetValue("PrintScreenKeyForSnippingEnabled"), Environment.OSVersion.Version.Build);
+        using var key = Registry.CurrentUser.OpenSubKey(KeyPath);
+        return IsReserved(key?.GetValue(ValueName), Environment.OSVersion.Version.Build);
     }
 
     /// <summary>
@@ -22,5 +24,12 @@ public static class PrintScreenKey
     /// </summary>
     internal static bool IsReserved(object? value, int windowsBuild) => value is int enabled ? enabled != 0 : windowsBuild >= 22621;
 
-    public static void OpenWindowsSetting() => ShellDialogs.Open("ms-settings:easeofaccess-keyboard");
+    public static void OpenWindowsSetting() => ShellDialogs.Open(SettingsPage(Environment.OSVersion.Version.Build));
+
+    /// <summary>
+    /// La opción ha pasado de Accesibilidad → Teclado a Bluetooth y dispositivos → Teclado. Comprobado en la compilación
+    /// 26300; en las anteriores se abre la de siempre, que en las que ya la han movido enlaza a la nueva.
+    /// </summary>
+    internal static string SettingsPage(int windowsBuild) =>
+        windowsBuild >= 26300 ? "ms-settings:devices-keyboard" : "ms-settings:easeofaccess-keyboard";
 }

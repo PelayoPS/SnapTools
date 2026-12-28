@@ -22,8 +22,9 @@ Al abrir SnapTools sale su ventana principal, donde se elige qué capturar y cu�
 captura. Si la cierras, SnapTools sigue en la bandeja para que funcionen los atajos. Para que se cierre del todo,
 quita **Configuración → General → Al cerrar la ventana, seguir en la bandeja**.
 
-Si `Impr Pant` abre la Herramienta Recortes, desactiva en Windows *Configuración → Accesibilidad → Teclado →
-Usar la tecla Imprimir pantalla para abrir la captura de pantalla*. SnapTools lo detecta y te lleva hasta allí.
+Si `Impr Pant` abre la Herramienta Recortes, desactiva en Windows *Usar la tecla Imprimir pantalla para abrir la
+captura de pantalla*. Está en *Configuración → Bluetooth y dispositivos → Teclado* o, en versiones anteriores, en
+*Accesibilidad → Teclado*. SnapTools lo detecta y te lleva hasta allí.
 
 ## Al elegir qué capturar
 

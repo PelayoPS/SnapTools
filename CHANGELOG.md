@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [1.0.0-rc.2] - 2026-12-28
+
+### Corregido
+
+- `Impr Pant` funciona en SnapTools en cuanto se desactiva en Windows la opción que la reserva para la Herramienta Recortes.
+  Antes había que reiniciar SnapTools.
+- El botón *Usar la tecla Impr Pant…* abre la página en la que las versiones más recientes de Windows 11 tienen ahora esa
+  opción: *Bluetooth y dispositivos → Teclado*.
+
 ## [1.0.0-rc.1] - 2026-12-28
 
 ### Cambiado

@@ -4,6 +4,7 @@ using SnapTools.Core.History;
 using SnapTools.Core.Imaging;
 using SnapTools.Services.Export;
 using SnapTools.Services.History;
+using SnapTools.Services.Hotkeys;
 using SnapTools.Services.Startup;
 using SnapTools.Services.Storage;
 
@@ -327,5 +328,30 @@ public sealed class ServicesTests : IDisposable
     [InlineData(1, 19045, true)]
     [InlineData(0, 26100, false)]
     public void Print_screen_is_reserved_by_default_in_current_windows(int? value, int build, bool reserved) =>
-        Assert.Equal(reserved, SnapTools.Services.Hotkeys.PrintScreenKey.IsReserved(value, build));
+        Assert.Equal(reserved, PrintScreenKey.IsReserved(value, build));
+
+    [Theory]
+    [InlineData(22631, "ms-settings:easeofaccess-keyboard")]
+    [InlineData(26300, "ms-settings:devices-keyboard")]
+    public void Opens_the_windows_page_that_has_the_print_screen_option(int build, string page) =>
+        PrintScreenKey.SettingsPage(build).ShouldBe(page);
+
+    /// <summary>Sin este aviso, Impr Pant no llega a SnapTools hasta que se reinicia.</summary>
+    [Fact]
+    public void Notices_every_change_of_the_print_screen_option_and_nothing_else()
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(_registryRoot);
+        using var changed = new SemaphoreSlim(0);
+        using var watcher = new PrintScreenWatcher(_registryRoot, () => changed.Release());
+
+        key.SetValue("KeyboardDelay", "1");
+        changed.Wait(300, TestContext.Current.CancellationToken).ShouldBeFalse();
+        foreach (int value in new[] { 0, 1 })
+        {
+            key.SetValue(PrintScreenKey.ValueName, value, RegistryValueKind.DWord);
+            changed.Wait(5000, TestContext.Current.CancellationToken).ShouldBeTrue();
+        }
+        key.DeleteValue(PrintScreenKey.ValueName);
+        changed.Wait(5000, TestContext.Current.CancellationToken).ShouldBeTrue();
+    }
 }
